@@ -1,0 +1,4881 @@
+{
+  "gameVersion": "2026.11.25.0000.0000",
+  "routeTableEpochUnix": 57600,
+  "routeTableSlotSeconds": 7200,
+  "boardingSeconds": 900,
+  "timeIds": {
+    "day": 1,
+    "sunset": 2,
+    "night": 3
+  },
+  "routes": [
+    {
+      "id": 1,
+      "name": "Northern Strait of Merlthor",
+      "spots": [
+        2,
+        1,
+        3
+      ],
+      "times": [
+        1,
+        2,
+        3
+      ],
+      "prerequisiteQuest": 0,
+      "instance": 721
+    },
+    {
+      "id": 2,
+      "name": "Northern Strait of Merlthor",
+      "spots": [
+        2,
+        1,
+        3
+      ],
+      "times": [
+        2,
+        3,
+        1
+      ],
+      "prerequisiteQuest": 0,
+      "instance": 730
+    },
+    {
+      "id": 3,
+      "name": "Northern Strait of Merlthor",
+      "spots": [
+        2,
+        1,
+        3
+      ],
+      "times": [
+        3,
+        1,
+        2
+      ],
+      "prerequisiteQuest": 0,
+      "instance": 731
+    },
+    {
+      "id": 4,
+      "name": "Rhotano Sea",
+      "spots": [
+        1,
+        2,
+        4
+      ],
+      "times": [
+        1,
+        2,
+        3
+      ],
+      "prerequisiteQuest": 0,
+      "instance": 732
+    },
+    {
+      "id": 5,
+      "name": "Rhotano Sea",
+      "spots": [
+        1,
+        2,
+        4
+      ],
+      "times": [
+        2,
+        3,
+        1
+      ],
+      "prerequisiteQuest": 0,
+      "instance": 733
+    },
+    {
+      "id": 6,
+      "name": "Rhotano Sea",
+      "spots": [
+        1,
+        2,
+        4
+      ],
+      "times": [
+        3,
+        1,
+        2
+      ],
+      "prerequisiteQuest": 0,
+      "instance": 734
+    },
+    {
+      "id": 7,
+      "name": "Bloodbrine Sea",
+      "spots": [
+        5,
+        3,
+        6
+      ],
+      "times": [
+        1,
+        2,
+        3
+      ],
+      "prerequisiteQuest": 0,
+      "instance": 770
+    },
+    {
+      "id": 8,
+      "name": "Bloodbrine Sea",
+      "spots": [
+        5,
+        3,
+        6
+      ],
+      "times": [
+        2,
+        3,
+        1
+      ],
+      "prerequisiteQuest": 0,
+      "instance": 771
+    },
+    {
+      "id": 9,
+      "name": "Bloodbrine Sea",
+      "spots": [
+        5,
+        3,
+        6
+      ],
+      "times": [
+        3,
+        1,
+        2
+      ],
+      "prerequisiteQuest": 0,
+      "instance": 772
+    },
+    {
+      "id": 10,
+      "name": "Rothlyt Sound",
+      "spots": [
+        5,
+        4,
+        7
+      ],
+      "times": [
+        1,
+        2,
+        3
+      ],
+      "prerequisiteQuest": 0,
+      "instance": 773
+    },
+    {
+      "id": 11,
+      "name": "Rothlyt Sound",
+      "spots": [
+        5,
+        4,
+        7
+      ],
+      "times": [
+        2,
+        3,
+        1
+      ],
+      "prerequisiteQuest": 0,
+      "instance": 774
+    },
+    {
+      "id": 12,
+      "name": "Rothlyt Sound",
+      "spots": [
+        5,
+        4,
+        7
+      ],
+      "times": [
+        3,
+        1,
+        2
+      ],
+      "prerequisiteQuest": 0,
+      "instance": 775
+    },
+    {
+      "id": 13,
+      "name": "One River",
+      "spots": [
+        8,
+        9,
+        11
+      ],
+      "times": [
+        1,
+        2,
+        3
+      ],
+      "prerequisiteQuest": 68089,
+      "instance": 952
+    },
+    {
+      "id": 14,
+      "name": "One River",
+      "spots": [
+        8,
+        9,
+        11
+      ],
+      "times": [
+        2,
+        3,
+        1
+      ],
+      "prerequisiteQuest": 68089,
+      "instance": 953
+    },
+    {
+      "id": 15,
+      "name": "One River",
+      "spots": [
+        8,
+        9,
+        11
+      ],
+      "times": [
+        3,
+        1,
+        2
+      ],
+      "prerequisiteQuest": 68089,
+      "instance": 954
+    },
+    {
+      "id": 16,
+      "name": "Ruby Price",
+      "spots": [
+        8,
+        9,
+        10
+      ],
+      "times": [
+        1,
+        2,
+        3
+      ],
+      "prerequisiteQuest": 68089,
+      "instance": 955
+    },
+    {
+      "id": 17,
+      "name": "Ruby Price",
+      "spots": [
+        8,
+        9,
+        10
+      ],
+      "times": [
+        2,
+        3,
+        1
+      ],
+      "prerequisiteQuest": 68089,
+      "instance": 956
+    },
+    {
+      "id": 18,
+      "name": "Ruby Price",
+      "spots": [
+        8,
+        9,
+        10
+      ],
+      "times": [
+        3,
+        1,
+        2
+      ],
+      "prerequisiteQuest": 68089,
+      "instance": 957
+    },
+    {
+      "id": 19,
+      "name": "Thavnairian coast",
+      "spots": [
+        12,
+        8,
+        13
+      ],
+      "times": [
+        1,
+        2,
+        3
+      ],
+      "prerequisiteQuest": 70000,
+      "instance": 1098
+    },
+    {
+      "id": 20,
+      "name": "Thavnairian coast",
+      "spots": [
+        12,
+        8,
+        13
+      ],
+      "times": [
+        2,
+        3,
+        1
+      ],
+      "prerequisiteQuest": 70000,
+      "instance": 1099
+    },
+    {
+      "id": 21,
+      "name": "Thavnairian coast",
+      "spots": [
+        12,
+        8,
+        13
+      ],
+      "times": [
+        3,
+        1,
+        2
+      ],
+      "prerequisiteQuest": 70000,
+      "instance": 1100
+    }
+  ],
+  "routeTable": [
+    [
+      7,
+      19
+    ],
+    [
+      10,
+      13
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      4,
+      16
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      5,
+      17
+    ],
+    [
+      9,
+      21
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      3,
+      21
+    ],
+    [
+      6,
+      18
+    ],
+    [
+      10,
+      13
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      4,
+      16
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      5,
+      17
+    ],
+    [
+      9,
+      21
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      3,
+      21
+    ],
+    [
+      6,
+      18
+    ],
+    [
+      7,
+      19
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      4,
+      16
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      5,
+      17
+    ],
+    [
+      9,
+      21
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      3,
+      21
+    ],
+    [
+      6,
+      18
+    ],
+    [
+      7,
+      19
+    ],
+    [
+      10,
+      13
+    ],
+    [
+      4,
+      16
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      5,
+      17
+    ],
+    [
+      9,
+      21
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      3,
+      21
+    ],
+    [
+      6,
+      18
+    ],
+    [
+      7,
+      19
+    ],
+    [
+      10,
+      13
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      5,
+      17
+    ],
+    [
+      9,
+      21
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      3,
+      21
+    ],
+    [
+      6,
+      18
+    ],
+    [
+      7,
+      19
+    ],
+    [
+      10,
+      13
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      4,
+      16
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      5,
+      17
+    ],
+    [
+      9,
+      21
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      3,
+      21
+    ],
+    [
+      6,
+      18
+    ],
+    [
+      7,
+      19
+    ],
+    [
+      10,
+      13
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      4,
+      16
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      5,
+      17
+    ],
+    [
+      9,
+      21
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      3,
+      21
+    ],
+    [
+      6,
+      18
+    ],
+    [
+      7,
+      19
+    ],
+    [
+      10,
+      13
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      4,
+      16
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      5,
+      17
+    ],
+    [
+      9,
+      21
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      3,
+      21
+    ],
+    [
+      6,
+      18
+    ],
+    [
+      7,
+      19
+    ],
+    [
+      10,
+      13
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      4,
+      16
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      9,
+      21
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      3,
+      21
+    ],
+    [
+      6,
+      18
+    ],
+    [
+      7,
+      19
+    ],
+    [
+      10,
+      13
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      4,
+      16
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      5,
+      17
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      3,
+      21
+    ],
+    [
+      6,
+      18
+    ],
+    [
+      7,
+      19
+    ],
+    [
+      10,
+      13
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      4,
+      16
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      5,
+      17
+    ],
+    [
+      9,
+      21
+    ],
+    [
+      3,
+      21
+    ],
+    [
+      6,
+      18
+    ],
+    [
+      7,
+      19
+    ],
+    [
+      10,
+      13
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      4,
+      16
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      5,
+      17
+    ],
+    [
+      9,
+      21
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      6,
+      18
+    ],
+    [
+      7,
+      19
+    ],
+    [
+      10,
+      13
+    ],
+    [
+      1,
+      19
+    ],
+    [
+      4,
+      16
+    ],
+    [
+      8,
+      20
+    ],
+    [
+      11,
+      14
+    ],
+    [
+      2,
+      20
+    ],
+    [
+      5,
+      17
+    ],
+    [
+      9,
+      21
+    ],
+    [
+      12,
+      15
+    ],
+    [
+      3,
+      21
+    ]
+  ],
+  "spots": [
+    {
+      "ikdSpot": 1,
+      "fishingSpot": 237,
+      "spectral": false,
+      "name": "Outer Galadion Bay",
+      "fish": [
+        28937,
+        28938,
+        29723,
+        29719,
+        28942,
+        28939,
+        29734,
+        29721,
+        29784,
+        29744
+      ]
+    },
+    {
+      "ikdSpot": 1,
+      "fishingSpot": 238,
+      "spectral": true,
+      "name": "Galadion Spectral Current",
+      "fish": [
+        29766,
+        29749,
+        29750,
+        29754,
+        29752,
+        29753,
+        29751,
+        29782,
+        29756,
+        29788
+      ]
+    },
+    {
+      "ikdSpot": 2,
+      "fishingSpot": 239,
+      "spectral": false,
+      "name": "The Southern Strait of Merlthor",
+      "fish": [
+        29722,
+        29739,
+        28941,
+        29724,
+        29740,
+        29725,
+        29726,
+        29727,
+        29785,
+        29745
+      ]
+    },
+    {
+      "ikdSpot": 2,
+      "fishingSpot": 240,
+      "spectral": true,
+      "name": "Southern Merlthor Spectral Current",
+      "fish": [
+        29757,
+        29758,
+        29759,
+        29779,
+        29761,
+        29760,
+        29763,
+        29755,
+        29765,
+        29789
+      ]
+    },
+    {
+      "ikdSpot": 3,
+      "fishingSpot": 243,
+      "spectral": false,
+      "name": "The Northern Strait of Merlthor",
+      "fish": [
+        29736,
+        29737,
+        29738,
+        29718,
+        28940,
+        29741,
+        29720,
+        29743,
+        29786,
+        29747
+      ]
+    },
+    {
+      "ikdSpot": 3,
+      "fishingSpot": 244,
+      "spectral": true,
+      "name": "Northern Merlthor Spectral Current",
+      "fish": [
+        29748,
+        29776,
+        29777,
+        29778,
+        29773,
+        29771,
+        29781,
+        29764,
+        29783,
+        29791
+      ]
+    },
+    {
+      "ikdSpot": 4,
+      "fishingSpot": 241,
+      "spectral": false,
+      "name": "Open Rhotano Sea",
+      "fish": [
+        29728,
+        29729,
+        29730,
+        29731,
+        29735,
+        29733,
+        29742,
+        29732,
+        29787,
+        29746
+      ]
+    },
+    {
+      "ikdSpot": 4,
+      "fishingSpot": 242,
+      "spectral": true,
+      "name": "Rhotano Spectral Current",
+      "fish": [
+        29775,
+        29767,
+        29768,
+        29769,
+        29770,
+        29762,
+        29772,
+        29780,
+        29774,
+        29790
+      ]
+    },
+    {
+      "ikdSpot": 5,
+      "fishingSpot": 246,
+      "spectral": false,
+      "name": "Cieldalaes Margin",
+      "fish": [
+        32055,
+        32056,
+        32057,
+        32058,
+        32059,
+        32060,
+        32061,
+        32062,
+        32063,
+        32064
+      ]
+    },
+    {
+      "ikdSpot": 5,
+      "fishingSpot": 247,
+      "spectral": true,
+      "name": "Cieldalaes Spectral Current",
+      "fish": [
+        32065,
+        32066,
+        32067,
+        32068,
+        32069,
+        32070,
+        32071,
+        32072,
+        32073,
+        32074
+      ]
+    },
+    {
+      "ikdSpot": 6,
+      "fishingSpot": 248,
+      "spectral": false,
+      "name": "Open Bloodbrine Sea",
+      "fish": [
+        32075,
+        32076,
+        32077,
+        32078,
+        32079,
+        32080,
+        32081,
+        32082,
+        32083,
+        32084
+      ]
+    },
+    {
+      "ikdSpot": 6,
+      "fishingSpot": 249,
+      "spectral": true,
+      "name": "Bloodbrine Spectral Current",
+      "fish": [
+        32085,
+        32086,
+        32087,
+        32088,
+        32089,
+        32090,
+        32091,
+        32092,
+        32093,
+        32094
+      ]
+    },
+    {
+      "ikdSpot": 7,
+      "fishingSpot": 250,
+      "spectral": false,
+      "name": "Outer Rothlyt Sound",
+      "fish": [
+        32095,
+        32096,
+        32097,
+        32098,
+        32099,
+        32100,
+        32101,
+        32102,
+        32103,
+        32104
+      ]
+    },
+    {
+      "ikdSpot": 7,
+      "fishingSpot": 251,
+      "spectral": true,
+      "name": "Rothlyt Spectral Current",
+      "fish": [
+        32105,
+        32106,
+        32107,
+        32108,
+        32109,
+        32110,
+        32111,
+        32112,
+        32113,
+        32114
+      ]
+    },
+    {
+      "ikdSpot": 8,
+      "fishingSpot": 286,
+      "spectral": false,
+      "name": "Open Sirensong Sea",
+      "fish": [
+        40524,
+        40522,
+        40523,
+        40521,
+        40525,
+        40526,
+        40527,
+        40528,
+        40529,
+        40530
+      ]
+    },
+    {
+      "ikdSpot": 8,
+      "fishingSpot": 287,
+      "spectral": true,
+      "name": "Sirensong Spectral Current",
+      "fish": [
+        40531,
+        40532,
+        40533,
+        40534,
+        40535,
+        40536,
+        40537,
+        40538,
+        40539,
+        40540
+      ]
+    },
+    {
+      "ikdSpot": 9,
+      "fishingSpot": 288,
+      "spectral": false,
+      "name": "Kugane Coast",
+      "fish": [
+        40541,
+        40542,
+        40543,
+        40544,
+        40545,
+        40546,
+        40547,
+        40548,
+        40549,
+        40550
+      ]
+    },
+    {
+      "ikdSpot": 9,
+      "fishingSpot": 289,
+      "spectral": true,
+      "name": "Kugane Spectral Current",
+      "fish": [
+        40551,
+        40552,
+        40553,
+        40554,
+        40555,
+        40556,
+        40557,
+        40558,
+        40559,
+        40560
+      ]
+    },
+    {
+      "ikdSpot": 10,
+      "fishingSpot": 290,
+      "spectral": false,
+      "name": "Open Ruby Sea",
+      "fish": [
+        40561,
+        40562,
+        40563,
+        40564,
+        40567,
+        40566,
+        40565,
+        40568,
+        40569,
+        40570
+      ]
+    },
+    {
+      "ikdSpot": 10,
+      "fishingSpot": 291,
+      "spectral": true,
+      "name": "Ruby Spectral Current",
+      "fish": [
+        40571,
+        40572,
+        40573,
+        40574,
+        40575,
+        40576,
+        40577,
+        40578,
+        40579,
+        40580
+      ]
+    },
+    {
+      "ikdSpot": 11,
+      "fishingSpot": 292,
+      "spectral": false,
+      "name": "Lower One River",
+      "fish": [
+        40581,
+        40582,
+        40583,
+        40584,
+        40585,
+        40586,
+        40587,
+        40588,
+        40589,
+        40590
+      ]
+    },
+    {
+      "ikdSpot": 11,
+      "fishingSpot": 293,
+      "spectral": true,
+      "name": "One River Spectral Current",
+      "fish": [
+        40591,
+        40592,
+        40593,
+        40594,
+        40595,
+        40596,
+        40597,
+        40598,
+        40599,
+        40600
+      ]
+    },
+    {
+      "ikdSpot": 12,
+      "fishingSpot": 334,
+      "spectral": false,
+      "name": "Unnamed Margin",
+      "fish": [
+        51209,
+        51210,
+        51211,
+        51212,
+        51213,
+        51214,
+        51215,
+        51216,
+        51217,
+        51218
+      ]
+    },
+    {
+      "ikdSpot": 12,
+      "fishingSpot": 335,
+      "spectral": true,
+      "name": "Unnamed Spectral Current",
+      "fish": [
+        51219,
+        51220,
+        51221,
+        51222,
+        51223,
+        51224,
+        51225,
+        51226,
+        51227,
+        51228
+      ]
+    },
+    {
+      "ikdSpot": 13,
+      "fishingSpot": 336,
+      "spectral": false,
+      "name": "Thavnair Margin",
+      "fish": [
+        51229,
+        51230,
+        51231,
+        51232,
+        51233,
+        51234,
+        51235,
+        51687,
+        51237,
+        51238
+      ]
+    },
+    {
+      "ikdSpot": 13,
+      "fishingSpot": 337,
+      "spectral": true,
+      "name": "Thavnair Spectral Current",
+      "fish": [
+        51239,
+        51240,
+        51241,
+        51242,
+        51243,
+        51244,
+        51245,
+        51687,
+        51246,
+        51247
+      ]
+    }
+  ],
+  "fish": [
+    {
+      "itemId": 28937,
+      "name": "Galadion Goby",
+      "fishParameterId": 828,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 28938,
+      "name": "Galadion Chovy",
+      "fishParameterId": 829,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29723,
+      "name": "Leopard Eel",
+      "fishParameterId": 832,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29719,
+      "name": "Jasperhead",
+      "fishParameterId": 840,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 28942,
+      "name": "Tarnished Shark",
+      "fishParameterId": 841,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 14,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 28939,
+      "name": "Rosy Bream",
+      "fishParameterId": 842,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29734,
+      "name": "Cyan Octopus",
+      "fishParameterId": 852,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 13,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29721,
+      "name": "Heavenswimmer",
+      "fishParameterId": 853,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29784,
+      "name": "Spectral Megalodon",
+      "fishParameterId": 900,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6447,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29744,
+      "name": "Drunkfish",
+      "fishParameterId": 860,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6446,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29766,
+      "name": "Merman\u0027s Mane",
+      "fishParameterId": 864,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 13,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29749,
+      "name": "Heavenskey",
+      "fishParameterId": 865,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29750,
+      "name": "Ghost Shark",
+      "fishParameterId": 866,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 14,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29754,
+      "name": "Fishmonger",
+      "fishParameterId": 870,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29752,
+      "name": "Navigator\u0027s Print",
+      "fishParameterId": 868,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29753,
+      "name": "Casket Oyster",
+      "fishParameterId": 869,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29751,
+      "name": "Quicksilver Blade",
+      "fishParameterId": 867,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 14,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29782,
+      "name": "Funnel Shark",
+      "fishParameterId": 898,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 14,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29756,
+      "name": "Nimble Dancer",
+      "fishParameterId": 872,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29788,
+      "name": "Sothis",
+      "fishParameterId": 904,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 6448,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29722,
+      "name": "Ghoul Barracuda",
+      "fishParameterId": 831,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29739,
+      "name": "La Noscean Jelly",
+      "fishParameterId": 830,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 15,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 28941,
+      "name": "Sunfly",
+      "fishParameterId": 833,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29724,
+      "name": "Marine Bomb",
+      "fishParameterId": 843,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 20,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29740,
+      "name": "Shaggy Seadragon",
+      "fishParameterId": 850,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 16,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29725,
+      "name": "Momora Mora",
+      "fishParameterId": 845,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29726,
+      "name": "Merlthor Butterfly",
+      "fishParameterId": 854,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29727,
+      "name": "Gladius",
+      "fishParameterId": 855,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6416,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29785,
+      "name": "Spectral Discus",
+      "fishParameterId": 901,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6446,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29745,
+      "name": "Little Leviathan",
+      "fishParameterId": 861,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6447,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29757,
+      "name": "Sea Nettle",
+      "fishParameterId": 873,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 15,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29758,
+      "name": "Great Grandmarlin",
+      "fishParameterId": 874,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6416,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29759,
+      "name": "Shipwreck\u0027s Sail",
+      "fishParameterId": 875,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29779,
+      "name": "Charlatan Survivor",
+      "fishParameterId": 876,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29761,
+      "name": "Hi-aetherlouse",
+      "fishParameterId": 877,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29760,
+      "name": "Azeyma\u0027s Sleeve",
+      "fishParameterId": 878,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29763,
+      "name": "Aetheric Seadragon",
+      "fishParameterId": 879,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6416,
+      "partyBonus": 16,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29755,
+      "name": "Mythril Sovereign",
+      "fishParameterId": 871,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29765,
+      "name": "Roguesaurus",
+      "fishParameterId": 881,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6416,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29789,
+      "name": "Coral Manta",
+      "fishParameterId": 905,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 6449,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29736,
+      "name": "Floefish",
+      "fishParameterId": 837,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29737,
+      "name": "Megasquid",
+      "fishParameterId": 838,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29738,
+      "name": "Oschon\u0027s Stone",
+      "fishParameterId": 839,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29718,
+      "name": "Tossed Dagger",
+      "fishParameterId": 849,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 28940,
+      "name": "Tripod Fish",
+      "fishParameterId": 844,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 20,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29741,
+      "name": "Net Crawler",
+      "fishParameterId": 851,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 21,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29720,
+      "name": "Merlthor Lobster",
+      "fishParameterId": 858,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29743,
+      "name": "Elder Dinichthys",
+      "fishParameterId": 859,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6416,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29786,
+      "name": "Spectral Sea Bo",
+      "fishParameterId": 902,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6445,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29747,
+      "name": "Shooting Star",
+      "fishParameterId": 863,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6445,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29748,
+      "name": "Hammerclaw",
+      "fishParameterId": 891,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29776,
+      "name": "Coccosteus",
+      "fishParameterId": 892,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29777,
+      "name": "Bartholomew the Chopper",
+      "fishParameterId": 893,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 21,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29778,
+      "name": "Prowler",
+      "fishParameterId": 894,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29773,
+      "name": "Mopbeard",
+      "fishParameterId": 895,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 13,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29771,
+      "name": "Wild Urchin",
+      "fishParameterId": 887,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29781,
+      "name": "Gugrusaurus",
+      "fishParameterId": 897,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29764,
+      "name": "Coral Seadragon",
+      "fishParameterId": 880,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 16,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29783,
+      "name": "The Fallen One",
+      "fishParameterId": 899,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29791,
+      "name": "Elasmosaurus",
+      "fishParameterId": 907,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 6448,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29728,
+      "name": "Rhotano Wahoo",
+      "fishParameterId": 834,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29729,
+      "name": "Rhotano Sardine",
+      "fishParameterId": 835,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29730,
+      "name": "Deep Plaice",
+      "fishParameterId": 836,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29731,
+      "name": "Crimson Monkfish",
+      "fishParameterId": 846,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29735,
+      "name": "Chrome Hammerhead",
+      "fishParameterId": 847,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 14,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29733,
+      "name": "Ogre Eel",
+      "fishParameterId": 848,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29742,
+      "name": "Dark Nautilus",
+      "fishParameterId": 856,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29732,
+      "name": "Lampfish",
+      "fishParameterId": 857,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 20,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29787,
+      "name": "Spectral Bass",
+      "fishParameterId": 903,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6447,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29746,
+      "name": "Sabaton",
+      "fishParameterId": 862,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6446,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29775,
+      "name": "Aronnax",
+      "fishParameterId": 882,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29767,
+      "name": "Sweeper",
+      "fishParameterId": 883,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 14,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29768,
+      "name": "Silencer",
+      "fishParameterId": 884,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 20,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29769,
+      "name": "Deep-sea Eel",
+      "fishParameterId": 885,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29770,
+      "name": "Executioner",
+      "fishParameterId": 886,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 14,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29762,
+      "name": "Floating Saucer",
+      "fishParameterId": 896,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 15,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29772,
+      "name": "True Barramundi",
+      "fishParameterId": 888,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29780,
+      "name": "Prodigal Son",
+      "fishParameterId": 889,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29774,
+      "name": "Slipsnail",
+      "fishParameterId": 890,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 29790,
+      "name": "Stonescale",
+      "fishParameterId": 906,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 6450,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32055,
+      "name": "Tortoiseshell Crab",
+      "fishParameterId": 933,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 21,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32056,
+      "name": "Lady\u0027s Cameo",
+      "fishParameterId": 934,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32057,
+      "name": "Metallic Boxfish",
+      "fishParameterId": 935,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 20,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32058,
+      "name": "Goobbue Ray",
+      "fishParameterId": 942,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 22
+    },
+    {
+      "itemId": 32059,
+      "name": "Watermoura",
+      "fishParameterId": 943,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32060,
+      "name": "King Cobrafish",
+      "fishParameterId": 944,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32061,
+      "name": "Mamahi-mahi",
+      "fishParameterId": 951,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32062,
+      "name": "Lavandin Remora",
+      "fishParameterId": 952,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32063,
+      "name": "Spectral Butterfly",
+      "fishParameterId": 987,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6445,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32064,
+      "name": "Cieldalaes Geode",
+      "fishParameterId": 957,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6446,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32065,
+      "name": "Titanshell Crab",
+      "fishParameterId": 960,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 21,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32066,
+      "name": "Mythril Boxfish",
+      "fishParameterId": 961,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 20,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32067,
+      "name": "Mistbeard\u0027s Cup",
+      "fishParameterId": 962,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32068,
+      "name": "Anomalocaris Saron",
+      "fishParameterId": 963,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32069,
+      "name": "Flaming Eel",
+      "fishParameterId": 964,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32070,
+      "name": "Jetborne Manta",
+      "fishParameterId": 965,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 22
+    },
+    {
+      "itemId": 32071,
+      "name": "Devil\u0027s Sting",
+      "fishParameterId": 966,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32072,
+      "name": "Callichthyid",
+      "fishParameterId": 967,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32073,
+      "name": "Meandering Mora",
+      "fishParameterId": 968,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32074,
+      "name": "Hafgufa",
+      "fishParameterId": 990,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 6448,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32075,
+      "name": "Thaliak Crab",
+      "fishParameterId": 936,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 21,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32076,
+      "name": "Star of the Destroyer",
+      "fishParameterId": 937,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32077,
+      "name": "True Scad",
+      "fishParameterId": 938,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32078,
+      "name": "Blooded Wrasse",
+      "fishParameterId": 945,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32079,
+      "name": "Bloodpolish Crab",
+      "fishParameterId": 946,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 21,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32080,
+      "name": "Blue Stitcher",
+      "fishParameterId": 947,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32081,
+      "name": "Bloodfresh Tuna",
+      "fishParameterId": 953,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32082,
+      "name": "Sunken Mask",
+      "fishParameterId": 954,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32083,
+      "name": "Spectral Eel",
+      "fishParameterId": 988,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6446,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32084,
+      "name": "Bareface",
+      "fishParameterId": 958,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6446,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32085,
+      "name": "Oracular Crab",
+      "fishParameterId": 969,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 21,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32086,
+      "name": "Dravanian Bream",
+      "fishParameterId": 970,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32087,
+      "name": "Skaldminni",
+      "fishParameterId": 971,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 22
+    },
+    {
+      "itemId": 32088,
+      "name": "Serrated Clam",
+      "fishParameterId": 972,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32089,
+      "name": "Beatific Vision",
+      "fishParameterId": 973,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32090,
+      "name": "Exterminator",
+      "fishParameterId": 974,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 21,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32091,
+      "name": "Gory Tuna",
+      "fishParameterId": 975,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32092,
+      "name": "Ticinepomis",
+      "fishParameterId": 976,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32093,
+      "name": "Quartz Hammerhead",
+      "fishParameterId": 977,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 14,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32094,
+      "name": "Seafaring Toad",
+      "fishParameterId": 991,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 6449,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32095,
+      "name": "Crow Puffer",
+      "fishParameterId": 939,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 20,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32096,
+      "name": "Rothlyt Kelp",
+      "fishParameterId": 940,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32097,
+      "name": "Living Lantern",
+      "fishParameterId": 941,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 15,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32098,
+      "name": "Honeycomb Fish",
+      "fishParameterId": 948,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 20,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32099,
+      "name": "Godsbed",
+      "fishParameterId": 949,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32100,
+      "name": "Lansquenet",
+      "fishParameterId": 950,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32101,
+      "name": "Thavnairian Shark",
+      "fishParameterId": 955,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 14,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32102,
+      "name": "Nephrite Eel",
+      "fishParameterId": 956,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32103,
+      "name": "Spectresaur",
+      "fishParameterId": 989,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6447,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32104,
+      "name": "Ginkgo Fin",
+      "fishParameterId": 959,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6445,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32105,
+      "name": "Garum Jug",
+      "fishParameterId": 978,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 20,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32106,
+      "name": "Smooth Jaguar",
+      "fishParameterId": 979,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32107,
+      "name": "Rothlyt Mussel",
+      "fishParameterId": 980,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32108,
+      "name": "Levi Elver",
+      "fishParameterId": 981,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32109,
+      "name": "Pearl Bombfish",
+      "fishParameterId": 982,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 20,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32110,
+      "name": "Trollfish",
+      "fishParameterId": 983,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6416,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32111,
+      "name": "Panoptes",
+      "fishParameterId": 984,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 22
+    },
+    {
+      "itemId": 32112,
+      "name": "Crepe Sole",
+      "fishParameterId": 985,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32113,
+      "name": "Knifejaw",
+      "fishParameterId": 986,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 32114,
+      "name": "Placodus",
+      "fishParameterId": 992,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 6450,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40524,
+      "name": "Deepshade Sardine",
+      "fishParameterId": 1177,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40522,
+      "name": "Sirensong Mussel",
+      "fishParameterId": 1178,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 40,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40523,
+      "name": "Arrowhead",
+      "fishParameterId": 1179,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 41,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40521,
+      "name": "Pink Shrimp",
+      "fishParameterId": 1189,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 42
+    },
+    {
+      "itemId": 40525,
+      "name": "Sirensong Mullet",
+      "fishParameterId": 1190,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40526,
+      "name": "Selkie Puffer",
+      "fishParameterId": 1191,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40527,
+      "name": "Poet\u0027s Pipe",
+      "fishParameterId": 1201,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40528,
+      "name": "Marine Matanga",
+      "fishParameterId": 1202,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40529,
+      "name": "Spectral Coelacanth",
+      "fishParameterId": 1249,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6447,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40530,
+      "name": "Dusk Shark",
+      "fishParameterId": 1209,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6447,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40531,
+      "name": "Mermaid Scale",
+      "fishParameterId": 1213,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 40,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40532,
+      "name": "Broadhead",
+      "fishParameterId": 1214,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 41,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40533,
+      "name": "Vivid Pink Shrimp",
+      "fishParameterId": 1215,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 42
+    },
+    {
+      "itemId": 40534,
+      "name": "Sunken Coelacanth",
+      "fishParameterId": 1216,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40535,
+      "name": "Siren\u0027s Sigh",
+      "fishParameterId": 1217,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40536,
+      "name": "Black-jawed Helicoprion",
+      "fishParameterId": 1218,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 55,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40537,
+      "name": "Impostopus",
+      "fishParameterId": 1219,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40538,
+      "name": "Jade Mantis Shrimp",
+      "fishParameterId": 1220,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 56
+    },
+    {
+      "itemId": 40539,
+      "name": "Nymeia\u0027s Wheel",
+      "fishParameterId": 1221,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 55,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40540,
+      "name": "Taniwha",
+      "fishParameterId": 1253,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 8541,
+      "partyBonus": 55,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40541,
+      "name": "Ruby Herring",
+      "fishParameterId": 1180,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40542,
+      "name": "Whirlpool Turban",
+      "fishParameterId": 1181,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 40,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40543,
+      "name": "Leopard Prawn",
+      "fishParameterId": 1182,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 42
+    },
+    {
+      "itemId": 40544,
+      "name": "Spear Squid",
+      "fishParameterId": 1192,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 41,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40545,
+      "name": "Floating Lantern",
+      "fishParameterId": 1193,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40546,
+      "name": "Rubescent Tatsunoko",
+      "fishParameterId": 1194,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40547,
+      "name": "Hatatate",
+      "fishParameterId": 1203,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40548,
+      "name": "Silent Shark",
+      "fishParameterId": 1204,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6416,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40549,
+      "name": "Spectral Wrasse",
+      "fishParameterId": 1250,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6445,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40550,
+      "name": "Mizuhiki",
+      "fishParameterId": 1210,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6445,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40551,
+      "name": "Snapping Koban",
+      "fishParameterId": 1222,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40552,
+      "name": "Silkweft Prawn",
+      "fishParameterId": 1223,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 42
+    },
+    {
+      "itemId": 40553,
+      "name": "Stingfin Trevally",
+      "fishParameterId": 1224,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40554,
+      "name": "Swordtip Squid",
+      "fishParameterId": 1225,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 41,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40555,
+      "name": "Mailfish",
+      "fishParameterId": 1226,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40556,
+      "name": "Idaten\u0027s Bolt",
+      "fishParameterId": 1227,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40557,
+      "name": "Maelstrom Turban",
+      "fishParameterId": 1228,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 40,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40558,
+      "name": "Shoshitsuki",
+      "fishParameterId": 1229,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40559,
+      "name": "Spadefish",
+      "fishParameterId": 1230,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40560,
+      "name": "Glass Dragon",
+      "fishParameterId": 1254,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 8542,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40561,
+      "name": "Crimson Kelp",
+      "fishParameterId": 1183,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40562,
+      "name": "Reef Squid",
+      "fishParameterId": 1184,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 41,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40563,
+      "name": "Pinebark Flounder",
+      "fishParameterId": 1185,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40564,
+      "name": "Mantle Moray",
+      "fishParameterId": 1195,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40567,
+      "name": "Barded Lobster",
+      "fishParameterId": 1196,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 42
+    },
+    {
+      "itemId": 40566,
+      "name": "Sanbaso",
+      "fishParameterId": 1197,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40565,
+      "name": "Shisui Goby",
+      "fishParameterId": 1205,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40568,
+      "name": "Violet Sentry",
+      "fishParameterId": 1206,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40569,
+      "name": "Spectral Snake Eel",
+      "fishParameterId": 1251,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6446,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40570,
+      "name": "Heavensent Shark",
+      "fishParameterId": 1211,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6446,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40571,
+      "name": "Fleeting Squid",
+      "fishParameterId": 1231,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 41,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40572,
+      "name": "Bowbarb Lobster",
+      "fishParameterId": 1232,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 42
+    },
+    {
+      "itemId": 40573,
+      "name": "Pitch Pickle",
+      "fishParameterId": 1233,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40574,
+      "name": "Senbei Octopus",
+      "fishParameterId": 1234,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40575,
+      "name": "Tentacle Thresher",
+      "fishParameterId": 1235,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40576,
+      "name": "Bekko Rockhugger",
+      "fishParameterId": 1236,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40577,
+      "name": "Yellow Iris",
+      "fishParameterId": 1237,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40578,
+      "name": "Crimson Sentry",
+      "fishParameterId": 1238,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40579,
+      "name": "Flying Squid",
+      "fishParameterId": 1239,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 41,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40580,
+      "name": "Hells\u0027 Claw",
+      "fishParameterId": 1255,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 8543,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40581,
+      "name": "Catching Carp",
+      "fishParameterId": 1186,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40582,
+      "name": "Garlean Bluegill",
+      "fishParameterId": 1187,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40583,
+      "name": "Yanxian Softshell",
+      "fishParameterId": 1188,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40584,
+      "name": "Princess Salmon",
+      "fishParameterId": 1198,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40585,
+      "name": "Calligraph",
+      "fishParameterId": 1199,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40586,
+      "name": "Singular Shrimp",
+      "fishParameterId": 1200,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 42
+    },
+    {
+      "itemId": 40587,
+      "name": "Brocade Carp",
+      "fishParameterId": 1207,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40588,
+      "name": "Yanxian Sturgeon",
+      "fishParameterId": 1208,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40589,
+      "name": "Spectral Kotsu Zetsu",
+      "fishParameterId": 1252,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6447,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40590,
+      "name": "Fishy Shark",
+      "fishParameterId": 1212,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6447,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40591,
+      "name": "Gensui Shrimp",
+      "fishParameterId": 1240,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 42
+    },
+    {
+      "itemId": 40592,
+      "name": "Yato-no-kami",
+      "fishParameterId": 1241,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40593,
+      "name": "Heron\u0027s Eel",
+      "fishParameterId": 1242,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40594,
+      "name": "Crowshadow Mussel",
+      "fishParameterId": 1243,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 40,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40595,
+      "name": "Yanxian Goby",
+      "fishParameterId": 1244,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40596,
+      "name": "Iridescent Trout",
+      "fishParameterId": 1245,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40597,
+      "name": "Un-Namazu",
+      "fishParameterId": 1246,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40598,
+      "name": "Gakugyo",
+      "fishParameterId": 1247,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40599,
+      "name": "Ginrin Goshiki",
+      "fishParameterId": 1248,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 40600,
+      "name": "Jewel of Plum Spring",
+      "fishParameterId": 1256,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 8541,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51209,
+      "name": "First Mate\u0027s Finger",
+      "fishParameterId": 1472,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 56
+    },
+    {
+      "itemId": 51210,
+      "name": "Specterfish",
+      "fishParameterId": 1473,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51211,
+      "name": "Rhotano Permit",
+      "fishParameterId": 1474,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51212,
+      "name": "Rhotano Dahlia",
+      "fishParameterId": 1475,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51213,
+      "name": "Lodesmate\u0027s Pen",
+      "fishParameterId": 1476,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51214,
+      "name": "Rhotano Roosterfish",
+      "fishParameterId": 1477,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51215,
+      "name": "Rhotanosaurus",
+      "fishParameterId": 1478,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 55,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51216,
+      "name": "Royal Handmaiden",
+      "fishParameterId": 1479,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51217,
+      "name": "Spectral Starfish",
+      "fishParameterId": 1480,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6445,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51218,
+      "name": "Frolicsome Fish",
+      "fishParameterId": 1481,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6445,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51219,
+      "name": "Captain\u0027s Finger",
+      "fishParameterId": 1482,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 56
+    },
+    {
+      "itemId": 51220,
+      "name": "Bright Red Coral",
+      "fishParameterId": 1483,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51221,
+      "name": "Royal Favorite",
+      "fishParameterId": 1484,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51222,
+      "name": "Pirate\u0027s Purse",
+      "fishParameterId": 1485,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51223,
+      "name": "Captain\u0027s Pen",
+      "fishParameterId": 1486,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51224,
+      "name": "Tylosaurus",
+      "fishParameterId": 1487,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 55,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51225,
+      "name": "Cieldalaes Roosterfish",
+      "fishParameterId": 1488,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6416,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51226,
+      "name": "Renegade Rhotanosaurus",
+      "fishParameterId": 1489,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 55,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51227,
+      "name": "Red Boarfish",
+      "fishParameterId": 1490,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51228,
+      "name": "Akupara",
+      "fishParameterId": 1491,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 9999,
+      "partyBonus": 55,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51229,
+      "name": "Red Mantis",
+      "fishParameterId": 1492,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 56
+    },
+    {
+      "itemId": 51230,
+      "name": "Datli Gwl",
+      "fishParameterId": 1493,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51231,
+      "name": "Agama\u0027s Strand",
+      "fishParameterId": 1494,
+      "inLog": true,
+      "oceanStars": 1,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51232,
+      "name": "Palaka\u0027s Blade",
+      "fishParameterId": 1495,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51233,
+      "name": "Parjanya Wrasse",
+      "fishParameterId": 1496,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51234,
+      "name": "Simolestes",
+      "fishParameterId": 1497,
+      "inLog": true,
+      "oceanStars": 2,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 55,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51235,
+      "name": "Thavnasaurus",
+      "fishParameterId": 1498,
+      "inLog": true,
+      "oceanStars": 3,
+      "rarity": 1,
+      "desynth": 6444,
+      "partyBonus": 55,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51687,
+      "name": "Junior Jinbei",
+      "fishParameterId": 1509,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 1,
+      "desynth": 0,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51237,
+      "name": "Spectral Grouper",
+      "fishParameterId": 1500,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6446,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51238,
+      "name": "Silkfin",
+      "fishParameterId": 1501,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6446,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51239,
+      "name": "Great Red Mantis",
+      "fishParameterId": 1502,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 56
+    },
+    {
+      "itemId": 51240,
+      "name": "Guzel Gwl",
+      "fishParameterId": 1503,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51241,
+      "name": "Darpana",
+      "fishParameterId": 1504,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51242,
+      "name": "Silverdart",
+      "fishParameterId": 1505,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6443,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51243,
+      "name": "Satrapsaurus",
+      "fishParameterId": 1506,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 55,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51244,
+      "name": "Tiger Mantis",
+      "fishParameterId": 1507,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6442,
+      "partyBonus": 0,
+      "individualBonus": 56
+    },
+    {
+      "itemId": 51245,
+      "name": "Mehi-mahi",
+      "fishParameterId": 1508,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 0,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51246,
+      "name": "Pliosaurus",
+      "fishParameterId": 1510,
+      "inLog": true,
+      "oceanStars": 4,
+      "rarity": 2,
+      "desynth": 6444,
+      "partyBonus": 55,
+      "individualBonus": 0
+    },
+    {
+      "itemId": 51247,
+      "name": "Manasvin",
+      "fishParameterId": 1511,
+      "inLog": true,
+      "oceanStars": 5,
+      "rarity": 3,
+      "desynth": 10000,
+      "partyBonus": 0,
+      "individualBonus": 0
+    }
+  ],
+  "bonuses": [
+    {
+      "id": 1,
+      "objective": "Small Fish in a Big Pond",
+      "requirement": "Requirement: Score 2,500 points or higher.",
+      "multiplier": 110
+    },
+    {
+      "id": 2,
+      "objective": "Big Fish in a Small Pond",
+      "requirement": "Requirement: Score 5,000 points or higher.",
+      "multiplier": 120
+    },
+    {
+      "id": 3,
+      "objective": "A Rare Catch",
+      "requirement": "Requirement: Catch a \u2605\u2605\u2605\u2605 fish.",
+      "multiplier": 110
+    },
+    {
+      "id": 4,
+      "objective": "Catch of a Lifetime",
+      "requirement": "Requirement: Catch a \u2605\u2605\u2605\u2605\u2605 fish.",
+      "multiplier": 120
+    },
+    {
+      "id": 5,
+      "objective": "Give a Man a Fish",
+      "requirement": "Requirement: Catch 15 or more fish when a spectral current is present.",
+      "multiplier": 110
+    },
+    {
+      "id": 6,
+      "objective": "Teach a Man to Fish",
+      "requirement": "Requirement: Catch 35 or more fish when a spectral current is present.",
+      "multiplier": 120
+    },
+    {
+      "id": 7,
+      "objective": "Bream Team: Galadion Bay",
+      "requirement": "Requirement: As a party, catch 10 or more different fish in Galadion Bay.",
+      "multiplier": 110
+    },
+    {
+      "id": 8,
+      "objective": "Bream Team: Southern Strait of Merlthor",
+      "requirement": "Requirement: As a party, catch 10 or more different fish in the southern Strait of Merlthor.",
+      "multiplier": 110
+    },
+    {
+      "id": 9,
+      "objective": "Bream Team: Northern Strait of Merlthor",
+      "requirement": "Requirement: As a party, catch 10 or more different fish in the northern Strait of Merlthor.",
+      "multiplier": 110
+    },
+    {
+      "id": 10,
+      "objective": "Bream Team: Rhotano Sea",
+      "requirement": "Requirement: As a party, catch 10 or more different fish in the Rhotano Sea.",
+      "multiplier": 110
+    },
+    {
+      "id": 11,
+      "objective": "Fabled Fishers",
+      "requirement": "Requirement: As a party, catch 3 or more \u2605\u2605\u2605\u2605\u2605 fish.",
+      "multiplier": 150
+    },
+    {
+      "id": 12,
+      "objective": "Favored by Llymlaen",
+      "requirement": "Requirement: Cause a spectral current to occur.",
+      "multiplier": 110
+    },
+    {
+      "id": 13,
+      "objective": "Octopus Travelers",
+      "requirement": "Requirement: As a party, catch 150 or more octopodes.",
+      "multiplier": 120
+    },
+    {
+      "id": 14,
+      "objective": "Certifiable Shark Hunters",
+      "requirement": "Requirement: As a party, catch 200 or more sharks.",
+      "multiplier": 130
+    },
+    {
+      "id": 15,
+      "objective": "Jelled Together",
+      "requirement": "Requirement: As a party, catch 150 or more jellyfish.",
+      "multiplier": 120
+    },
+    {
+      "id": 16,
+      "objective": "Maritime Dragonslayers",
+      "requirement": "Requirement: As a party, catch 100 or more seahorses.",
+      "multiplier": 110
+    },
+    {
+      "id": 17,
+      "objective": "Ocean Fishing Amateur",
+      "requirement": "Requirement: Complete one mission during an ocean fishing voyage.",
+      "multiplier": 105
+    },
+    {
+      "id": 18,
+      "objective": "Ocean Fishing Enthusiast",
+      "requirement": "Requirement: Complete two missions during an ocean fishing voyage.",
+      "multiplier": 110
+    },
+    {
+      "id": 19,
+      "objective": "Ocean Fishing Fanatic",
+      "requirement": "Requirement: Complete three missions during an ocean fishing voyage.",
+      "multiplier": 120
+    },
+    {
+      "id": 20,
+      "objective": "Balloon Catchers",
+      "requirement": "Requirement: As a party, catch 250 or more fugu.",
+      "multiplier": 130
+    },
+    {
+      "id": 21,
+      "objective": "Crab Boat Crew",
+      "requirement": "Requirement: As a party, catch 250 or more crabs.",
+      "multiplier": 130
+    },
+    {
+      "id": 22,
+      "objective": "Sticking it to the Manta",
+      "requirement": "Requirement: As an individual, catch 25 or more mantas.",
+      "multiplier": 120
+    },
+    {
+      "id": 23,
+      "objective": "Bream Team: Galadion Bay",
+      "requirement": "Requirement: As a party, catch 9 or more different fish in Galadion Bay. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 24,
+      "objective": "Bream Team: Galadion Bay",
+      "requirement": "Requirement: As a party, catch 8 or more different fish in Galadion Bay. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 25,
+      "objective": "Bream Team: Southern Strait of Merlthor",
+      "requirement": "Requirement: As a party, catch 9 or more different fish in the southern Strait of Merlthor. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 26,
+      "objective": "Bream Team: Southern Strait of Merlthor",
+      "requirement": "Requirement: As a party, catch 8 or more different fish in the southern Strait of Merlthor. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 27,
+      "objective": "Bream Team: Northern Strait of Merlthor",
+      "requirement": "Requirement: As a party, catch 9 or more different fish in the northern Strait of Merlthor. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 28,
+      "objective": "Bream Team: Northern Strait of Merlthor",
+      "requirement": "Requirement: As a party, catch 8 or more different fish in the northern Strait of Merlthor. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 29,
+      "objective": "Bream Team: Rhotano Sea",
+      "requirement": "Requirement: As a party, catch 9 or more different fish in the Rhotano Sea. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 30,
+      "objective": "Bream Team: Rhotano Sea",
+      "requirement": "Requirement: As a party, catch 8 or more different fish in the Rhotano Sea. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 31,
+      "objective": "Bream Team: Cieldalaes",
+      "requirement": "Requirement: As a party, catch 10 or more different fish in the Cieldalaes.",
+      "multiplier": 110
+    },
+    {
+      "id": 32,
+      "objective": "Bream Team: Cieldalaes",
+      "requirement": "Requirement: As a party, catch 9 or more different fish in the Cieldalaes. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 33,
+      "objective": "Bream Team: Cieldalaes",
+      "requirement": "Requirement: As a party, catch 8 or more different fish in the Cieldalaes. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 34,
+      "objective": "Bream Team: Bloodbrine Sea",
+      "requirement": "Requirement: As a party, catch 10 or more different fish in the Bloodbrine Sea.",
+      "multiplier": 110
+    },
+    {
+      "id": 35,
+      "objective": "Bream Team: Bloodbrine Sea",
+      "requirement": "Requirement: As a party, catch 9 or more different fish in the Bloodbrine Sea. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 36,
+      "objective": "Bream Team: Bloodbrine Sea",
+      "requirement": "Requirement: As a party, catch 8 or more different fish in the Bloodbrine Sea. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 37,
+      "objective": "Bream Team: Rothlyt Sound",
+      "requirement": "Requirement: As a party, catch 10 or more different fish in Rothlyt Sound.",
+      "multiplier": 110
+    },
+    {
+      "id": 38,
+      "objective": "Bream Team: Rothlyt Sound",
+      "requirement": "Requirement: As a party, catch 9 or more different fish in Rothlyt Sound. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 39,
+      "objective": "Bream Team: Rothlyt Sound",
+      "requirement": "Requirement: As a party, catch 8 or more different fish in Rothlyt Sound. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 40,
+      "objective": "Maximum Mussel",
+      "requirement": "Requirement: As a party, catch 350 or more shellfish.",
+      "multiplier": 130
+    },
+    {
+      "id": 41,
+      "objective": "Squid Squadron",
+      "requirement": "Requirement: As a party, catch 400 or more squid.",
+      "multiplier": 130
+    },
+    {
+      "id": 42,
+      "objective": "Shrimp Smorgasbord",
+      "requirement": "Requirement: As an individual, catch 50 or more shrimp.",
+      "multiplier": 120
+    },
+    {
+      "id": 43,
+      "objective": "Bream Team: Sirensong Sea",
+      "requirement": "Requirement: As a party, catch 10 or more different fish in the Sirensong Sea.",
+      "multiplier": 110
+    },
+    {
+      "id": 44,
+      "objective": "Bream Team: Sirensong Sea",
+      "requirement": "Requirement: As a party, catch 9 or more different fish in the Sirensong Sea. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 45,
+      "objective": "Bream Team: Sirensong Sea",
+      "requirement": "Requirement: As a party, catch 8 or more different fish in the Sirensong Sea. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 46,
+      "objective": "Bream Team: Kugane Coast",
+      "requirement": "Requirement: As a party, catch 10 or more different fish at the Kugane coast.",
+      "multiplier": 110
+    },
+    {
+      "id": 47,
+      "objective": "Bream Team: Kugane Coast",
+      "requirement": "Requirement: As a party, catch 9 or more different fish at the Kugane coast. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 48,
+      "objective": "Bream Team: Kugane Coast",
+      "requirement": "Requirement: As a party, catch 8 or more different fish at the Kugane coast. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 49,
+      "objective": "Bream Team: Ruby Price",
+      "requirement": "Requirement: As a party, catch 10 or more different fish in the Ruby Price.",
+      "multiplier": 110
+    },
+    {
+      "id": 50,
+      "objective": "Bream Team: Ruby Price",
+      "requirement": "Requirement: As a party, catch 9 or more different fish in the Ruby Price. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 51,
+      "objective": "Bream Team: Ruby Price",
+      "requirement": "Requirement: As a party, catch 8 or more different fish in the Ruby Price. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 52,
+      "objective": "Bream Team: Lower One River",
+      "requirement": "Requirement: As a party, catch 10 or more different fish in the lower One River.",
+      "multiplier": 110
+    },
+    {
+      "id": 53,
+      "objective": "Bream Team: Lower One River",
+      "requirement": "Requirement: As a party, catch 9 or more different fish in the lower One River. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 54,
+      "objective": "Bream Team: Lower One River",
+      "requirement": "Requirement: As a party, catch 8 or more different fish in the lower One River. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 55,
+      "objective": "Prehistoric Professionals",
+      "requirement": "Requirement: As a party, catch 300 or more prehistoric wavekin.",
+      "multiplier": 130
+    },
+    {
+      "id": 56,
+      "objective": "Time Waits for No Mantis",
+      "requirement": "Requirement: As an individual, catch 50 or more mantis shrimp.",
+      "multiplier": 120
+    },
+    {
+      "id": 57,
+      "objective": "Bream Team: Unnamed Island",
+      "requirement": "Requirement: As a party, catch 10 or more different fish off the coast of the unnamed island.",
+      "multiplier": 110
+    },
+    {
+      "id": 58,
+      "objective": "Bream Team: Unnamed Island",
+      "requirement": "Requirement: As a party, catch 9 or more different fish off the coast of the unnamed island. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 59,
+      "objective": "Bream Team: Unnamed Island",
+      "requirement": "Requirement: As a party, catch 8 or more different fish off the coast of the unnamed island. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 60,
+      "objective": "Bream Team: Thavnairian Coast",
+      "requirement": "Requirement: As a party, catch 10 or more different fish off the Thavnairian coast.",
+      "multiplier": 110
+    },
+    {
+      "id": 61,
+      "objective": "Bream Team: Thavnairian Coast",
+      "requirement": "Requirement: As a party, catch 9 or more different fish off the Thavnairian coast. (Target number adjusted for party size.)",
+      "multiplier": 110
+    },
+    {
+      "id": 62,
+      "objective": "Bream Team: Thavnairian Coast",
+      "requirement": "Requirement: As a party, catch 8 or more different fish off the Thavnairian coast. (Target number adjusted for party size.)",
+      "multiplier": 110
+    }
+  ],
+  "missions": [
+    {
+      "id": 1,
+      "text": "Catch jellyfish or crabs",
+      "target": 7
+    },
+    {
+      "id": 2,
+      "text": "Catch fish rated \u2605\u2605\u2605 or higher",
+      "target": 5
+    },
+    {
+      "id": 3,
+      "text": "\u25CF\u2605\u2605\u2605\u2605\u30923\u5339\u91E3\u308B\u3002",
+      "target": 3
+    },
+    {
+      "id": 4,
+      "text": "Catch fish with a weak bite (!)",
+      "target": 34
+    },
+    {
+      "id": 5,
+      "text": "Catch fish with a strong bite (!!)",
+      "target": 18
+    },
+    {
+      "id": 6,
+      "text": "Catch fish with a ferocious bite (!!!)",
+      "target": 6
+    },
+    {
+      "id": 7,
+      "text": "Catch sharks",
+      "target": 5
+    },
+    {
+      "id": 8,
+      "text": "Catch fish rated \u2605\u2605\u2605 or higher",
+      "target": 5
+    },
+    {
+      "id": 9,
+      "text": "\u25CF\u2605\u2605\u2605\u2605\u30923\u5339\u91E3\u308B\u3002",
+      "target": 3
+    },
+    {
+      "id": 10,
+      "text": "Catch fish with a weak bite (!)",
+      "target": 34
+    },
+    {
+      "id": 11,
+      "text": "Catch fish with a strong bite (!!)",
+      "target": 11
+    },
+    {
+      "id": 12,
+      "text": "Catch fish with a ferocious bite (!!!)",
+      "target": 13
+    },
+    {
+      "id": 13,
+      "text": "Catch crabs",
+      "target": 13
+    },
+    {
+      "id": 14,
+      "text": "Catch fish rated \u2605\u2605\u2605 or higher",
+      "target": 5
+    },
+    {
+      "id": 15,
+      "text": "\u25CF\u2605\u2605\u2605\u2605\u30923\u5339\u91E3\u308B\u3002",
+      "target": 3
+    },
+    {
+      "id": 16,
+      "text": "Catch fish with a weak bite (!)",
+      "target": 31
+    },
+    {
+      "id": 17,
+      "text": "Catch fish with a strong bite (!!)",
+      "target": 27
+    },
+    {
+      "id": 18,
+      "text": "Catch fish with a ferocious bite (!!!)",
+      "target": 5
+    },
+    {
+      "id": 19,
+      "text": "Catch fugu",
+      "target": 13
+    },
+    {
+      "id": 20,
+      "text": "Catch fish rated \u2605\u2605\u2605 or higher",
+      "target": 5
+    },
+    {
+      "id": 21,
+      "text": "\u25CF\u2605\u2605\u2605\u2605\u30923\u5339\u91E3\u308B\u3002",
+      "target": 3
+    },
+    {
+      "id": 22,
+      "text": "Catch fish with a weak bite (!)",
+      "target": 39
+    },
+    {
+      "id": 23,
+      "text": "Catch fish with a strong bite (!!)",
+      "target": 18
+    },
+    {
+      "id": 24,
+      "text": "Catch fish with a ferocious bite (!!!)",
+      "target": 8
+    },
+    {
+      "id": 25,
+      "text": "Catch shrimp or squid",
+      "target": 19
+    },
+    {
+      "id": 26,
+      "text": "Catch fish rated \u2605\u2605\u2605 or higher",
+      "target": 5
+    },
+    {
+      "id": 27,
+      "text": "Catch fish with a weak bite (!)",
+      "target": 41
+    },
+    {
+      "id": 28,
+      "text": "Catch fish with a strong bite (!!)",
+      "target": 26
+    },
+    {
+      "id": 29,
+      "text": "Catch fish with a ferocious bite (!!!)",
+      "target": 7
+    },
+    {
+      "id": 30,
+      "text": "Catch shrimp or shellfish",
+      "target": 17
+    },
+    {
+      "id": 31,
+      "text": "Catch fish rated \u2605\u2605\u2605 or higher",
+      "target": 5
+    },
+    {
+      "id": 32,
+      "text": "Catch fish with a weak bite (!)",
+      "target": 49
+    },
+    {
+      "id": 33,
+      "text": "Catch fish with a strong bite (!!)",
+      "target": 16
+    },
+    {
+      "id": 34,
+      "text": "Catch fish with a ferocious bite (!!!)",
+      "target": 8
+    },
+    {
+      "id": 35,
+      "text": "Catch mantis shrimp or prehistoric wavekin",
+      "target": 13
+    },
+    {
+      "id": 36,
+      "text": "Catch fish rated \u2605\u2605\u2605 or higher",
+      "target": 5
+    },
+    {
+      "id": 37,
+      "text": "Catch fish with a weak bite (!)",
+      "target": 30
+    },
+    {
+      "id": 38,
+      "text": "Catch fish with a strong bite (!!)",
+      "target": 22
+    },
+    {
+      "id": 39,
+      "text": "Catch fish with a ferocious bite (!!!)",
+      "target": 9
+    }
+  ],
+  "baits": [
+    {
+      "itemId": 29714,
+      "name": "Ragworm"
+    },
+    {
+      "itemId": 29715,
+      "name": "Krill"
+    },
+    {
+      "itemId": 29716,
+      "name": "Plump Worm"
+    },
+    {
+      "itemId": 29717,
+      "name": "Versatile Lure"
+    },
+    {
+      "itemId": 2585,
+      "name": "Lugworm"
+    },
+    {
+      "itemId": 2586,
+      "name": "Moth Pupa"
+    },
+    {
+      "itemId": 2587,
+      "name": "Pill Bug"
+    },
+    {
+      "itemId": 2591,
+      "name": "Rat Tail"
+    },
+    {
+      "itemId": 2603,
+      "name": "Glowworm"
+    },
+    {
+      "itemId": 2606,
+      "name": "Northern Krill"
+    },
+    {
+      "itemId": 2613,
+      "name": "Shrimp Cage Feeder"
+    },
+    {
+      "itemId": 2619,
+      "name": "Heavy Steel Jig"
+    },
+    {
+      "itemId": 12704,
+      "name": "Stonefly Nymph"
+    },
+    {
+      "itemId": 27590,
+      "name": "Squid Strip"
+    },
+    {
+      "itemId": 36593,
+      "name": "Mackerel Strip"
+    }
+  ]
+}

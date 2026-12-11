@@ -1,0 +1,8 @@
+.idea/
+.vs/
+*.user
+bin/
+obj/
+dist/
+TestResults/
+*.tspack
