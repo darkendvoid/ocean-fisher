@@ -1,0 +1,83 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace OceanFisher.Core.Pure;
+
+/// <summary>Scores a voyage for the voyage picker (DESIGN.md section 5, "Route scoring").</summary>
+public static class RouteScorer
+{
+    public const double SpectralSeconds = 120;
+    public const double NormalSeconds = 300;
+    public const double BlueFishBonus = 500;
+
+    /// <summary>Baits that can be bought in Limsa (ocean baits and Syneyhil's); other baits count as missing by default.</summary>
+    public static bool DefaultHasBait(uint id) => FishingIds.IsOceanBait(id) || id is 2587 or 2591 or 2603 or 2606 or 2613;
+
+    /// <summary>False when the route's prerequisite quest is not done (<paramref name="canFishRoute"/> gets the quest id).</summary>
+    public static bool Eligible(Voyage voyage, Func<uint, bool>? canFishRoute) =>
+        voyage.Route.PrerequisiteQuest == 0 || canFishRoute == null || canFishRoute(voyage.Route.PrerequisiteQuest);
+
+    /// <summary>
+    /// MissingFish: number of uncaught fish catchable on the route (time-of-day matched, blue fish included).
+    /// Points / Leveling: sum over stops of best spectral EV/s x 120 s + best normal EV/s x 300 s, plus 500 per
+    /// reachable blue fish. Ineligible routes score 0.
+    /// </summary>
+    /// <param name="isCaught">Item id already in the fish log (true for fish that are not log-able).</param>
+    /// <param name="canFishRoute">Receives <c>PrerequisiteQuest</c>; true when that quest is complete. Null = allowed.</param>
+    /// <param name="hasBait">Bait item id is (or will be) in the bag. Null = <see cref="DefaultHasBait"/>.</param>
+    public static double Score(Goal goal, Voyage voyage, IFishData data, Func<uint, bool> isCaught,
+        Func<uint, bool>? canFishRoute = null, Func<uint, bool>? hasBait = null, StrategySettings? settings = null)
+    {
+        if (!Eligible(voyage, canFishRoute)) return 0;
+        var st = settings ?? new StrategySettings();
+        var has = hasBait ?? DefaultHasBait;
+        var av = new Availability(data);
+
+        if (goal == Goal.MissingFish)
+        {
+            var missing = new HashSet<uint>();
+            foreach (var stop in voyage.Route.Stops)
+                foreach (var spot in new[] { stop.MainSpotId, stop.SpectralSpotId })
+                    foreach (var f in av.AtSpot(spot))
+                        if (Availability.TimeOk(f, stop.Time) && !isCaught(f.ItemId) && Reachable(data, f, has, new HashSet<uint>(), 0))
+                            missing.Add(f.ItemId);
+            return missing.Count;
+        }
+
+        var ev = new BaitEvaluator(data, av, st);
+        double score = 0;
+        var blue = new HashSet<uint>();
+        foreach (var stop in voyage.Route.Stops)
+        {
+            score += BestEv(data, av, ev, goal, stop, true, has, isCaught, st) * SpectralSeconds;
+            score += BestEv(data, av, ev, goal, stop, false, has, isCaught, st) * NormalSeconds;
+            if (st.ChaseBlueFishInPointsMode)
+                foreach (var f in av.AtSpot(stop.SpectralSpotId))
+                    if (f.Legendary && Availability.TimeOk(f, stop.Time) && Reachable(data, f, has, new HashSet<uint>(), 0))
+                        blue.Add(f.ItemId);
+        }
+        return score + blue.Count * BlueFishBonus;
+    }
+
+    private static double BestEv(IFishData data, Availability av, BaitEvaluator ev, Goal goal, StopInfo stop,
+        bool spectral, Func<uint, bool> has, Func<uint, bool> isCaught, StrategySettings st)
+    {
+        var spot = spectral ? stop.SpectralSpotId : stop.MainSpotId;
+        var ctx = new EvalContext(spot, stop.Time, null, spectral, false, goal, spectral && st.UseTripleHook, false,
+            Array.Empty<Mission>(), isCaught);
+        var best = 0.0;
+        foreach (var bait in av.AtSpot(spot).SelectMany(f => f.Baits).Select(b => b.BaitId).Distinct().Where(has))
+            best = Math.Max(best, ev.Evaluate(ctx, bait).EvPerSec);
+        return best;
+    }
+
+    private static bool Reachable(IFishData data, FishInfo f, Func<uint, bool> has, HashSet<uint> seen, int depth)
+    {
+        if (!seen.Add(f.ItemId) || depth > 6) return false;
+        foreach (var r in f.Intuition)
+            if (data.Fish(r.ItemId) is not { } rf || !Reachable(data, rf, has, new HashSet<uint>(seen), depth + 1)) return false;
+        if (f.Baits.Any(b => has(b.BaitId))) return true;
+        return f.Mooches.Any(m => data.Fish(m.BaitId) is { } mf && Reachable(data, mf, has, new HashSet<uint>(seen), depth + 1));
+    }
+}

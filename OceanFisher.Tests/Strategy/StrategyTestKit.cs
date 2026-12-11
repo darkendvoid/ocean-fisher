@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using OceanFisher.Core.Pure;
+
+namespace OceanFisher.Tests.Strategy;
+
+/// <summary>Real data + a small snapshot builder for the strategy tests.</summary>
+internal static class Kit
+{
+    public const uint Ragworm = 29714, Krill = 29715, Plump = 29716, Lure = 29717, Glowworm = 2603;
+    public const uint DoubleHook = 269, TripleHook = 27523, IdenticalCast = 4596, Thaliak = 26804;
+
+    private static readonly Lazy<FishDatabase> db = new(() =>
+    {
+        using var s = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "ocean-fish.json"));
+        return FishDatabase.Load(s);
+    });
+
+    public static FishDatabase Db => db.Value;
+
+    public static StrategyEngine Engine(StrategySettings? st = null) => new(Db, st);
+
+    public static uint Id(string name) => Db.AllFish.First(f => f.Name == name).ItemId;
+
+    public static StopInfo Stop(uint main, uint spectral, TimeOfDay t) => new(0, 0, main, spectral, t, "Test");
+}
+
+internal sealed class Snap
+{
+    public Goal Goal = Goal.Points;
+    public uint Main = 237, Spectral = 238;
+    public TimeOfDay Time = TimeOfDay.Sunset;
+    public bool InSpectral;
+    public uint Weather = 1;
+    public float ZoneLeft = 300, SpectralLeft;
+    public int Gp = 1000, MaxGp = 1000, Level = 100;
+    public Dictionary<uint, int> Inventory = new()
+    {
+        [Kit.Ragworm] = 50, [Kit.Krill] = 50, [Kit.Plump] = 50, [Kit.Lure] = 10, [Kit.Glowworm] = 10,
+    };
+    public uint CurrentBait;
+    public bool Intuition;
+    public float IntuitionLeft;
+    public Dictionary<uint, int> Caught = new();
+    public uint? Last;
+    public bool CanMooch, CanMooch2, CanIdentical, IdenticalActive;
+    public int Stacks;
+    public HashSet<uint> Logged = new();
+    public List<Mission> Missions = new();
+
+    public Snap Spectralize(float left = 110) { InSpectral = true; SpectralLeft = left; return this; }
+    public Snap Only(params uint[] baits) { Inventory = baits.ToDictionary(b => b, _ => 20); return this; }
+    public Snap With(uint item, int n) { Inventory[item] = n; return this; }
+
+    public FishingSnapshot Build()
+    {
+        var usable = new HashSet<uint> { 289, 296, 299, 37047 };
+        if (Gp >= 400) usable.Add(Kit.DoubleHook);
+        if (Gp >= 700) usable.Add(Kit.TripleHook);
+        if (CanIdentical && Gp >= 350) usable.Add(Kit.IdenticalCast);
+        if (Stacks >= 3) usable.Add(Kit.Thaliak);
+        if (CanMooch) usable.Add(297);
+        if (CanMooch2) usable.Add(268);
+        foreach (var id in Inventory.Keys.Where(k => k is 12669 or 6141 or 16911 or 1012669 or 1006141 or 1016911))
+            usable.Add(id);
+        var logged = Logged;
+        return new FishingSnapshot(Goal, Kit.Stop(Main, Spectral, Time), InSpectral, Weather, ZoneLeft, SpectralLeft,
+            Gp, MaxGp, Level, Inventory, CurrentBait, Intuition, IntuitionLeft, Caught, Last, CanMooch, CanMooch2,
+            CanIdentical, IdenticalActive, Stacks, usable, Missions, id => logged.Contains(id));
+    }
+}

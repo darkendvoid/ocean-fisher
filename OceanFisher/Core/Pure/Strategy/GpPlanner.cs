@@ -1,0 +1,68 @@
+using System;
+using System.Collections.Generic;
+
+namespace OceanFisher.Core.Pure;
+
+/// <summary>GP management: Thaliak's Favor, cordials, and the GP reserve kept for a Triple Hook in a spectral current.</summary>
+internal static class GpPlanner
+{
+    /// <summary>Is Triple Hook a plausible tool in this zone (enabled, unlocked)? Used for the reserve.</summary>
+    private static bool TripleHookExpected(FishingSnapshot s, StrategySettings st) =>
+        st.UseTripleHook &&
+        (s.UsableActions.Contains(FishingIds.TripleHook) ||
+         (s.Gp < FishingIds.TripleHookGp && s.Level >= FishingIds.TripleHookLevel));
+
+    /// <summary>
+    /// GP that must stay untouched when not in a spectral current so that a Triple Hook is affordable once one
+    /// starts. Zero in a spectral current, when Triple Hook is off, or when under 60 s are left (no current can follow).
+    /// </summary>
+    public static int Reserve(FishingSnapshot s, StrategySettings st)
+    {
+        if (s.Spectral || s.IdenticalCastActive) return 0;
+        if (!TripleHookExpected(s, st)) return 0;
+        if (s.SecondsLeftInZone < 60) return 0;
+        return FishingIds.TripleHookGp;
+    }
+
+    public static bool CanTripleHook(FishingSnapshot s, StrategySettings st) =>
+        st.UseTripleHook && (s.Spectral || s.IdenticalCastActive) && s.Gp >= FishingIds.TripleHookGp &&
+        s.UsableActions.Contains(FishingIds.TripleHook);
+
+    public static bool CanDoubleHook(FishingSnapshot s, StrategySettings st) =>
+        st.UseDoubleHook && s.Gp - FishingIds.DoubleHookGp >= Reserve(s, st) &&
+        s.UsableActions.Contains(FishingIds.DoubleHook);
+
+    /// <summary>First preferred cordial we hold and may use: HQ (id + 1 000 000) before NQ, in <see cref="StrategySettings.CordialIds"/> order.</summary>
+    public static uint? PickCordial(FishingSnapshot s, StrategySettings st)
+    {
+        foreach (var id in st.CordialIds)
+        {
+            var hq = id + FishingIds.HqOffset;
+            if (Has(s, hq) && s.UsableActions.Contains(hq)) return hq;
+            if (Has(s, id) && s.UsableActions.Contains(id)) return id;
+        }
+        return null;
+    }
+
+    private static bool Has(FishingSnapshot s, uint id) => s.Inventory.TryGetValue(id, out var n) && n > 0;
+
+    /// <summary>Thaliak's Favor first, then a cordial; null when no GP upkeep is needed.</summary>
+    public static FishingAction? Upkeep(FishingSnapshot s, StrategySettings st)
+    {
+        if (st.UseThaliaksFavor && s.AnglersArtStacks >= 3 && s.Gp <= s.MaxGp - 150 &&
+            s.UsableActions.Contains(FishingIds.ThaliaksFavor))
+            return new UseFishingAction(FishingIds.ThaliaksFavor,
+                $"Thaliak's Favor: {s.AnglersArtStacks} stacks, GP {s.Gp}/{s.MaxGp}");
+
+        if (st.UseCordials)
+        {
+            var lowGp = s.Gp <= s.MaxGp - 400;
+            var spectralNeed = s.Spectral && s.Gp < FishingIds.TripleHookGp && s.Gp <= s.MaxGp - 150;
+            if ((lowGp || spectralNeed) && PickCordial(s, st) is { } c)
+                return new UseItem(c, lowGp
+                    ? $"Cordial: GP {s.Gp}/{s.MaxGp}"
+                    : $"Cordial: GP {s.Gp} is under {FishingIds.TripleHookGp} in a spectral current");
+        }
+        return null;
+    }
+}
