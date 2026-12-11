@@ -66,7 +66,7 @@ internal sealed class FishTab
             return;
         }
         const ImGuiTableFlags flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingStretchProp;
-        using var table = ImRaii.Table($"##fish{id}", 7, flags);
+        using var table = ImRaii.Table($"##fish{id}", 8, flags);
         if (!table) return;
         var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
         ImGui.TableSetupColumn("Fish", ImGuiTableColumnFlags.WidthStretch, 1.5f);
@@ -76,6 +76,7 @@ internal sealed class FishTab
         ImGui.TableSetupColumn("Bite (s)", ImGuiTableColumnFlags.WidthFixed, 70f * scale);
         ImGui.TableSetupColumn("Points", ImGuiTableColumnFlags.WidthFixed, 70f * scale);
         ImGui.TableSetupColumn("Log", ImGuiTableColumnFlags.WidthFixed, 40f * scale);
+        ImGui.TableSetupColumn("Keep", ImGuiTableColumnFlags.WidthFixed, 45f * scale);
         ImGui.TableHeadersRow();
 
         foreach (var f in fish)
@@ -119,8 +120,33 @@ internal sealed class FishTab
             if (meta == null || !meta.IsInLog) ImGui.TextDisabled("-");
             else if (plugin.Reader.IsInFishLog(f.ItemId)) ImGui.TextColored(Theme.Success, "Yes");
             else ImGui.TextColored(Theme.Warning, "No");
+
+            ImGui.TableNextColumn();
+            DrawKeep(id, f);
         }
         ImGui.Spacing();
+    }
+
+    /// <summary>The per-fish "Keep" checkbox: kept fish are never desynthesized. Legendary fish are always kept (locked).</summary>
+    private void DrawKeep(string id, FishInfo f)
+    {
+        var keep = plugin.Configuration.KeepItemIds;
+        if (f.Legendary)
+        {
+            var locked = true;
+            using (ImRaii.Disabled())
+                ImGui.Checkbox($"##keep{id}{f.ItemId}", ref locked);
+            TabKit.Tip("Legendary fish are always kept.");
+            return;
+        }
+        var on = keep.Contains(f.ItemId);
+        if (ImGui.Checkbox($"##keep{id}{f.ItemId}", ref on))
+        {
+            if (on) keep.Add(f.ItemId);
+            else keep.Remove(f.ItemId);
+            plugin.SaveConfig();
+        }
+        TabKit.Tip("Keep this fish: it is never desynthesized after a voyage.");
     }
 
     private string BaitText(FishInfo f)

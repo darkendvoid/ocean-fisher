@@ -23,25 +23,31 @@ public sealed class VoyageScheduler
     /// <summary>A voyage whose boarding closes in less than this isn't worth starting.</summary>
     public const long MinWindowSeconds = 120;
 
-    private static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan RebuildAfter = TimeSpan.FromSeconds(60);
+    private const int DefaultSlots = 12;
 
     private readonly Configuration config;
     private readonly LuminaGameData gameData;
     private readonly FishDatabase fishData;
     private readonly FishingStateReader reader;
     private readonly VoyageRunner runner;
+    private readonly FishingHooks hooks;
     private readonly ICondition condition;
     private readonly IObjectTable objects;
     private readonly Func<StrategySettings> settingsFactory;
     private readonly Func<string, bool> pluginLoaded;
     private readonly ActivityLog activity;
     private DateTime nextCheck;
-    private DateTime cachedAt = DateTime.MinValue;
-    private string cacheKey = "";
-    private List<VoyageOption> cache = new();
+    private DateTime builtAt = DateTime.MinValue;
+    private string builtKey = "";
+    private int slots = DefaultSlots;
+    private List<VoyageOption> scored = new();
+    private IReadOnlyList<VoyageOption> view = Array.Empty<VoyageOption>();
+    private long failedSlot;
+    private bool lifestreamLoaded, vnavmeshLoaded;
 
     public VoyageScheduler(Configuration config, LuminaGameData gameData, FishDatabase fishData, FishingStateReader reader,
-        VoyageRunner runner, ICondition condition, IObjectTable objects, Func<StrategySettings> settingsFactory,
+        VoyageRunner runner, FishingHooks hooks, ICondition condition, IObjectTable objects, Func<StrategySettings> settingsFactory,
         Func<string, bool> pluginLoaded, ActivityLog activity)
     {
         this.config = config;
@@ -49,6 +55,7 @@ public sealed class VoyageScheduler
         this.fishData = fishData;
         this.reader = reader;
         this.runner = runner;
+        this.hooks = hooks;
         this.condition = condition;
         this.objects = objects;
         this.settingsFactory = settingsFactory;
@@ -59,6 +66,20 @@ public sealed class VoyageScheduler
     /// <summary>What auto-join is doing or waiting for, for the Status tab.</summary>
     public string AutoStatus { get; private set; } = "";
 
+    /// <summary>Why a voyage can't start right now (null when it can), as of the last once-a-second check.</summary>
+    public string? CurrentBlocker { get; private set; }
+
+    /// <summary>The voyage Start / Auto-join would take, as of the last check (cached; free to read every frame).</summary>
+    public Voyage? NextPick { get; private set; }
+
+    /// <summary>Lifestream / vnavmesh loaded, as of the last check (the plugin list is not enumerated per frame).</summary>
+    public bool IsLoaded(string internalName) => internalName switch
+    {
+        "Lifestream" => lifestreamLoaded,
+        "vnavmesh" => vnavmeshLoaded,
+        _ => pluginLoaded(internalName),
+    };
+
     /// <summary>True when this quest is done (the line's prerequisite).</summary>
     public static bool QuestDone(uint questId) => questId == 0 || QuestManager.IsQuestComplete(questId);
 
@@ -66,19 +87,40 @@ public sealed class VoyageScheduler
 
     // ---------------------------------------------------------------------------------------------------- options
 
-    /// <summary>The next <paramref name="slots"/> boardings, both lines, scored for the current goal; the pick is marked.</summary>
-    public IReadOnlyList<VoyageOption> Options(int slots)
+    /// <summary>
+    /// The next boardings, both lines, scored for the current goal; the pick is marked. Cached: the scoring is rebuilt
+    /// from <see cref="Update"/> when the slot, goal, settings or fish log change (or every minute), never per frame.
+    /// </summary>
+    public IReadOnlyList<VoyageOption> Options(int count)
     {
-        var now = UnixNow;
-        var key = $"{VoyageSchedule.SlotAt(now)}|{(now >= VoyageSchedule.BoardingStart(VoyageSchedule.SlotAt(now)) + 900 ? 1 : 0)}|{slots}|{config.Goal}|{config.Line}|{config.ChaseBlueFishInPointsMode}|{config.UseTripleHook}|{config.UseDoubleHook}";
-        if (key == cacheKey && DateTime.Now - cachedAt < CacheFor) return cache;
-        cacheKey = key;
-        cachedAt = DateTime.Now;
-        cache = Build(now, slots);
-        return cache;
+        if (count != slots)
+        {
+            slots = count;
+            builtKey = "";
+        }
+        if (scored.Count == 0 && builtKey.Length == 0) Rebuild(UnixNow, DateTime.Now);
+        return view;
     }
 
-    private List<VoyageOption> Build(long now, int slots)
+    private string CacheKey(long now)
+    {
+        var slot = VoyageSchedule.SlotAt(now);
+        var open = now >= VoyageSchedule.BoardingStart(slot) + 900 ? 1 : 0;
+        return $"{slot}|{open}|{slots}|{config.Goal}|{config.Line}|{config.StrategyKey()}|{config.AutoJoin}|{runner.LastAttemptedBoarding}|{failedSlot}|" +
+               $"{config.BuySpecialBaits}|{config.SpecialBaitTarget}|{config.RagwormTarget}|{config.KrillTarget}|{config.PlumpWormTarget}|{runner.LastStats?.StartedAt.Ticks}";
+    }
+
+    private void Rebuild(long now, DateTime at)
+    {
+        builtKey = CacheKey(now);
+        builtAt = at;
+        scored = Build(now);
+        Refresh(now);
+    }
+
+    private bool HasBait(uint id) => BaitPolicy.WillHave(config, id);
+
+    private List<VoyageOption> Build(long now)
     {
         var settings = settingsFactory();
         var voyages = VoyageSchedule.Upcoming(now, slots * 2, true, true, gameData.Routes, gameData.RouteTable);
@@ -86,23 +128,32 @@ public sealed class VoyageScheduler
         foreach (var v in voyages)
         {
             var eligible = RouteScorer.Eligible(v, QuestDone);
-            var score = RouteScorer.Score(config.Goal, v, fishData, reader.IsInFishLog, QuestDone, null, settings);
+            var score = RouteScorer.Score(config.Goal, v, fishData, reader.IsInFishLog, QuestDone, HasBait, settings);
             var uncaught = eligible
-                ? (int)RouteScorer.Score(Goal.MissingFish, v, fishData, reader.IsInFishLog, QuestDone, null, settings)
+                ? (int)RouteScorer.Score(Goal.MissingFish, v, fishData, reader.IsInFishLog, QuestDone, HasBait, settings)
                 : 0;
             string? note = null;
             if (!eligible) note = "Quest not done";
             else if (!LineAllowed(v)) note = "Line not selected";
             options.Add(new VoyageOption(v, eligible, score, uncaught, BlueFishOn(v), false, note));
         }
-        var pick = ChooseBest(options.Where(o => o.Voyage.BoardingStartUnix + 900 - now >= MinWindowSeconds), o => true);
-        if (pick != null)
-        {
-            var i = options.FindIndex(o => o.Voyage == pick.Voyage);
-            if (i >= 0) options[i] = options[i] with { Picked = true };
-        }
         return options;
     }
+
+    /// <summary>Marks the pick (cheap; the window left shrinks every second) and caches the pick for the Status tab.</summary>
+    private void Refresh(long now)
+    {
+        var pick = ChooseBest(scored.Where(o => OpenEnough(o.Voyage, now, MinWindowSeconds, config.AutoJoin)));
+        var list = new List<VoyageOption>(scored.Count);
+        foreach (var o in scored)
+            list.Add(pick != null && o.Voyage == pick.Voyage ? o with { Picked = true } : o);
+        view = list;
+        NextPick = pick?.Voyage;
+    }
+
+    private bool OpenEnough(Voyage v, long now, long minWindowLeft, bool skipAttempted)
+        => v.BoardingEndUnix - now >= minWindowLeft
+           && (!skipAttempted || v.BoardingStartUnix > Math.Max(runner.LastAttemptedBoarding, failedSlot));
 
     private bool LineAllowed(Voyage v) => config.Line switch
     {
@@ -115,11 +166,11 @@ public sealed class VoyageScheduler
         => o.Eligible && LineAllowed(o.Voyage) && (config.Goal != Goal.MissingFish || o.Uncaught > 0);
 
     /// <summary>The best usable voyage of the earliest slot that has one.</summary>
-    private VoyageOption? ChooseBest(IEnumerable<VoyageOption> options, Func<VoyageOption, bool> extra)
+    private VoyageOption? ChooseBest(IEnumerable<VoyageOption> options)
     {
         foreach (var slot in options.GroupBy(o => o.Voyage.BoardingStartUnix).OrderBy(g => g.Key))
         {
-            var usable = slot.Where(o => Usable(o) && extra(o)).ToList();
+            var usable = slot.Where(Usable).ToList();
             if (usable.Count == 0) continue;
             return usable.OrderByDescending(o => o.Score).First();
         }
@@ -140,38 +191,34 @@ public sealed class VoyageScheduler
 
     /// <summary>
     /// The voyage to join: best of the earliest slot whose boarding still has <paramref name="minWindowLeft"/>
-    /// seconds, on the allowed line(s). With <paramref name="skipAttempted"/>, not the slot last tried.
+    /// seconds, on the allowed line(s). With <paramref name="skipAttempted"/>, not the slot last tried. Uses the cached
+    /// scoring (at most a minute old), so it is cheap.
     /// </summary>
     public Voyage? Pick(long minWindowLeft = MinWindowSeconds, bool skipAttempted = false)
     {
         var now = UnixNow;
-        var settings = settingsFactory();
-        var allowIndigo = config.Line != RouteLine.SecondLine;
-        var allowSecond = config.Line != RouteLine.Indigo;
-        var voyages = VoyageSchedule.Upcoming(now, 6, allowIndigo, allowSecond, gameData.Routes, gameData.RouteTable)
-            .Where(v => v.BoardingEndUnix - now >= minWindowLeft)
-            .Where(v => !skipAttempted || v.BoardingStartUnix > runner.LastAttemptedBoarding)
-            .ToList();
-        var options = voyages.Select(v =>
-        {
-            var eligible = RouteScorer.Eligible(v, QuestDone);
-            var score = eligible ? RouteScorer.Score(config.Goal, v, fishData, reader.IsInFishLog, QuestDone, null, settings) : 0;
-            var uncaught = eligible && config.Goal == Goal.MissingFish ? (int)score : 1;
-            return new VoyageOption(v, eligible, score, uncaught, Array.Empty<string>(), false, null);
-        }).ToList();
-        return ChooseBest(options, _ => true)?.Voyage;
+        if (scored.Count == 0) Rebuild(now, DateTime.Now);
+        return ChooseBest(scored.Where(o => OpenEnough(o.Voyage, now, minWindowLeft, skipAttempted)))?.Voyage;
     }
 
-    /// <summary>Boarding start of the voyage we would join next (0 when there is none).</summary>
-    public long NextVoyageUnix() => Pick(0, config.AutoJoin)?.BoardingStartUnix ?? 0;
+    /// <summary>Boarding start of the voyage auto-join would take next (0 when there is none); same rule as auto-join.</summary>
+    public long NextVoyageUnix() => NextPick?.BoardingStartUnix ?? 0;
 
     // ------------------------------------------------------------------------------------------------------ auto
 
-    /// <summary>Call every frame: once a second, starts the runner when auto-join says it's time.</summary>
+    /// <summary>Call every frame: once a second, refreshes the cached pick / blocker and starts the runner when auto-join says it's time.</summary>
     public void Update(DateTime now)
     {
         if (now < nextCheck) return;
         nextCheck = now + TimeSpan.FromSeconds(1);
+
+        lifestreamLoaded = pluginLoaded("Lifestream");
+        vnavmeshLoaded = pluginLoaded("vnavmesh");
+        CurrentBlocker = Blocker();
+        var unix = UnixNow;
+        if (scored.Count == 0 || now - builtAt > RebuildAfter || CacheKey(unix) != builtKey) Rebuild(unix, now);
+        else Refresh(unix);
+
         if (!config.AutoJoin)
         {
             AutoStatus = "Auto-join is off";
@@ -182,13 +229,12 @@ public sealed class VoyageScheduler
             AutoStatus = "A voyage is under way";
             return;
         }
-        var voyage = Pick(MinWindowSeconds, skipAttempted: true);
+        var voyage = NextPick;
         if (voyage == null)
         {
             AutoStatus = config.Goal == Goal.MissingFish ? "No upcoming voyage has fish left to catch" : "No suitable voyage soon";
             return;
         }
-        var unix = UnixNow;
         var start = voyage.BoardingStartUnix - config.LeadMinutes * 60L;
         var local = DateTimeOffset.FromUnixTimeSeconds(voyage.BoardingStartUnix).ToLocalTime();
         if (unix < start)
@@ -196,7 +242,7 @@ public sealed class VoyageScheduler
             AutoStatus = $"Next: {voyage.Route.Name} at {local:HH:mm}, leaving in {FormatWait(start - unix)}";
             return;
         }
-        var blocked = Blocker();
+        var blocked = CurrentBlocker;
         if (blocked != null)
         {
             AutoStatus = $"Waiting to join {voyage.Route.Name}: {blocked}";
@@ -205,16 +251,20 @@ public sealed class VoyageScheduler
         AutoStatus = $"Joining {voyage.Route.Name}";
         if (!runner.Start(voyage, out var error))
         {
+            // Don't retry this slot every second (and log every time): the next one is tried.
+            failedSlot = voyage.BoardingStartUnix;
             activity.Add(LogLevel.Warning, $"Auto-join couldn't start {voyage.Route.Name}: {error}");
             AutoStatus = error;
+            Refresh(unix);
         }
     }
 
-    /// <summary>Why a voyage can't start right now (null when it can): other duties and queues, combat.</summary>
+    /// <summary>Why a voyage can't start right now (null when it can): missing plugins, hooks, other duties and queues, combat.</summary>
     public string? Blocker()
     {
-        if (!pluginLoaded("Lifestream")) return "Lifestream isn't loaded";
-        if (!pluginLoaded("vnavmesh")) return "vnavmesh isn't loaded";
+        if (!lifestreamLoaded) return "Lifestream isn't loaded";
+        if (!vnavmeshLoaded) return "vnavmesh isn't loaded";
+        if (!hooks.Enabled) return "the fishing hooks couldn't be set up (see the Dalamud log)";
         if (objects.LocalPlayer == null) return "the character isn't loaded";
         if (condition[ConditionFlag.InCombat]) return "in combat";
         if (condition[ConditionFlag.BoundByDuty] || condition[ConditionFlag.BoundByDuty56] || condition[ConditionFlag.BoundByDuty95])

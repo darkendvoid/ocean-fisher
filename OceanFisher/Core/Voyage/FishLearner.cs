@@ -20,7 +20,11 @@ public sealed class FishLearner : IDisposable
     private readonly FishingHooks hooks;
     private readonly Action<LogLevel, string> log;
     private readonly HashSet<uint> estimated = new();
-    private readonly Dictionary<(uint Item, HookKind Kind), (int Sum, int Count)> yields = new();
+    /// <summary>The data's own yields (the prior), by item id: (Double Hook, Triple Hook).</summary>
+    private readonly Dictionary<uint, (int Double, int Triple)> priors = new();
+
+    /// <summary>A learned yield replaces the data's only after this many observed Double / Triple Hook catches.</summary>
+    public const int MinYieldSamples = 3;
     private HookKind lastHook = HookKind.Hook;
     private DateTime lastHookAt = DateTime.MinValue;
 
@@ -33,8 +37,10 @@ public sealed class FishLearner : IDisposable
         this.log = log;
         foreach (var f in db.AllFish)
             if (!f.PointsKnown) estimated.Add(f.ItemId);
+        foreach (var f in db.AllFish)
+            if (!f.PointsKnown) priors[f.ItemId] = (f.DoubleHookYield, f.TripleHookYield);
         foreach (var (item, e) in config.LearnedFish)
-            db.ApplyLearned(item, e.Points, e.DoubleHookYield, e.TripleHookYield);
+            Apply(item, e);
         hooks.Caught += OnCaught;
     }
 
@@ -55,19 +61,21 @@ public sealed class FishLearner : IDisposable
         try
         {
             if (!estimated.Contains(itemId) || amount < 1) return;
-            if (lastHook is not (HookKind.DoubleHook or HookKind.TripleHook)) return;
+            var kind = lastHook;
+            lastHook = HookKind.Hook;   // one hook, one observation
+            if (kind is not (HookKind.DoubleHook or HookKind.TripleHook)) return;
             if (DateTime.Now - lastHookAt > TimeSpan.FromSeconds(20)) return;
-            var key = (itemId, lastHook);
-            var (sum, count) = yields.GetValueOrDefault(key);
-            yields[key] = (sum + amount, count + 1);
-            var mean = (int)Math.Round(yields[key].Sum / (double)yields[key].Count);
             var entry = Entry(itemId);
-            var old = lastHook == HookKind.DoubleHook ? entry.DoubleHookYield : entry.TripleHookYield;
-            // Blend with what was saved before, which counts as three observations.
-            var blended = old > 0 ? (int)Math.Round((old * 3.0 + yields[key].Sum) / (3 + yields[key].Count)) : mean;
-            if (blended == old) return;
-            if (lastHook == HookKind.DoubleHook) entry.DoubleHookYield = blended;
-            else entry.TripleHookYield = blended;
+            if (kind == HookKind.DoubleHook)
+            {
+                entry.DoubleSum += amount;
+                entry.DoubleCount++;
+            }
+            else
+            {
+                entry.TripleSum += amount;
+                entry.TripleCount++;
+            }
             entry.Samples++;
             Apply(itemId, entry);
             config.Save();
@@ -104,5 +112,22 @@ public sealed class FishLearner : IDisposable
         return e;
     }
 
-    private void Apply(uint itemId, LearnedFishEntry e) => db.ApplyLearned(itemId, e.Points, e.DoubleHookYield, e.TripleHookYield);
+    /// <summary>
+    /// Feeds the entry into the database. A yield is applied only after <see cref="MinYieldSamples"/> observations,
+    /// as the mean of them and the data's own value (counted as two observations), so one lucky hook can't set it.
+    /// </summary>
+    private void Apply(uint itemId, LearnedFishEntry e)
+    {
+        var prior = priors.GetValueOrDefault(itemId);
+        e.DoubleHookYield = Yield(e.DoubleSum, e.DoubleCount, prior.Double);
+        e.TripleHookYield = Yield(e.TripleSum, e.TripleCount, prior.Triple);
+        db.ApplyLearned(itemId, e.Points, e.DoubleHookYield, e.TripleHookYield);
+    }
+
+    private static int Yield(int sum, int count, int prior)
+    {
+        if (count < MinYieldSamples) return 0;
+        var weight = prior > 0 ? 2 : 0;
+        return Math.Max(1, (int)Math.Round((sum + prior * (double)weight) / (count + weight)));
+    }
 }

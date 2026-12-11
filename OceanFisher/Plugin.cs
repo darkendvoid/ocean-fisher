@@ -56,64 +56,79 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WindowSystem windowSystem = new("OceanFisher");
     private readonly MainWindow mainWindow;
     private readonly VoyageOverlay overlay;
+    private readonly GameWindows windows;
+    private bool overlayShown;
+    private bool overlayDismissed;
+    private bool disposed;
 
     public Plugin()
     {
-        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
-        DebugLog.Init(Log, () => Configuration.DebugLogging);
-        Version = typeof(Plugin).Assembly.GetName().Version?.ToString(3) ?? "?";
-        Activity.Mirror = (level, message) =>
+        try
         {
-            if (!Configuration.DebugLogging) return;
-            if (level == LogLevel.Error) Log.Error("[Activity] {Message}", message);
-            else if (level == LogLevel.Warning) Log.Warning("[Activity] {Message}", message);
-            else Log.Information("[Activity] {Message}", message);
-        };
+            Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+            DebugLog.Init(Log, () => Configuration.DebugLogging);
+            Version = typeof(Plugin).Assembly.GetName().Version?.ToString(3) ?? "?";
+            Activity.Mirror = (level, message) =>
+            {
+                if (!Configuration.DebugLogging) return;
+                if (level == LogLevel.Error) Log.Error("[Activity] {Message}", message);
+                else if (level == LogLevel.Warning) Log.Warning("[Activity] {Message}", message);
+                else Log.Information("[Activity] {Message}", message);
+            };
 
-        Lifestream = new LifestreamIpc(PluginInterface, Log);
-        Vnavmesh = new VnavmeshIpc(PluginInterface, Log);
-        Automator = new AutomatorClient(PluginInterface, Log);
-        AutoHook = new AutoHookClient(PluginInterface, Log);
-        GameUi = new GameUi(GameGui);
-        screens = new NpcScreens(GameUi, Condition);
-        readiness = new PlayerReadiness(Condition, ObjectTable);
+            Lifestream = new LifestreamIpc(PluginInterface, Log);
+            Vnavmesh = new VnavmeshIpc(PluginInterface, Log);
+            Automator = new AutomatorClient(PluginInterface, Log);
+            AutoHook = new AutoHookClient(PluginInterface, Log);
+            GameUi = new GameUi(GameGui);
+            windows = new GameWindows(GameGui, Condition, Log, DataManager);
+            screens = new NpcScreens(GameUi, Condition);
+            readiness = new PlayerReadiness(Condition, ObjectTable);
 
-        GameData = new LuminaGameData(DataManager, Log);
-        using (var stream = typeof(Plugin).Assembly.GetManifestResourceStream("OceanFisher.Data.ocean-fish.json")
-                            ?? throw new InvalidOperationException("The embedded fish data is missing."))
-            FishData = FishDatabase.Load(stream);
-        Ocean = new OceanState(GameData);
-        Hooks = new FishingHooks(GameInterop, Log);
-        if (!Hooks.Enable()) Activity.Add(LogLevel.Error, "The fishing hooks couldn't be set up: fishing can't be automated. See /xllog.");
-        Reader = new FishingStateReader(ObjectTable, Ocean, Hooks, GameData, FishData);
-        Executor = new FishingExecutor(Condition, Ocean, Hooks, Log);
-        Learner = new FishLearner(Configuration, FishData, Ocean, Hooks, Activity.Add);
-        Runner = new VoyageRunner(Configuration, Activity, Log, Condition, ClientState, ObjectTable, DataManager, Lifestream, Vnavmesh,
-            Automator, AutoHook, GameUi, screens, readiness, GameData, FishData, Ocean, Hooks, Reader, Executor, Learner,
-            BuildStrategySettings, IsPluginLoaded, message => ChatGui.Print(message, ChatTag));
-        Scheduler = new VoyageScheduler(Configuration, GameData, FishData, Reader, Runner, Condition, ObjectTable,
-            BuildStrategySettings, IsPluginLoaded, Activity);
-        ipc = new OceanFisherIpc(PluginInterface, Log, () => Runner.IsBusy, () => Runner.PhaseName,
-            () => Scheduler.NextVoyageUnix(), () => StartNext(out _), StopVoyage);
-        Runner.StateChanged += ipc.NotifyStateChanged;
+            GameData = new LuminaGameData(DataManager, Log);
+            using (var stream = typeof(Plugin).Assembly.GetManifestResourceStream("OceanFisher.Data.ocean-fish.json")
+                                ?? throw new InvalidOperationException("The embedded fish data is missing."))
+                FishData = FishDatabase.Load(stream);
+            Ocean = new OceanState(GameData);
+            Hooks = new FishingHooks(GameInterop, Log);
+            Reader = new FishingStateReader(ObjectTable, Ocean, Hooks, GameData, FishData);
+            Executor = new FishingExecutor(Condition, Ocean, Hooks, Log);
+            Learner = new FishLearner(Configuration, FishData, Ocean, Hooks, Activity.Add);
+            Runner = new VoyageRunner(Configuration, Activity, Log, Condition, ClientState, ObjectTable, DataManager, Lifestream, Vnavmesh,
+                Automator, AutoHook, GameUi, screens, readiness, GameData, FishData, Ocean, Hooks, Reader, Executor, Learner,
+                BuildStrategySettings, IsPluginLoaded, message => ChatGui.Print(message, ChatTag), windows, new AutomatorStatus(PluginInterface, Log));
+            Scheduler = new VoyageScheduler(Configuration, GameData, FishData, Reader, Runner, Hooks, Condition, ObjectTable,
+                BuildStrategySettings, IsPluginLoaded, Activity);
+            ipc = new OceanFisherIpc(PluginInterface, Framework, Log, () => Runner.IsBusy, () => Runner.PhaseName,
+                () => Scheduler.NextVoyageUnix(), () => StartNext(out _), StopVoyage);
+            Runner.StateChanged += ipc.NotifyStateChanged;
 
-        mainWindow = new MainWindow(this);
-        overlay = new VoyageOverlay(this);
-        windowSystem.AddWindow(mainWindow);
-        windowSystem.AddWindow(overlay);
+            mainWindow = new MainWindow(this);
+            overlay = new VoyageOverlay(this);
+            windowSystem.AddWindow(mainWindow);
+            windowSystem.AddWindow(overlay);
 
-        var help = new CommandInfo(OnCommand)
+            var help = new CommandInfo(OnCommand)
+            {
+                HelpMessage = "Open Ocean Fisher. Subcommands: go, stop, fish, auto on|off, help.",
+            };
+            CommandManager.AddHandler(CommandName, help);
+            CommandManager.AddHandler(CommandAlias, new CommandInfo(OnCommand) { HelpMessage = help.HelpMessage });
+
+            PluginInterface.UiBuilder.Draw += windowSystem.Draw;
+            PluginInterface.UiBuilder.OpenMainUi += OpenMainWindow;
+            PluginInterface.UiBuilder.OpenConfigUi += OpenMainWindow;
+            // The fishing hooks go live last: nothing above can act on a catch before the rest is wired up.
+            if (!Hooks.Enable()) Activity.Add(LogLevel.Error, "The fishing hooks couldn't be set up: fishing can't be automated. See /xllog.");
+            Framework.Update += OnUpdate;
+            if (DebugLog.On) LogEnvironment();
+        }
+        catch
         {
-            HelpMessage = "Open Ocean Fisher. Subcommands: go, stop, fish, auto on|off, help.",
-        };
-        CommandManager.AddHandler(CommandName, help);
-        CommandManager.AddHandler(CommandAlias, new CommandInfo(OnCommand) { HelpMessage = help.HelpMessage });
-
-        PluginInterface.UiBuilder.Draw += windowSystem.Draw;
-        PluginInterface.UiBuilder.OpenMainUi += OpenMainWindow;
-        PluginInterface.UiBuilder.OpenConfigUi += OpenMainWindow;
-        Framework.Update += OnUpdate;
-        if (DebugLog.On) LogEnvironment();
+            // Half-built: give back what was set up (the runner hands Automator / AutoHook back) before the load fails.
+            TearDown();
+            throw;
+        }
     }
 
     public void SaveConfig() => Configuration.Save();
@@ -203,12 +218,28 @@ public sealed class Plugin : IDalamudPlugin
             readiness.Track(now);
             Runner.Update(now);
             Scheduler.Update(now);
-            overlay.IsOpen = Configuration.ShowOverlay && Runner.OnDeck;
+            UpdateOverlay();
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Ocean Fisher's update failed");
         }
+        try
+        {
+            ipc.Tick();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Ocean Fisher's IPC update failed");
+        }
+    }
+
+    /// <summary>Shows the overlay aboard; a close by the user sticks for the rest of that voyage.</summary>
+    private void UpdateOverlay()
+    {
+        if (overlayShown && !overlay.IsOpen) overlayDismissed = true;
+        if (!Runner.IsBusy) overlayDismissed = false;
+        overlay.IsOpen = overlayShown = Configuration.ShowOverlay && Runner.OnDeck && !overlayDismissed;
     }
 
     private void OnCommand(string command, string args)
@@ -269,20 +300,53 @@ public sealed class Plugin : IDalamudPlugin
 
     public void Dispose()
     {
-        Framework.Update -= OnUpdate;
-        PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
-        PluginInterface.UiBuilder.OpenMainUi -= OpenMainWindow;
-        PluginInterface.UiBuilder.OpenConfigUi -= OpenMainWindow;
-        CommandManager.RemoveHandler(CommandName);
-        CommandManager.RemoveHandler(CommandAlias);
-        windowSystem.RemoveAllWindows();
-        Runner.StateChanged -= ipc.NotifyStateChanged;
-        ipc.Dispose();
-        Runner.Dispose();
-        Learner.Dispose();
-        Executor.Dispose();
-        Reader.Dispose();
-        Hooks.Dispose();
-        Automator.Dispose();
+        if (disposed) return;
+        disposed = true;
+        TearDown();
+    }
+
+    /// <summary>
+    /// Takes everything down, each step on its own so one failing can't skip the rest. The runner goes first (it hands
+    /// Automator and AutoHook back and reports Idle), then the IPC (which sends that Idle), then the hooks.
+    /// </summary>
+    private void TearDown()
+    {
+        Step("framework update", () => Framework.Update -= OnUpdate);
+        Step("UI", () =>
+        {
+            PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
+            PluginInterface.UiBuilder.OpenMainUi -= OpenMainWindow;
+            PluginInterface.UiBuilder.OpenConfigUi -= OpenMainWindow;
+        });
+        Step("commands", () =>
+        {
+            CommandManager.RemoveHandler(CommandName);
+            CommandManager.RemoveHandler(CommandAlias);
+        });
+        Step("windows", () => windowSystem.RemoveAllWindows());
+        Step("voyage runner", () => Runner?.Dispose());
+        Step("IPC", () =>
+        {
+            if (ipc == null) return;
+            Runner.StateChanged -= ipc.NotifyStateChanged;
+            ipc.Dispose();
+        });
+        Step("learner", () => Learner?.Dispose());
+        Step("executor", () => Executor?.Dispose());
+        Step("reader", () => Reader?.Dispose());
+        Step("fishing hooks", () => Hooks?.Dispose());
+        Step("Automator client", () => Automator?.Dispose());
+    }
+
+    private static void Step(string what, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            Log?.Warning(ex, "Unloading: {What} failed", what);
+        }
     }
 }

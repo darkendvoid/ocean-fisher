@@ -70,11 +70,13 @@ public sealed unsafe class VoyageRunner : IDisposable
     private const uint MerchantId = 1005422;
     private const uint SyneyhilId = 1003254;
     private static readonly Vector3 SyneyhilPosition = new(-246.6f, 16.2f, 37.1f);
-    private static readonly TimeSpan HandOffTimeout = TimeSpan.FromSeconds(60);
+    /// <summary>The hand-off may wait for the character to be free until this long before boarding closes (travel and walking need it).</summary>
+    private const long TripSeconds = 150;
+    private static readonly TimeSpan HandOffLimit = TimeSpan.FromMinutes(6);
+    private static readonly TimeSpan AbortAshoreLimit = TimeSpan.FromMinutes(45);
+    private const int MaxDeckErrors = 10;
+    private const int MaxRepositions = 3;
     private static readonly TimeSpan FishTick = TimeSpan.FromMilliseconds(100);
-    private static readonly uint[] OceanBaits = [29714, 29715, 29716];
-    private static readonly uint[] SyneyhilBaits = [2587, 2591, 2603, 2606, 2613];
-    private static readonly uint[] UnbuyableBaits = [2619, 12704, 27590, 36593];
 
     private enum Mode { Full, OnDeck }
 
@@ -102,6 +104,8 @@ public sealed unsafe class VoyageRunner : IDisposable
     private readonly Func<StrategySettings> settingsFactory;
     private readonly Func<string, bool> pluginLoaded;
     private readonly Action<string> chat;
+    private readonly GameWindows windows;
+    private readonly AutomatorStatus automatorStatus;
 
     private VoyagePhase phase = VoyagePhase.Idle;
     private Mode mode;
@@ -112,7 +116,19 @@ public sealed unsafe class VoyageRunner : IDisposable
     private readonly Queue<(IStepRun Run, string Label)> buyQueue = new();
     private IFishingStrategy strategy = new StrategyEngine(new NullFishData());
     private bool holdsAutomator;
+    private bool watchAutomator;
     private bool repause;
+    private DateTime nextAutomatorPoll;
+    private int errorStreak;
+    private bool abortByUser;
+    private bool abortSkipAshore;
+    private DateTime? castBlockedSince;
+    private int repositions;
+    private bool positionedWarned;
+    private string strategyKey = "";
+    private readonly Dictionary<uint, int> individualCounts = new();
+    private int spectralCatches;
+    private bool caught4Star, caught5Star;
     private bool handOffStarted;
     private bool turnedOffAutoHook;
     private bool switchedGearset;
@@ -130,8 +146,11 @@ public sealed unsafe class VoyageRunner : IDisposable
         IObjectTable objects, IDataManager data, LifestreamIpc lifestream, VnavmeshIpc vnavmesh, AutomatorClient automator,
         AutoHookClient autoHook, GameUi ui, NpcScreens screens, PlayerReadiness readiness, LuminaGameData gameData,
         FishDatabase fishData, OceanState ocean, FishingHooks hooks, FishingStateReader reader, FishingExecutor executor,
-        FishLearner learner, Func<StrategySettings> settingsFactory, Func<string, bool> pluginLoaded, Action<string> chat)
+        FishLearner learner, Func<StrategySettings> settingsFactory, Func<string, bool> pluginLoaded, Action<string> chat,
+        GameWindows windows, AutomatorStatus automatorStatus)
     {
+        this.windows = windows;
+        this.automatorStatus = automatorStatus;
         this.config = config;
         this.activity = activity;
         this.log = log;
@@ -255,6 +274,8 @@ public sealed unsafe class VoyageRunner : IDisposable
         else if (full && !pluginLoaded("vnavmesh")) error = "vnavmesh is required (walking) and isn't loaded.";
         else if (full && !ocean.Aboard && IsInDuty()) error = "In a duty already.";
         else if (full && !ocean.Aboard && condition[ConditionFlag.InDutyQueue]) error = "Already in a duty queue.";
+        else if (!config.PauseAutomator && automator.State == "Running")
+            error = "Automator is running and \"Pause Automator\" is off: both would drive the character. Pause Automator or turn that setting on.";
         if (error.Length == 0) return true;
         return false;
     }
@@ -264,7 +285,14 @@ public sealed unsafe class VoyageRunner : IDisposable
     private void BeginRun(string route)
     {
         Stats = new VoyageStats { Route = route, StartedAt = DateTime.Now };
-        handOffStarted = holdsAutomator = turnedOffAutoHook = switchedGearset = repause = false;
+        handOffStarted = holdsAutomator = watchAutomator = turnedOffAutoHook = switchedGearset = repause = false;
+        errorStreak = 0;
+        abortByUser = abortSkipAshore = positionedWarned = false;
+        castBlockedSince = null;
+        repositions = 0;
+        individualCounts.Clear();
+        spectralCatches = 0;
+        caught4Star = caught5Star = false;
         previousGearset = -1;
         run = null;
         buyQueue.Clear();
@@ -280,7 +308,12 @@ public sealed unsafe class VoyageRunner : IDisposable
     // ---------------------------------------------------------------------------------------------------- stop / abort
 
     /// <summary>Stops on the user's say-so: same clean-up as a failure, logged as a plain stop.</summary>
-    public void Stop() => Abort("Stopped.", byUser: true);
+    public void Stop()
+    {
+        // A second Stop while waiting ashore for an abandoned voyage hands everything back right away.
+        if (phase == VoyagePhase.Aborting) abortSkipAshore = true;
+        else Abort("Stopped.", byUser: true);
+    }
 
     /// <summary>
     /// Ends the voyage early: stops moving, closes the NPC windows, puts the gearset, AutoHook and Automator back,
@@ -289,6 +322,8 @@ public sealed unsafe class VoyageRunner : IDisposable
     public void Abort(string reason, bool byUser = false)
     {
         if (phase is VoyagePhase.Idle or VoyagePhase.Aborting) return;
+        abortByUser = byUser;
+        abortSkipAshore = false;
         if (byUser) Info(reason);
         else
         {
@@ -299,24 +334,34 @@ public sealed unsafe class VoyageRunner : IDisposable
         run = null;
         buyQueue.Clear();
         try { vnavmesh.StopMoving(); } catch { /* best effort */ }
-        if (phase == VoyagePhase.TravelToDock) lifestream.Abort();
-        executor.Reset();
-        abortWasAboard = ocean.Aboard;
-        if (condition[ConditionFlag.InDutyQueue] && !abortWasAboard)
-            Warn("You are still in the duty queue; leave it from the Duty Finder if you don't want the voyage.");
+        try { if (phase == VoyagePhase.TravelToDock) lifestream.Abort(); } catch (Exception ex) { log.Warning(ex, "Stopping the travel failed"); }
+        try { executor.Reset(); } catch (Exception ex) { log.Warning(ex, "Resetting the executor failed"); }
+        try
+        {
+            abortWasAboard = ocean.Aboard;
+            if (condition[ConditionFlag.InDutyQueue] && !abortWasAboard)
+                Warn("You are still in the duty queue; leave it from the Duty Finder if you don't want the voyage.");
+        }
+        catch (Exception ex)
+        {
+            abortWasAboard = false;
+            log.Warning(ex, "Reading the game state while aborting failed");
+        }
         abortStage = 0;
         Enter(VoyagePhase.Aborting, DateTime.Now);
     }
 
     public void Dispose()
     {
-        automator.StateChanged -= OnAutomatorChanged;
-        hooks.Caught -= OnCaught;
+        try { automator.StateChanged -= OnAutomatorChanged; } catch { /* unloading */ }
+        try { hooks.Caught -= OnCaught; } catch { /* unloading */ }
         if (phase == VoyagePhase.Idle) return;
         try { run?.Stop(); } catch { /* unloading */ }
         try { vnavmesh.StopMoving(); } catch { /* unloading */ }
-        HandBackNow();
+        try { HandBackNow(); } catch (Exception ex) { log.Warning(ex, "Handing back failed while unloading"); }
         phase = VoyagePhase.Idle;
+        Status = "Idle";
+        try { StateChanged?.Invoke(PhaseName); } catch { /* unloading */ }
     }
 
     // ------------------------------------------------------------------------------------------------------ the tick
@@ -327,15 +372,42 @@ public sealed unsafe class VoyageRunner : IDisposable
         if (phase == VoyagePhase.Idle) return;
         try
         {
-            PollAutomator();
+            PollAutomator(now);
             if (phase is >= VoyagePhase.Aboard and <= VoyagePhase.FishZone) TrackDeck(now);
             Step(now);
+            errorStreak = 0;
         }
         catch (Exception ex)
         {
-            log.Error(ex, "The voyage runner failed in {Phase}", phase);
-            if (phase == VoyagePhase.Aborting) Finish(now);
-            else Abort($"Internal error in {phase}: {ex.Message}");
+            OnTickFailed(ex, now);
+        }
+    }
+
+    /// <summary>
+    /// A tick threw. On the ship a transient failure is tolerated (the next tick tries again) until it has happened
+    /// <see cref="MaxDeckErrors"/> times in a row; elsewhere, or then, the voyage is aborted. Never throws.
+    /// </summary>
+    private void OnTickFailed(Exception ex, DateTime now)
+    {
+        try
+        {
+            errorStreak++;
+            if (errorStreak == 1 || errorStreak % 5 == 0) log.Error(ex, "The voyage runner failed in {Phase} (failure {Count} in a row)", phase, errorStreak);
+            if (phase == VoyagePhase.Aborting)
+            {
+                // The clean-up itself is failing: skip what's left of it and give everything back.
+                if (errorStreak >= 3) Finish(now);
+                return;
+            }
+            var onShip = true;
+            try { onShip = ocean.Aboard; } catch { /* treat as aboard: don't abandon the duty on a read failure */ }
+            if (onShip && errorStreak < MaxDeckErrors) return;
+            Abort($"Internal error in {phase}: {ex.Message}");
+        }
+        catch (Exception inner)
+        {
+            log.Error(inner, "Aborting the voyage after an error failed too");
+            try { Finish(now); } catch { phase = VoyagePhase.Idle; }
         }
     }
 
@@ -385,7 +457,15 @@ public sealed unsafe class VoyageRunner : IDisposable
 
             case VoyagePhase.PositionOnDeck:
                 if (CutsceneOrLoading()) break;
-                if (RunEnded(now, fatal: false)) Enter(VoyagePhase.WaitForZone, now);
+                if (RunEnded(now, fatal: false))
+                {
+                    if (!AtRail() && !positionedWarned && run == null && pluginLoaded("vnavmesh"))
+                    {
+                        positionedWarned = true;
+                        Warn("Not at the railing; will try again if casting isn't possible.");
+                    }
+                    Enter(VoyagePhase.WaitForZone, now);
+                }
                 break;
 
             case VoyagePhase.WaitForZone:
@@ -430,7 +510,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         run = null;
         Status = PhaseName;
         DebugLog.Write("Voyage phase: {Phase}", next);
-        StateChanged?.Invoke(PhaseName);
+        RaiseStateChanged();
         switch (next)
         {
             case VoyagePhase.Gearset:
@@ -467,12 +547,21 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             case VoyagePhase.PositionOnDeck:
-                if (ocean.Zone > 0 || AtRail() || !pluginLoaded("vnavmesh")) { Enter(VoyagePhase.WaitForZone, now); return; }
-                Begin(new DeckPositioner(vnavmesh, objects, () => !ocean.Aboard || (fishingSeen is { } t && DateTime.Now - t > TimeSpan.FromSeconds(15))), now);
+                // Whenever we're not at the railing (any stop, and a voyage joined mid-way too): casting needs it.
+                if (AtRail()) { Enter(VoyagePhase.WaitForZone, now); return; }
+                if (!pluginLoaded("vnavmesh"))
+                {
+                    Warn("vnavmesh isn't loaded, so I can't walk to the railing; fishing from where I stand (casting may not work).");
+                    Enter(VoyagePhase.WaitForZone, now);
+                    return;
+                }
+                Begin(new DeckPositioner(vnavmesh, objects, () => !ocean.Aboard || condition[ConditionFlag.Fishing]), now);
                 break;
 
             case VoyagePhase.FishZone:
+                strategyKey = config.StrategyKey();
                 strategy = new StrategyEngine(fishData, settingsFactory());
+                castBlockedSince = null;
                 zoneAtEntry = ocean.Zone;
                 nextFishTick = DateTime.MinValue;
                 if (lastZoneLogged != zoneAtEntry)
@@ -495,7 +584,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             case VoyagePhase.Desynth:
-                if (!config.DesynthAfterVoyage || mode != Mode.Full) { Enter(VoyagePhase.RestoreGearset, now); return; }
+                if (!config.DesynthAfterVoyage) { Enter(VoyagePhase.RestoreGearset, now); return; }
                 Begin(new DesynthRun(ui, condition, gameData, new HashSet<uint>(config.KeepItemIds), Add), now);
                 break;
 
@@ -548,12 +637,19 @@ public sealed unsafe class VoyageRunner : IDisposable
 
     // ---------------------------------------------------------------------------------------------------- hand-off
 
-    private void TickHandOff(DateTime now)
+    /// <summary>
+    /// Takes Automator for the voyage (once): pauses it when it is running; when it is paused (its own hold for
+    /// AutoRetainer, say) it is only watched, so it can't resume itself in the middle of a voyage.
+    /// </summary>
+    private void TakeAutomator()
     {
-        if (!handOffStarted)
+        if (handOffStarted) return;
+        handOffStarted = true;
+        var state = automator.State;
+        if (state == null) return;
+        if (config.PauseAutomator)
         {
-            handOffStarted = true;
-            if (config.PauseAutomator && automator.State == "Running")
+            if (state == "Running")
             {
                 if (automator.TryPause())
                 {
@@ -562,29 +658,67 @@ public sealed unsafe class VoyageRunner : IDisposable
                 }
                 else Warn("Couldn't pause Automator; going on anyway.");
             }
+            // Running or Paused: whenever it runs again while we're busy, it is paused again.
+            if (state is "Running" or "Paused") watchAutomator = true;
         }
-        var blocker = readiness.Blocker(now);
+        else if (state == "Running")
+        {
+            Warn("Automator is running and \"Pause Automator\" is off: both are driving the character.");
+        }
+    }
+
+    private void TickHandOff(DateTime now)
+    {
+        TakeAutomator();
+        // Automator was paused in the middle of a craft or a node: close its windows first, like Automator does.
+        var blocker = windows.CloseCraftingAndGathering(now) ?? AutomatorBlocker() ?? readiness.Blocker(now);
         if (blocker == null)
         {
             Enter(VoyagePhase.Gearset, now);
             return;
         }
         Status = $"Waiting for the character to be free ({blocker})";
-        if (now - phaseSince > HandOffTimeout) Abort($"The character never became free ({blocker}).");
+        // Keep waiting while the boarding window still allows reaching the dock; without a schedule, a few minutes.
+        var late = Voyage != null
+            ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= Voyage.BoardingEndUnix - TripSeconds
+            : now - phaseSince > HandOffLimit;
+        if (late) Abort($"The character never became free ({blocker}).");
+    }
+
+    /// <summary>Automator holds itself paused while AutoRetainer works the character: that's not ours to take over.</summary>
+    private string? AutomatorBlocker()
+    {
+        if (!config.PauseAutomator || !watchAutomator || holdsAutomator) return null;
+        var status = automatorStatus.Read();
+        return status != null && status.StartsWith("Paused: Waiting for AutoRetainer", StringComparison.OrdinalIgnoreCase)
+            ? "Automator is waiting for AutoRetainer"
+            : null;
     }
 
     private void OnAutomatorChanged(string state, string reason)
     {
-        if (holdsAutomator && state == "Running") repause = true;
+        if ((holdsAutomator || watchAutomator) && state == "Running") repause = true;
     }
 
-    private void PollAutomator()
+    /// <summary>
+    /// Pauses Automator again when it runs while we're busy (it resumed itself, or AutoRetainer finished). Also polled
+    /// once a second, in case the event is missed.
+    /// </summary>
+    private void PollAutomator(DateTime now)
     {
+        if (!holdsAutomator && !watchAutomator) return;
+        if (!repause && now >= nextAutomatorPoll)
+        {
+            nextAutomatorPoll = now + TimeSpan.FromSeconds(1);
+            if (automator.State == "Running") repause = true;
+        }
         if (!repause) return;
         repause = false;
-        if (!holdsAutomator) return;
-        automator.TryPause();
-        Warn("Automator resumed during a voyage; paused again.");
+        if (automator.TryPause())
+        {
+            holdsAutomator = true;
+            Warn("Automator was running during a voyage; paused it again.");
+        }
     }
 
     // ------------------------------------------------------------------------------------------------------- bait
@@ -625,12 +759,12 @@ public sealed unsafe class VoyageRunner : IDisposable
                 {
                     if (!Availability.TimeOk(f, stop.Time)) continue;
                     if (config.Goal == Goal.MissingFish && reader.IsInFishLog(f.ItemId) && !f.Legendary && !f.NeedsIntuition) continue;
-                    var hasOcean = f.Baits.Any(b => OceanBaits.Contains(b.BaitId) || b.BaitId == 29717);
+                    var hasOcean = f.Baits.Any(b => BaitPolicy.IsOcean(b.BaitId));
                     if (hasOcean && !f.Legendary && !f.NeedsIntuition) continue;
                     foreach (var b in f.Baits)
                     {
-                        if (SyneyhilBaits.Contains(b.BaitId)) wanted.Add(b.BaitId);
-                        else if (!hasOcean && UnbuyableBaits.Contains(b.BaitId)) unbuyable.Add(b.BaitId);
+                        if (BaitPolicy.SyneyhilBaits.Contains(b.BaitId)) wanted.Add(b.BaitId);
+                        else if (!hasOcean && BaitPolicy.UnbuyableBaits.Contains(b.BaitId)) unbuyable.Add(b.BaitId);
                     }
                 }
             }
@@ -671,7 +805,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private bool AtRail()
     {
         var me = objects.LocalPlayer;
-        return me != null && Math.Abs(me.Position.X) >= 6.4f && me.Position.Y > 6f;
+        return me != null && DeckPositioner.IsAtRail(me.Position);
     }
 
     private void TickAboard(DateTime now)
@@ -682,6 +816,7 @@ public sealed unsafe class VoyageRunner : IDisposable
             if (now - phaseSince > TimeSpan.FromMinutes(3)) Abort("The ship never appeared.");
             return;
         }
+        TakeAutomator();
         if (config.DisableAutoHook && autoHook.TryGetEnabled() == true)
         {
             if (autoHook.TrySetEnabled(false))
@@ -722,7 +857,14 @@ public sealed unsafe class VoyageRunner : IDisposable
         UpdateStats();
         var snap = reader.Read(config.Goal, now);
         if (snap == null) return;
+        snap = snap with { Progress = BuildProgress() };
         Snapshot = snap;
+        if (config.StrategyKey() != strategyKey)
+        {
+            // A setting changed mid-stop: the engine is cheap to rebuild.
+            strategyKey = config.StrategyKey();
+            strategy = new StrategyEngine(fishData, settingsFactory());
+        }
         if (now >= nextPlanAt)
         {
             nextPlanAt = now + TimeSpan.FromMilliseconds(500);
@@ -758,9 +900,45 @@ public sealed unsafe class VoyageRunner : IDisposable
                 if (result == ExecResult.Issued) DebugLog.Write("{Action}: {Why}", action.GetType().Name, action.Why);
                 else if (result is ExecResult.Unavailable or ExecResult.Failed)
                     DebugLog.Throttled($"fish-{action.GetType().Name}-{result}", "{Action} {Result}: {Why}", action.GetType().Name, result, action.Why);
+                if (action is Cast)
+                {
+                    if (result == ExecResult.Unavailable) CastBlocked(now);
+                    else if (result == ExecResult.Issued) castBlockedSince = null;
+                }
                 break;
             }
         }
+    }
+
+    /// <summary>Casting keeps being refused while we're away from the railing: go back to positioning (a few times per voyage).</summary>
+    private void CastBlocked(DateTime now)
+    {
+        castBlockedSince ??= now;
+        if (now - castBlockedSince < TimeSpan.FromSeconds(4) || AtRail()) return;
+        castBlockedSince = null;
+        if (repositions >= MaxRepositions)
+        {
+            if (repositions == MaxRepositions)
+            {
+                repositions++;
+                Warn("Casting isn't possible and I can't get to the railing; stand at the railing yourself.");
+            }
+            return;
+        }
+        repositions++;
+        Warn($"Can't cast away from the railing; walking back to it ({repositions}/{MaxRepositions}).");
+        ZoneEnded();
+        Enter(VoyagePhase.PositionOnDeck, now);
+    }
+
+    /// <summary>How the voyage is going, for the strategy's bonus planning.</summary>
+    private VoyageProgress BuildProgress()
+    {
+        var stops = ocean.Route?.Stops.Count ?? 3;
+        return new VoyageProgress(Stats.Points, new Dictionary<uint, int>(individualCounts), spectralCatches, caught4Star, caught5Star)
+        {
+            StopsAfterThis = Math.Max(0, stops - ocean.Zone - 1),
+        };
     }
 
     private void ZoneEnded()
@@ -786,7 +964,23 @@ public sealed unsafe class VoyageRunner : IDisposable
     private void OnCaught(uint itemId, int amount, bool isLarge)
     {
         if (!OnDeck && phase != VoyagePhase.FishZone) return;
-        Stats.Catches += Math.Max(1, amount);
+        var landed = Math.Max(1, amount);
+        Stats.Catches += landed;
+        try
+        {
+            if (fishData.Fish(itemId) is { } info)
+            {
+                if (info.Stars >= 5) caught5Star = true;
+                if (info.Stars >= 4) caught4Star = true;
+            }
+            if (ocean.Spectral) spectralCatches += landed;
+            foreach (var cat in fishData.BonusCategories(itemId))
+                if (cat is 22 or 42 or 56) individualCounts[cat] = individualCounts.GetValueOrDefault(cat) + landed;
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Throttled("progress", "Tracking the catch for bonus planning failed: {Message}", ex.Message);
+        }
         if (gameData.FishOf(itemId) is { Legendary: true } meta)
         {
             Stats.BlueFish++;
@@ -834,38 +1028,71 @@ public sealed unsafe class VoyageRunner : IDisposable
         }
         ashoreSince ??= now;
         if (now - ashoreSince < TimeSpan.FromSeconds(2)) return;
-        Enter(mode == Mode.Full ? VoyagePhase.Desynth : VoyagePhase.HandBack, now);
+        Enter(VoyagePhase.Desynth, now);
     }
 
     // ---------------------------------------------------------------------------------------------- hand-back / end
 
+    /// <summary>Gives AutoHook and Automator back. Idempotent; each part is isolated so one failing can't skip the other.</summary>
     private void HandBackNow()
     {
         if (turnedOffAutoHook)
         {
             turnedOffAutoHook = false;
-            if (autoHook.TrySetEnabled(true)) Info("Switched AutoHook back on.");
-            else Warn("Couldn't switch AutoHook back on.");
+            try
+            {
+                if (autoHook.TrySetEnabled(true)) Info("Switched AutoHook back on.");
+                else Warn("Couldn't switch AutoHook back on.");
+            }
+            catch (Exception ex)
+            {
+                log.Warning(ex, "Switching AutoHook back on failed");
+                Warn("Couldn't switch AutoHook back on.");
+            }
         }
-        if (holdsAutomator)
+        var held = holdsAutomator;
+        holdsAutomator = false;
+        watchAutomator = false;
+        repause = false;
+        if (held)
         {
-            holdsAutomator = false;
-            if (automator.TryResume()) Info("Resumed Automator.");
-            else Warn("Couldn't resume Automator; resume it yourself.");
+            try
+            {
+                if (automator.TryResume()) Info("Resumed Automator.");
+                else Warn("Couldn't resume Automator; resume it yourself.");
+            }
+            catch (Exception ex)
+            {
+                log.Warning(ex, "Resuming Automator failed");
+                Warn("Couldn't resume Automator; resume it yourself.");
+            }
         }
     }
 
+    /// <summary>Ends the voyage: always hands back first (even if the rest of the clean-up throws).</summary>
     private void Finish(DateTime now)
     {
-        if (phase != VoyagePhase.Aborting && Stats.Catches + Stats.Points > 0)
-            Info($"Voyage done. {Stats.Summary()}.");
+        try { HandBackNow(); }
+        catch (Exception ex) { log.Error(ex, "Handing back failed"); }
+        try
+        {
+            if (phase != VoyagePhase.Aborting && Stats.Catches + Stats.Points > 0)
+                Info($"Voyage done. {Stats.Summary()}.");
+        }
+        catch (Exception ex) { log.Warning(ex, "Writing the voyage summary failed"); }
         LastStats = Stats;
         phase = VoyagePhase.Idle;
         run = null;
         Status = "Idle";
         Plan = "";
         Snapshot = null;
-        StateChanged?.Invoke(PhaseName);
+        RaiseStateChanged();
+    }
+
+    private void RaiseStateChanged()
+    {
+        try { StateChanged?.Invoke(PhaseName); }
+        catch (Exception ex) { log.Warning(ex, "A state-changed listener failed"); }
     }
 
     private void TickAborting(DateTime now)
@@ -885,15 +1112,29 @@ public sealed unsafe class VoyageRunner : IDisposable
                 }
                 if (closing == null || now - phaseSince > TimeSpan.FromSeconds(5))
                 {
-                    abortStage = 1;
                     phaseSince = now;
-                    if (switchedGearset && config.RestoreGearset && previousGearset >= 0 && !ocean.Aboard && mode == Mode.Full)
-                    {
-                        Status = "Restoring the gearset";
-                        Begin(GearsetRun.Restore(readiness, Add, previousGearset), now);
-                    }
-                    else abortStage = 2;
+                    ashoreSince = null;
+                    // Aborted on the ship (not by the user's Stop): stay put, holding Automator, until we're ashore.
+                    // Handing back inside the duty would let Automator start driving the character on the ship.
+                    abortStage = abortWasAboard && !abortByUser ? 3 : NextAbortStage(now);
                 }
+                break;
+
+            case 3:
+                // Waiting for the voyage to end. Automator stays paused and AutoHook off meanwhile.
+                Status = "Voyage abandoned: waiting to leave the ship";
+                var off = !ocean.Aboard && !IsInDuty() && !CutsceneOrLoading() && objects.LocalPlayer != null;
+                if (abortSkipAshore || now - phaseSince > AbortAshoreLimit)
+                {
+                    if (!abortSkipAshore) Warn("Still on the ship after 45 minutes; handing back anyway.");
+                    abortStage = NextAbortStage(now);
+                }
+                else if (off)
+                {
+                    ashoreSince ??= now;
+                    if (now - ashoreSince >= TimeSpan.FromSeconds(2)) abortStage = NextAbortStage(now);
+                }
+                else ashoreSince = null;
                 break;
 
             case 1:
@@ -906,10 +1147,22 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             default:
-                HandBackNow();
                 Finish(now);
                 break;
         }
+    }
+
+    /// <summary>Stage 1 (restore the gearset) when there is one to restore and we're ashore, else the final stage.</summary>
+    private int NextAbortStage(DateTime now)
+    {
+        phaseSince = now;
+        if (switchedGearset && config.RestoreGearset && previousGearset >= 0 && !ocean.Aboard && mode == Mode.Full)
+        {
+            Status = "Restoring the gearset";
+            Begin(GearsetRun.Restore(readiness, Add, previousGearset), now);
+            return 1;
+        }
+        return 2;
     }
 
     // ------------------------------------------------------------------------------------------------------ logging

@@ -14,7 +14,7 @@ internal static class TabKit
     /// <summary>A hover tooltip for the item just drawn.</summary>
     public static void Tip(string text)
     {
-        if (!ImGui.IsItemHovered()) return;
+        if (!ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) return;
         using var tt = ImRaii.Tooltip();
         ImGui.PushTextWrapPos(ImGui.GetFontSize() * 28f);
         ImGui.TextUnformatted(text);

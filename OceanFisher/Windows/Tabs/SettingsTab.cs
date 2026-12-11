@@ -13,8 +13,6 @@ namespace OceanFisher.Windows.Tabs;
 internal sealed class SettingsTab
 {
     private readonly Plugin plugin;
-    private int keepInput;
-    private string keepMessage = "";
 
     public SettingsTab(Plugin plugin) => this.plugin = plugin;
 
@@ -39,8 +37,10 @@ internal sealed class SettingsTab
     {
         var goal = (int)C.Goal;
         if (Combo("Goal", ref goal, ["Points", "Missing from fish log", "Leveling"],
-                "Points: the most points per voyage. Missing from fish log: chase ocean fish you haven't caught yet (then play for points). " +
-                "Leveling: points plus a bonus for every fish landed, for the experience."))
+                "Points: the highest score per voyage (also plans for the end-of-voyage bonuses).\n" +
+                "Missing from fish log: chases ocean fish you haven't caught yet, then plays for points.\n" +
+                "Leveling: points plus a flat bonus for every fish landed, for the experience; it ignores the Double / Triple Hook " +
+                "minimum values and the blue-fish chase setting."))
         {
             C.Goal = (Goal)goal;
             Save();
@@ -100,36 +100,47 @@ internal sealed class SettingsTab
         Toggle("Identical Cast", "Use Identical Cast in a spectral current to repeat a valuable catch.", C.UseIdenticalCast, v => C.UseIdenticalCast = v);
         Toggle("Thaliak's Favor", "Use Thaliak's Favor to get GP back once Angler's Art has stacked up.", C.UseThaliaksFavor, v => C.UseThaliaksFavor = v);
         Toggle("Cordials", "Drink Hi-Cordials, Cordials and Watered Cordials from the bags when GP runs low.", C.UseCordials, v => C.UseCordials = v);
-        Toggle("Chase blue fish in Points mode", "Even when the goal is Points, go for the legendary fish in a spectral current (intuition chains included).",
-            C.ChaseBlueFishInPointsMode, v => C.ChaseBlueFishInPointsMode = v);
-        var triple = C.TripleHookMinValue;
-        if (Int("Triple Hook minimum value", ref triple, 0, 5000,
-                "A Triple Hook is only used when the expected points of the bite (points x fish yielded) reach this value."))
+        var leveling = C.Goal == Goal.Leveling;
+        const string levelingNote = "\nApplies to the Points and Missing from fish log goals; Leveling ignores it (greyed out while that goal is set).";
+        using (ImRaii.Disabled(leveling))
+            Toggle("Chase blue fish in Points mode", "Even when the goal is Points, go for the legendary fish in a spectral current (intuition chains included)." + levelingNote,
+                C.ChaseBlueFishInPointsMode, v => C.ChaseBlueFishInPointsMode = v);
+        using (ImRaii.Disabled(leveling))
         {
-            C.TripleHookMinValue = triple;
-            Save();
-        }
-        var dbl = C.DoubleHookMinValue;
-        if (Int("Double Hook minimum value", ref dbl, 0, 5000,
-                "A Double Hook is only used when the expected points of the bite reach this value."))
-        {
-            C.DoubleHookMinValue = dbl;
-            Save();
+            var triple = C.TripleHookMinValue;
+            if (Int("Triple Hook minimum value", ref triple, 0, 5000,
+                    "A Triple Hook is only used when the expected points of the bite (points x fish yielded) reach this value." + levelingNote))
+            {
+                C.TripleHookMinValue = triple;
+                Save();
+            }
+            var dbl = C.DoubleHookMinValue;
+            if (Int("Double Hook minimum value", ref dbl, 0, 5000,
+                    "A Double Hook is only used when the expected points of the bite reach this value." + levelingNote))
+            {
+                C.DoubleHookMinValue = dbl;
+                Save();
+            }
         }
     }
 
     private void DrawAfter()
     {
-        Toggle("Desynthesize the catch", "After the voyage, desynthesize every ocean fish in the bags except legendary ones and those on the keep list " +
-                                          "(needs desynthesis unlocked: Culinarian).", C.DesynthAfterVoyage, v => C.DesynthAfterVoyage = v);
+        Toggle("Desynthesize the catch", "After the voyage (including a voyage you boarded yourself and handed over with /ofish fish), desynthesize every " +
+                                          "ocean fish in the bags except legendary ones and those on the keep list (needs desynthesis unlocked: Culinarian).",
+            C.DesynthAfterVoyage, v => C.DesynthAfterVoyage = v);
         ImGui.Spacing();
-        ImGui.TextDisabled("Never desynthesize (legendary fish are always kept)");
-        TabKit.Tip("Item ids of fish to keep. Find an item's id by hovering it in the Fish tab's data or on a database site.");
+        ImGui.TextDisabled("Never desynthesize");
+        TabKit.Tip("Fish to keep. Tick \"Keep\" on a fish in the Fish tab to add it; remove it here or there. Legendary fish are always kept.");
+        if (C.KeepItemIds.Count == 0)
+        {
+            ImGui.TextDisabled("Nothing on the keep list. Tick Keep on a fish in the Fish tab.");
+        }
         uint? remove = null;
         foreach (var id in C.KeepItemIds)
         {
             var name = plugin.GameData.ItemName(id);
-            ImGui.TextUnformatted($"{(name.Length > 0 ? name : "Item")} ({id})");
+            ImGui.TextUnformatted(name.Length > 0 ? name : $"Item {id}");
             ImGui.SameLine();
             if (ImGui.SmallButton($"Remove##keep{id}")) remove = id;
         }
@@ -138,24 +149,7 @@ internal sealed class SettingsTab
             C.KeepItemIds.Remove(r);
             Save();
         }
-        ImGui.SetNextItemWidth(120f * ImGuiHelpers.GlobalScale);
-        ImGui.InputInt("##keepId", ref keepInput, 0);
-        TabKit.Tip("The item id of a fish to add to the keep list.");
-        ImGui.SameLine();
-        if (ImGui.Button("Add##keepAdd"))
-        {
-            var id = (uint)Math.Max(0, keepInput);
-            var name = plugin.GameData.ItemName(id);
-            if (id == 0 || name.Length == 0) keepMessage = "No item has that id.";
-            else if (C.KeepItemIds.Contains(id)) keepMessage = $"{name} is already on the list.";
-            else
-            {
-                C.KeepItemIds.Add(id);
-                keepMessage = $"Added {name}.";
-                Save();
-            }
-        }
-        if (keepMessage.Length > 0) ImGui.TextDisabled(keepMessage);
+        ImGui.TextDisabled("Legendary fish are always kept.");
     }
 
     private void DrawAdvanced()

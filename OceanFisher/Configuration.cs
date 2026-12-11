@@ -21,6 +21,13 @@ public sealed class LearnedFishEntry
     public int DoubleHookYield { get; set; }
     public int TripleHookYield { get; set; }
     public int Samples { get; set; }
+
+    // Raw yield observations (fish landed per Double / Triple Hook). A yield is only applied once there are enough.
+    public int DoubleSum { get; set; }
+    public int DoubleCount { get; set; }
+    public int TripleSum { get; set; }
+    public int TripleCount { get; set; }
+
 }
 
 [Serializable]
@@ -71,6 +78,10 @@ public sealed class Configuration : IPluginConfiguration
 
     /// <summary>Points and yields observed in play, by fish item id.</summary>
     public Dictionary<uint, LearnedFishEntry> LearnedFish { get; set; } = new();
+
+    /// <summary>A key that changes when any setting the fishing strategy reads changes (the settings record itself compares by reference).</summary>
+    public string StrategyKey()
+        => $"{UseDoubleHook}{UseTripleHook}{UseIdenticalCast}{UseThaliaksFavor}{UseCordials}{ChaseBlueFishInPointsMode}|{TripleHookMinValue}|{DoubleHookMinValue}";
 
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
 }

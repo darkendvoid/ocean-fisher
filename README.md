@@ -8,6 +8,8 @@ puts your gearset back and resumes Automator. It needs Lifestream and vnavmesh; 
 
 ## Install
 
+> Ocean Fisher is not published to a public plugin repository yet; the steps below apply once it is.
+
 1. In game, open `/xlsettings` → **Experimental** → **Custom Plugin Repositories**.
 2. Paste this URL into an empty row and click **+**:
 
@@ -37,18 +39,27 @@ Culinarian's desynthesis unlocked; without it the fish stay in your bags.
 
 Set on the **Settings** tab (*Goal*):
 
-- **Points**: the most points per voyage. Picks the bait with the best expected points per second at each stop, uses
+- **Points**: the highest score per voyage. Picks the bait with the best expected points per second at each stop, uses
   Double and Triple Hook (and Identical Cast in a spectral current) when the bite is worth it, chases the legendary
-  ("blue") fish when it can (optional in this mode), and favours fish that advance your missions.
+  ("blue") fish when it can (optional in this mode), favours fish that advance your missions, and plans for the
+  end-of-voyage bonus multipliers (missions, individual catch counts, spectral catches, rare catches) from how the
+  voyage is going so far.
 - **Missing from fish log**: chases the ocean fish you haven't caught yet: bait changes, mooch chains and Fisher's
   Intuition chains included. Voyages with nothing left to catch are skipped; once everything on a stop is caught it
   plays for points.
-- **Leveling**: points plus a bonus for every fish landed, for the experience.
+- **Leveling**: points plus a flat bonus for every fish landed, for the experience.
+
+The *Double / Triple Hook minimum value* and *Chase blue fish in Points mode* settings apply to Points and Missing from
+fish log; Leveling ignores them (they are greyed out while it is selected). Every setting has a tooltip, also when it is
+greyed out.
 
 ## The voyage flow
 
-1. **Hand-off**: pauses Automator if it is running and waits (up to a minute) for the character to be free (not
-   crafting, gathering, in combat, casting or in a menu).
+1. **Hand-off**: pauses Automator if it is running, closes the crafting log or gathering window it left open, and waits
+   for the character to be free (not crafting, gathering, in combat, casting or in a menu). It keeps waiting for as long
+   as boarding still leaves time to reach the dock. If Automator is paused already (its own hold while AutoRetainer
+   works) it waits for AutoRetainer, and Automator is paused again whenever it runs during the voyage. With *Pause
+   Automator* off and Automator running, it won't start (both would drive the character).
 2. **Gearset**: switches to the Fisher gearset (remembering the one you wore).
 3. **Travel**: teleports to Limsa Lominsa and takes the aethernet to the shard nearest Dryskthota.
 4. **Bait**: tops up Ragworm, Krill and Plump Worm at the bait merchant, and the special baits the route's chases need
@@ -62,7 +73,13 @@ Set on the **Settings** tab (*Goal*):
    AutoHook back on and resumes Automator.
 
 Any failure ends the voyage cleanly: it stops moving, closes the NPC windows, puts everything back and says why in the
-Activity log and in chat. If you are already aboard when you start it, it goes straight to fishing.
+Activity log and in chat. A failure on the ship waits there (Automator stays paused, AutoHook off) until you are back
+ashore before handing back; an odd error on deck is retried for a few seconds before it counts as a failure. *Stop* hands
+back at once. If you are already aboard when you start it (or use `/oceanfisher fish`), it skips the hand-off and travel
+but still pauses Automator, switches AutoHook off, fishes, and desynthesizes afterwards.
+
+On deck it walks to the railing whenever it isn't at it (any stop); if casting keeps being refused away from the
+railing it walks back, and says so in the Activity log.
 
 ## Windows
 
@@ -72,14 +89,16 @@ Activity log and in chat. If you are already aboard when you start it, it goes s
   current, points, fish landed, missions with progress, the strategy's current plan) or the next voyage, and the
   Activity log.
 - **Voyages**: the next twelve boardings on both lines: time, route, the three stops with their time of day, blue fish
-  available, how many fish you still lack, and the score for the goal. The voyage Auto-join would take is highlighted.
+  available, how many fish you still lack, and the score for the goal. The voyage Auto-join would take is highlighted
+  (not the slot already attempted). The scoring is cached and refreshed when the slot, goal or settings change.
 - **Fish**: pick a route; per stop (normal water and spectral current) every fish with stars, bait, tug, bite window,
-  points and whether it is in your fish log. Estimated points are dimmed with a `~` (hover: "Estimated — learned in play").
+  points, whether it is in your fish log, and a **Keep** checkbox (kept fish are never desynthesized; legendary fish are
+  always kept and shown locked). Estimated points are dimmed with a `~` (hover: "Estimated — learned in play").
 - **Settings**: every option, grouped, each with a tooltip (below).
 - **About**: what it does, commands and credits.
 
 **Overlay**: a small window while aboard (Settings → *Show the voyage overlay*): the stop, time left and spectral
-timer, the plan, GP and points.
+timer, the plan, GP and points. Closing it with its X keeps it closed for that voyage.
 
 ## Settings
 
@@ -89,15 +108,15 @@ timer, the plan, GP and points.
 | | Line | Auto (better of the two), Indigo line, Second line (Ruby / One River / Thavnair) |
 | | Auto-join voyages | join voyages by itself |
 | | Lead time (minutes) | start this long before boarding opens (default 3) |
-| Hand-off | Pause Automator | pause it for the voyage and resume it after; re-paused if something resumes it |
+| Hand-off | Pause Automator | pause it for the voyage (also when you fish a voyage you boarded) and resume it after; re-paused if something resumes it |
 | | Switch AutoHook off | off while fishing, back on after (only if it was on) |
 | | Switch to the Fisher gearset / Restore the gearset afterwards | |
 | Bait | Ragworm / Krill / Plump Worm stock | buy up to this many before each voyage (default 99) |
 | | Buy special baits, Special bait stock | Syneyhil's baits for the route's chases (default 20 each) |
 | Actions | Double Hook, Triple Hook, Identical Cast, Thaliak's Favor, Cordials | which GP actions it may use |
 | | Chase blue fish in Points mode | |
-| | Triple / Double Hook minimum value | expected points a bite needs before the hook is used (700 / 200) |
-| After the voyage | Desynthesize the catch, keep list | legendary fish are always kept |
+| | Triple / Double Hook minimum value | expected points a bite needs before the hook is used (700 / 200); not used by Leveling |
+| After the voyage | Desynthesize the catch, keep list | after every voyage, on deck-only runs too; the keep list is edited with the Fish tab's **Keep** checkboxes and listed here with Remove buttons; legendary fish are always kept |
 | Advanced | Show the voyage overlay, Debug logging | debug logging writes decisions to the Dalamud log (`/xllog`) |
 | | Learned fish | values learned in play; can be cleared |
 
@@ -116,11 +135,15 @@ timer, the plan, GP and points.
 
 Every call starts with `OceanFisher.`.
 
+Calls may come from any thread: `Start` and `Stop` run on the game thread (queued to the next framework update when
+called from elsewhere); the getters answer with values refreshed every framework update; `StateChanged` is sent on the
+next update, not from inside the change.
+
 | Name | Type | What it gives or does |
 | --- | --- | --- |
 | `OceanFisher.IsBusy` | `bool` | a voyage is under way |
 | `OceanFisher.GetState` | `string` | the phase: `Idle`, `Hand-off`, `Gearset`, `Travel to Limsa`, `Buying bait`, `Walk to Dryskthota`, `Waiting for boarding`, `Register`, `Waiting for the voyage`, `Aboard`, `Taking position`, `Waiting for the next stop`, `Fishing`, `Results`, `Waiting ashore`, `Desynth`, `Restoring gearset`, `Hand-back`, `Aborting` |
-| `OceanFisher.NextVoyageUnix` | `long` | boarding start (Unix seconds) of the next voyage it would join; 0 when none |
+| `OceanFisher.NextVoyageUnix` | `long` | boarding start (Unix seconds) of the next voyage auto-join would take (same rule); 0 when none |
 | `OceanFisher.Start` | `bool` | like `/oceanfisher go`; true when it started |
 | `OceanFisher.Stop` | `bool` | like `/oceanfisher stop`; true when a voyage was stopped |
 | `OceanFisher.StateChanged` | event `(string state)` | sent whenever the phase changes |
@@ -139,7 +162,8 @@ with the live game tables read at runtime.
 The **Thavnairian coast** routes exist only in Teamcraft's data, without points or Double / Triple Hook yields. Their
 points are estimates (by stars and spot type) until the plugin has seen them in play: it reads the points the game
 awards per fish at the end of each stop and the numbers landed by each Double / Triple Hook, keeps them in its
-configuration and uses them from then on. The Fish tab shows estimates dimmed with a `~`.
+configuration and uses them from then on (a Double / Triple Hook yield only after three observed catches, averaged with
+the data's own estimate). The Fish tab shows estimates dimmed with a `~`.
 
 ## Building
 

@@ -34,6 +34,7 @@ internal sealed class StatusTab
         DrawControls(runner);
         ImGui.Spacing();
         if (runner.IsBusy && plugin.Ocean.Aboard) DrawCurrent(runner);
+        else if (runner.IsBusy && runner.Voyage != null) DrawVoyageInfo("This voyage", runner.Voyage);
         else DrawNext(runner);
     }
 
@@ -55,7 +56,7 @@ internal sealed class StatusTab
     {
         foreach (var (name, why) in new[] { ("Lifestream", "travel to Limsa Lominsa"), ("vnavmesh", "walking to Dryskthota and the railing") })
         {
-            if (Plugin.IsPluginLoaded(name)) continue;
+            if (plugin.Scheduler.IsLoaded(name)) continue;
             ImGui.PushTextWrapPos(0);
             ImGui.TextColored(Theme.Danger, $"{name} isn't installed or loaded. It is required for {why}.");
             ImGui.PopTextWrapPos();
@@ -67,13 +68,19 @@ internal sealed class StatusTab
     private void DrawControls(VoyageRunner runner)
     {
         var size = new Vector2(150f * ImGuiHelpers.GlobalScale, 0);
-        var blocker = plugin.Scheduler.Blocker();
+        var blocker = plugin.Scheduler.CurrentBlocker;
         var aboard = plugin.Ocean.Aboard;
         using (ImRaii.Disabled(runner.IsBusy || (blocker != null && !aboard)))
         {
             if (Widgets.AccentButton(aboard ? "Fish this voyage" : "Start next voyage", size)) plugin.StartNext(out _);
         }
-        if (!runner.IsBusy && blocker != null && !aboard) TabKit.Tip($"Can't start now: {blocker}.");
+        if (!runner.IsBusy && blocker != null && !aboard)
+        {
+            TabKit.Tip($"Can't start now: {blocker}.");
+            ImGui.PushTextWrapPos(0);
+            ImGui.TextColored(Theme.Warning, $"Can't start now: {blocker}.");
+            ImGui.PopTextWrapPos();
+        }
         ImGui.SameLine();
         using (ImRaii.Disabled(!runner.IsBusy))
         {
@@ -96,20 +103,13 @@ internal sealed class StatusTab
 
     private void DrawNext(VoyageRunner runner)
     {
-        Widgets.SectionHeader("Next voyage");
-        var voyage = plugin.Scheduler.Pick();
+        var voyage = plugin.Scheduler.NextPick;
         if (voyage == null)
         {
+            Widgets.SectionHeader("Next voyage");
             ImGui.TextDisabled("No suitable voyage is open or coming up.");
         }
-        else
-        {
-            Widgets.KeyValue("Route", voyage.Route.Name);
-            Widgets.KeyValue("Line", voyage.Route.IndigoLine ? "Indigo" : "Second line");
-            Widgets.KeyValue("Boarding", $"{TabKit.Local(voyage.BoardingStartUnix)} ({TabKit.Until(voyage.BoardingStartUnix)})");
-            foreach (var stop in voyage.Route.Stops)
-                TabKit.TimeIconText(stop.Time, stop.Name);
-        }
+        else DrawVoyageInfo("Next voyage", voyage);
         if (runner.LastStats is { } last)
         {
             ImGui.Spacing();
@@ -118,6 +118,16 @@ internal sealed class StatusTab
             ImGui.TextUnformatted(last.Summary());
             ImGui.PopTextWrapPos();
         }
+    }
+
+    private static void DrawVoyageInfo(string title, Core.Pure.Voyage voyage)
+    {
+        Widgets.SectionHeader(title);
+        Widgets.KeyValue("Route", voyage.Route.Name);
+        Widgets.KeyValue("Line", voyage.Route.IndigoLine ? "Indigo" : "Second line");
+        Widgets.KeyValue("Boarding", $"{TabKit.Local(voyage.BoardingStartUnix)} ({TabKit.Until(voyage.BoardingStartUnix)})");
+        foreach (var stop in voyage.Route.Stops)
+            TabKit.TimeIconText(stop.Time, stop.Name);
     }
 
     private void DrawCurrent(VoyageRunner runner)
