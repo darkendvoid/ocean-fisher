@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.Event;
+using OceanFisher.Core.Pure;
+using GamePlayerState = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState;
+
+namespace OceanFisher.Core.Game;
+
+/// <summary>
+/// Builds the <see cref="FishingSnapshot"/> the strategy decides from, once a frame: GP and level, the stop and
+/// the spectral current, bait and inventory, statuses (Fisher's Intuition, Identical Cast, Angler's Art), the
+/// actions that can be used right now, the missions, and what has been landed at this stop. Game thread only.
+/// </summary>
+public sealed unsafe class FishingStateReader : IDisposable
+{
+    private readonly IObjectTable objects;
+    private readonly OceanState ocean;
+    private readonly FishingHooks hooks;
+    private readonly LuminaGameData gameData;
+    private readonly IFishData fishData;
+    private readonly FishingReaderOptions options;
+    private readonly Dictionary<uint, int> caught = new();
+    private int lastZone = -1;
+    private uint lastRoute;
+    private bool wasIntuitive;
+
+    public FishingStateReader(IObjectTable objects, OceanState ocean, FishingHooks hooks, LuminaGameData gameData, IFishData fishData,
+        FishingReaderOptions? options = null)
+    {
+        this.objects = objects;
+        this.ocean = ocean;
+        this.hooks = hooks;
+        this.gameData = gameData;
+        this.fishData = fishData;
+        this.options = options ?? FishingReaderOptions.Default;
+        hooks.Caught += OnCaught;
+    }
+
+    /// <summary>The fish most recently landed (null before the first catch of the stop).</summary>
+    public uint? LastCatch { get; private set; }
+
+    /// <summary>Fish landed at this stop, by item id.</summary>
+    public IReadOnlyDictionary<uint, int> CaughtThisStop => caught;
+
+    public void Dispose() => hooks.Caught -= OnCaught;
+
+    private void OnCaught(uint itemId, int amount, bool isLarge)
+    {
+        caught[itemId] = caught.GetValueOrDefault(itemId) + Math.Max(1, amount);
+        LastCatch = itemId;
+    }
+
+    /// <summary>Forgets what was landed (called on its own at a new stop and when Fisher's Intuition is gained).</summary>
+    public void ResetCaught()
+    {
+        caught.Clear();
+        LastCatch = null;
+    }
+
+    /// <summary>The snapshot for this frame, or null when not aboard (or the route isn't known).</summary>
+    public FishingSnapshot? Read(Goal goal, DateTime now)
+    {
+        ocean.Update(now);
+        if (!ocean.Aboard) return null;
+        var me = objects.LocalPlayer;
+        if (me == null) return null;
+        var stop = ocean.Stop;
+        if (stop == null) return null;
+
+        var zone = ocean.Zone;
+        if (zone != lastZone || ocean.RouteId != lastRoute)
+        {
+            lastZone = zone;
+            lastRoute = ocean.RouteId;
+            ResetCaught();
+        }
+
+        float intuitionLeft = 0, identicalLeft = 0;
+        var anglersArt = 0;
+        foreach (var s in me.StatusList)
+        {
+            switch (s.StatusId)
+            {
+                case FishingIds.StatusFishersIntuition: intuitionLeft = Math.Max(intuitionLeft, s.RemainingTime); break;
+                case FishingIds.StatusIdenticalCast: identicalLeft = Math.Max(identicalLeft, s.RemainingTime); break;
+                case FishingIds.StatusAnglersArt: anglersArt = Math.Max(anglersArt, s.Param); break;
+            }
+        }
+        var intuitive = intuitionLeft > 0;
+        if (intuitive && !wasIntuitive) caught.Clear();
+        wasIntuitive = intuitive;
+
+        var handler = Handler();
+        var player = GamePlayerState.Instance();
+        return new FishingSnapshot(
+            goal, stop, ocean.Spectral, ocean.WeatherId, ocean.SecondsLeftInZone, ocean.SecondsLeftInSpectral(now),
+            (int)me.CurrentGp, (int)me.MaxGp, me.Level,
+            ReadInventory(stop),
+            player == null ? 0 : player->FishingBait,
+            intuitive, intuitionLeft,
+            new Dictionary<uint, int>(caught),
+            LastCatch,
+            handler != null && handler->CanMoochPreviousCatch,
+            handler != null && handler->CanMooch2PreviousCatch,
+            handler != null && handler->CanIdenticalCastPreviousCatch,
+            identicalLeft > 0, anglersArt,
+            ReadUsableActions(),
+            ocean.Missions(),
+            IsInFishLog);
+    }
+
+    /// <summary>The fishing event handler, or null outside fishing.</summary>
+    public static FishingEventHandler* Handler()
+    {
+        var framework = EventFramework.Instance();
+        return framework == null ? null : framework->EventHandlerModule.FishingEventHandler;
+    }
+
+    /// <summary>True when the fish is already in the fish log, or can't be (not logged, unknown): nothing to catch it for.</summary>
+    private bool IsInFishLog(uint itemId)
+    {
+        var meta = gameData.FishOf(itemId);
+        if (meta == null || !meta.IsInLog || meta.FishParameterId == 0) return true;
+        var player = GamePlayerState.Instance();
+        return player == null || player->IsFishCaught(meta.FishParameterId);
+    }
+
+    private Dictionary<uint, int> ReadInventory(StopInfo stop)
+    {
+        var ids = new HashSet<uint>(options.ExtraItemIds);
+        foreach (var id in options.CordialIds)
+        {
+            ids.Add(id);
+            ids.Add(id + FishingIds.HqOffset);
+        }
+        foreach (var spot in new[] { stop.MainSpotId, stop.SpectralSpotId })
+        {
+            foreach (var f in fishData.FishAt(spot))
+                foreach (var b in f.Baits)
+                    ids.Add(b.BaitId);
+        }
+        var counts = new Dictionary<uint, int>();
+        var inventory = InventoryManager.Instance();
+        if (inventory == null) return counts;
+        foreach (var id in ids)
+        {
+            if (id >= FishingIds.HqOffset) continue; // counted with the normal id below
+            var n = inventory->GetInventoryItemCount(id) + inventory->GetInventoryItemCount(id, true);
+            if (n > 0) counts[id] = n;
+        }
+        // Cordials are counted by quality too: the HQ one is usable under id + 1,000,000.
+        foreach (var id in options.CordialIds)
+        {
+            var hq = inventory->GetInventoryItemCount(id, true);
+            if (hq > 0) counts[id + FishingIds.HqOffset] = hq;
+        }
+        return counts;
+    }
+
+    private HashSet<uint> ReadUsableActions()
+    {
+        var set = new HashSet<uint>();
+        var manager = ActionManager.Instance();
+        if (manager == null) return set;
+        foreach (var id in FishingIds.Actions)
+            if (manager->GetActionStatus(ActionType.Action, id) == 0) set.Add(id);
+        // Cordials: an item id in the set means "you have it and it can be used now" (HQ under id + 1,000,000).
+        var inventory = InventoryManager.Instance();
+        if (inventory != null)
+        {
+            foreach (var id in options.CordialIds)
+            {
+                if (inventory->GetInventoryItemCount(id) > 0 && manager->GetActionStatus(ActionType.Item, id, 0xE0000000uL, true, true, null) == 0)
+                    set.Add(id);
+                var hq = id + FishingIds.HqOffset;
+                if (inventory->GetInventoryItemCount(id, true) > 0 && manager->GetActionStatus(ActionType.Item, hq, 0xE0000000uL, true, true, null) == 0)
+                    set.Add(hq);
+            }
+        }
+        return set;
+    }
+}
