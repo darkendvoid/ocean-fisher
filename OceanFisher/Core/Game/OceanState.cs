@@ -168,11 +168,20 @@ public sealed unsafe class OceanState
         return o == null ? 0 : o->IndividualResult.ExperiencePoints;
     }
 
-    /// <summary>Total points the result window reports for this voyage (0 until it is filled in).</summary>
+    /// <summary>
+    /// Total points (bonuses included) the result window reports for this voyage; 0 until it is filled in or when the
+    /// value doesn't make sense. ClientStructs maps the field as a uint, but in game only its low 16 bits are the score
+    /// (the upper half is another field), so it's read as a ushort and checked against the fish points.
+    /// </summary>
     public int ResultPoints()
     {
         var o = Ocean;
-        return o == null ? 0 : (int)Math.Min(int.MaxValue, o->IndividualResult.TotalPoints);
+        if (o == null) return 0;
+        var score = (int)(o->IndividualResult.TotalPoints & 0xFFFF);
+        var fishPoints = PointsSoFar();
+        // Bonuses multiply the fish points; the total can't be below them, nor wildly above them.
+        if (score <= 0 || score < fishPoints || (fishPoints > 0 && score > fishPoints * 4)) return 0;
+        return score;
     }
 
     /// <summary>For each fish landed this voyage (all three zones together): points per fish (total points over fish landed).</summary>

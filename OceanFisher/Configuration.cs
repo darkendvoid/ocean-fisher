@@ -70,6 +70,9 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Item ids never desynthesized (legendary fish are always kept).</summary>
     public List<uint> KeepItemIds { get; set; } = new();
 
+    /// <summary>Seconds the end-of-voyage results stay on screen before they are closed.</summary>
+    public int ResultsSeconds { get; set; } = 15;
+
     /// <summary>Keep the character from being flagged AFK while a run is under way.</summary>
     public bool PreventAfk { get; set; } = true;
 

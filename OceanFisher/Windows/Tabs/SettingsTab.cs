@@ -129,6 +129,13 @@ internal sealed class SettingsTab
         Toggle("Desynthesize the catch", "After the voyage (including a voyage you boarded yourself and handed over with /ofish fish), desynthesize every " +
                                           "ocean fish in the bags except legendary ones and those on the keep list (needs desynthesis unlocked: Culinarian).",
             C.DesynthAfterVoyage, v => C.DesynthAfterVoyage = v);
+        var results = C.ResultsSeconds;
+        if (Int("Show the results for (seconds)", ref results, 0, 60,
+                "How long the end-of-voyage results window stays up before Ocean Fisher closes it and carries on (0 closes it at once)."))
+        {
+            C.ResultsSeconds = results;
+            Save();
+        }
         ImGui.Spacing();
         ImGui.TextDisabled("Never desynthesize");
         TabKit.Tip("Fish to keep. Tick \"Keep\" on a fish in the Fish tab to add it; remove it here or there. Legendary fish are always kept.");

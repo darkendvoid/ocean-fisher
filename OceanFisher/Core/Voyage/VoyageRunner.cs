@@ -136,6 +136,8 @@ public sealed unsafe class VoyageRunner : IDisposable
     private int zoneAtEntry = -1;
     private DateTime? fishingSeen;
     private bool resultsClosed;
+    private DateTime? resultsSeenAt;
+    private const int MaxLevel = 100;
     private DateTime lastClose;
     private DateTime? ashoreSince;
     private int abortStage;
@@ -577,6 +579,7 @@ public sealed unsafe class VoyageRunner : IDisposable
 
             case VoyagePhase.Results:
                 resultsClosed = false;
+                resultsSeenAt = null;
                 lastClose = DateTime.MinValue;
                 break;
 
@@ -1058,9 +1061,9 @@ public sealed unsafe class VoyageRunner : IDisposable
 
     private void TickResults(DateTime now)
     {
-        Status = "Closing the results";
         UpdateStats();
-        var exp = ocean.ResultExperience();
+        // At the level cap the voyage gives no experience, so whatever the field holds isn't worth showing.
+        var exp = Snapshot is { Level: < MaxLevel } ? ocean.ResultExperience() : 0;
         if (exp > 0) Stats.Exp = exp;
         var points = ocean.ResultPoints();
         if (points > 0) Stats.Points = Math.Max(Stats.Points, points);
@@ -1068,6 +1071,15 @@ public sealed unsafe class VoyageRunner : IDisposable
         var addon = ui.Ready("IKDResult");
         if (addon != null)
         {
+            // Leave the results up for a while so they can be read; it only has to close before the ship docks.
+            resultsSeenAt ??= now;
+            var wait = TimeSpan.FromSeconds(Math.Clamp(config.ResultsSeconds, 0, 60)) - (now - resultsSeenAt.Value);
+            if (wait > TimeSpan.Zero)
+            {
+                Status = $"Showing the results ({Math.Ceiling(wait.TotalSeconds):0} s)";
+                return;
+            }
+            Status = "Closing the results";
             resultsClosed = true;
             if (now - lastClose > TimeSpan.FromSeconds(1))
             {
@@ -1075,7 +1087,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 lastClose = now;
             }
         }
-        else if (resultsClosed || now - phaseSince > TimeSpan.FromSeconds(25))
+        else if (resultsClosed || now - phaseSince > TimeSpan.FromSeconds(25 + Math.Clamp(config.ResultsSeconds, 0, 60)))
         {
             Enter(VoyagePhase.WaitAshore, now);
         }

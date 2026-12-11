@@ -119,6 +119,7 @@ timer, the plan, GP and points. Closing it with its X keeps it closed for that v
 | | Chase blue fish in Points mode | |
 | | Triple / Double Hook minimum value | expected points a bite needs before the hook is used (700 / 200); not used by Leveling |
 | After the voyage | Desynthesize the catch, keep list | after every voyage, on deck-only runs too; the keep list is edited with the Fish tab's **Keep** checkboxes and listed here with Remove buttons; legendary fish are always kept |
+| | Show the results for (seconds) | how long the end-of-voyage results window stays up before it's closed (default 15) |
 | Advanced | Prevent going AFK during a run | on by default: while a run is under way (including the wait at the dock) the game's inactivity timer is kept at zero, so there's no 5-minute AFK warning or removal for inactivity |
 | | Show the voyage overlay, Debug logging | debug logging writes decisions to the Dalamud log (`/xllog`) |
 | | Learned fish | values learned in play; can be cleared |
