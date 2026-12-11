@@ -52,6 +52,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private readonly NpcScreens screens;
     private readonly PlayerReadiness readiness;
+    private readonly AntiAfk antiAfk = new();
     private readonly OceanFisherIpc ipc;
     private readonly WindowSystem windowSystem = new("OceanFisher");
     private readonly MainWindow mainWindow;
@@ -218,6 +219,7 @@ public sealed class Plugin : IDalamudPlugin
             readiness.Track(now);
             Runner.Update(now);
             Scheduler.Update(now);
+            if (Runner.IsBusy && Configuration.PreventAfk) antiAfk.Tick(now);
             UpdateOverlay();
         }
         catch (Exception ex)

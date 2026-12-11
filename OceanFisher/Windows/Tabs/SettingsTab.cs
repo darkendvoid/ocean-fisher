@@ -154,6 +154,9 @@ internal sealed class SettingsTab
 
     private void DrawAdvanced()
     {
+        Toggle("Prevent going AFK during a run", "While Ocean Fisher is running a voyage (including the wait at the dock), keep the game's " +
+                                                 "inactivity timer at zero so you don't get the 5-minute AFK warning or get removed for inactivity.",
+            C.PreventAfk, v => C.PreventAfk = v);
         Toggle("Show the voyage overlay", "A small window while aboard: the stop, spectral timer, the plan, GP and points.", C.ShowOverlay, v => C.ShowOverlay = v);
         Toggle("Debug logging", "Write extra detail (every decision, phase changes, problems talking to other plugins) to the Dalamud log (/xllog), marked [Debug]. " +
                                  "Turn it on when reporting a problem and send dalamud.log.", C.DebugLogging, v => C.DebugLogging = v);
