@@ -8,19 +8,19 @@ puts your gearset back and resumes Automator. It needs Lifestream and vnavmesh; 
 
 ## Install
 
-> Ocean Fisher is not published to a public plugin repository yet; the steps below apply once it is.
-
 1. In game, open `/xlsettings` → **Experimental** → **Custom Plugin Repositories**.
 2. Paste this URL into an empty row and click **+**:
 
    ```
-   https://raw.githubusercontent.com/darkendvoid/DalamudPlugins/main/repo.json
+   https://git.lab.coylebox.net/acoyle/ffxiv-plugins/raw/branch/main/pluginmaster.json
    ```
 
 3. Make sure its **Enabled** box is ticked, then click **Save and Close**.
 4. Open `/xlplugins`, search for **Ocean Fisher** and click **Install**. Install **Lifestream** and **vnavmesh** the
    same way if you don't have them.
 5. Open it with `/oceanfisher` (or `/ofish`).
+
+Releases are published with `publish.py` in the [ffxiv-plugins](https://git.lab.coylebox.net/acoyle/ffxiv-plugins) repo.
 
 ## Requirements
 

@@ -2,8 +2,8 @@
     <PropertyGroup>
         <Version>0.1.0</Version>
         <!-- The public repository, not the git remote (the private lab server), in the DLL's metadata. -->
-        <RepositoryUrl>https://github.com/darkendvoid/ocean-fisher</RepositoryUrl>
-        <PrivateRepositoryUrl>https://github.com/darkendvoid/ocean-fisher</PrivateRepositoryUrl>
+        <RepositoryUrl>https://git.lab.coylebox.net/acoyle/ocean-fisher</RepositoryUrl>
+        <PrivateRepositoryUrl>https://git.lab.coylebox.net/acoyle/ocean-fisher</PrivateRepositoryUrl>
         <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
         <Copyright>Copyright (C) 2026 darkendvoid. Licensed under the GNU AGPL v3.0 or later.</Copyright>
         <TargetFramework>net10.0-windows7.0</TargetFramework>
