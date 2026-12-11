@@ -90,7 +90,9 @@ railing it walks back, and says so in the Activity log.
   Activity log.
 - **Voyages**: the next twelve boardings on both lines: time, route, the three stops with their time of day, blue fish
   available, how many fish you still lack, and the score for the goal. The voyage Auto-join would take is highlighted
-  (not the slot already attempted). The scoring is cached and refreshed when the slot, goal or settings change.
+  (skipping a voyage already registered for, one whose auto-join run you stopped, or one auto-join already tried three
+  times without getting registered; a run that ends before registering, such as a test press of Start, doesn't count).
+  The scoring is cached and refreshed when the slot, goal or settings change.
 - **Fish**: pick a route; per stop (normal water and spectral current) every fish with stars, bait, tug, bite window,
   points, whether it is in your fish log, and a **Keep** checkbox (kept fish are never desynthesized; legendary fish are
   always kept and shown locked). Estimated points are dimmed with a `~` (hover: "Estimated — learned in play").

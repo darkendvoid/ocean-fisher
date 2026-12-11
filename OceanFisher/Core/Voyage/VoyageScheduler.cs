@@ -44,6 +44,13 @@ public sealed class VoyageScheduler
     private List<VoyageOption> scored = new();
     private IReadOnlyList<VoyageOption> view = Array.Empty<VoyageOption>();
     private long failedSlot;
+    // Auto-join's own runs: a run that ends before registering may try the same voyage again, a few times.
+    private const int MaxAutoTries = 3;
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
+    private long autoSlot, userSkippedSlot;
+    private int autoTries;
+    private bool autoRunning;
+    private DateTime retryAt;
     private bool lifestreamLoaded, vnavmeshLoaded;
 
     public VoyageScheduler(Configuration config, LuminaGameData gameData, FishDatabase fishData, FishingStateReader reader,
@@ -152,8 +159,15 @@ public sealed class VoyageScheduler
     }
 
     private bool OpenEnough(Voyage v, long now, long minWindowLeft, bool skipAttempted)
-        => v.BoardingEndUnix - now >= minWindowLeft
-           && (!skipAttempted || v.BoardingStartUnix > Math.Max(runner.LastAttemptedBoarding, failedSlot));
+        => v.BoardingEndUnix - now >= minWindowLeft && (!skipAttempted || !Skipped(v));
+
+    /// <summary>
+    /// Auto-join leaves a slot alone once it was registered for, once a start failed, once the user stopped auto-join's
+    /// run for it, or after <see cref="MaxAutoTries"/> runs for it ended before registering.
+    /// </summary>
+    private bool Skipped(Voyage v)
+        => v.BoardingStartUnix <= Math.Max(Math.Max(runner.LastAttemptedBoarding, failedSlot), userSkippedSlot)
+           || (v.BoardingStartUnix == autoSlot && autoTries >= MaxAutoTries);
 
     private bool LineAllowed(Voyage v) => config.Line switch
     {
@@ -219,6 +233,16 @@ public sealed class VoyageScheduler
         if (scored.Count == 0 || now - builtAt > RebuildAfter || CacheKey(unix) != builtKey) Rebuild(unix, now);
         else Refresh(unix);
 
+        if (autoRunning && !runner.IsBusy)
+        {
+            autoRunning = false;
+            retryAt = now + RetryDelay;
+            if (runner.LastEndedByUser) userSkippedSlot = autoSlot;
+            else if (autoTries >= MaxAutoTries && runner.LastAttemptedBoarding < autoSlot)
+                activity.Add(LogLevel.Warning, $"Auto-join gave up on the {Local(autoSlot):HH:mm} voyage after {autoTries} tries.");
+            Refresh(unix);
+        }
+
         if (!config.AutoJoin)
         {
             AutoStatus = "Auto-join is off";
@@ -248,8 +272,23 @@ public sealed class VoyageScheduler
             AutoStatus = $"Waiting to join {voyage.Route.Name}: {blocked}";
             return;
         }
+        if (voyage.BoardingStartUnix == autoSlot && now < retryAt)
+        {
+            AutoStatus = $"Trying {voyage.Route.Name} again in {FormatWait((long)Math.Ceiling((retryAt - now).TotalSeconds))}";
+            return;
+        }
         AutoStatus = $"Joining {voyage.Route.Name}";
-        if (!runner.Start(voyage, out var error))
+        if (runner.Start(voyage, out var error))
+        {
+            if (autoSlot != voyage.BoardingStartUnix)
+            {
+                autoSlot = voyage.BoardingStartUnix;
+                autoTries = 0;
+            }
+            autoTries++;
+            autoRunning = true;
+        }
+        else
         {
             // Don't retry this slot every second (and log every time): the next one is tried.
             failedSlot = voyage.BoardingStartUnix;
@@ -272,6 +311,8 @@ public sealed class VoyageScheduler
         if (condition[ConditionFlag.InDutyQueue]) return "in a duty queue";
         return null;
     }
+
+    private static DateTimeOffset Local(long unix) => DateTimeOffset.FromUnixTimeSeconds(unix).ToLocalTime();
 
     private static string FormatWait(long seconds)
     {

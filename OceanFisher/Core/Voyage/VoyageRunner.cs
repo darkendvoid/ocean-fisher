@@ -194,8 +194,14 @@ public sealed unsafe class VoyageRunner : IDisposable
     /// <summary>The last voyage's figures (kept after it ends).</summary>
     public VoyageStats? LastStats { get; private set; }
 
-    /// <summary>Start of the boarding of the slot last attempted (so auto-join doesn't retry it).</summary>
+    /// <summary>
+    /// Start of the boarding of the slot last registered for or boarded (so auto-join doesn't go for it again). A run
+    /// that ends before registering doesn't set it: that voyage can still be joined.
+    /// </summary>
     public long LastAttemptedBoarding { get; private set; }
+
+    /// <summary>True when the last run was ended by the user's Stop.</summary>
+    public bool LastEndedByUser { get; private set; }
 
     /// <summary>The strategy's one-line plan for right now.</summary>
     public string Plan { get; private set; } = "";
@@ -235,12 +241,12 @@ public sealed unsafe class VoyageRunner : IDisposable
         mode = Mode.Full;
         Voyage = voyage;
         BeginRun(voyage.Route.Name);
-        LastAttemptedBoarding = voyage.BoardingStartUnix;
         var local = DateTimeOffset.FromUnixTimeSeconds(voyage.BoardingStartUnix).ToLocalTime();
         Info($"Starting {voyage.Route.Name} ({(voyage.Route.IndigoLine ? "Indigo line" : "second line")}), boarding at {local:HH:mm}.");
         if (ocean.Aboard)
         {
             Info("Already aboard: going straight to fishing.");
+            LastAttemptedBoarding = voyage.BoardingStartUnix;
             Enter(VoyagePhase.Aboard, DateTime.Now);
         }
         else Enter(VoyagePhase.HandOff, DateTime.Now);
@@ -288,6 +294,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         handOffStarted = holdsAutomator = watchAutomator = turnedOffAutoHook = switchedGearset = repause = false;
         errorStreak = 0;
         abortByUser = abortSkipAshore = positionedWarned = false;
+        LastEndedByUser = false;
         castBlockedSince = null;
         repositions = 0;
         individualCounts.Clear();
@@ -323,6 +330,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     {
         if (phase is VoyagePhase.Idle or VoyagePhase.Aborting) return;
         abortByUser = byUser;
+        LastEndedByUser = byUser;
         abortSkipAshore = false;
         if (byUser) Info(reason);
         else
@@ -537,6 +545,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             case VoyagePhase.Register:
+                if (Voyage != null) LastAttemptedBoarding = Voyage.BoardingStartUnix;
                 var hints = new List<string>();
                 if (Voyage != null) hints.Add(Voyage.Route.Name);
                 Begin(new RegisterRun(Voyage?.Route.IndigoLine ?? true, hints, Voyage?.BoardingEndUnix ?? 0, vnavmesh, objects, screens, condition), now);
