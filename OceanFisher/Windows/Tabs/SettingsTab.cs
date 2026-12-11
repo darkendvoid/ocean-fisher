@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
+using OceanFisher.Core.Pure;
+using OceanFisher.UI;
+
+namespace OceanFisher.Windows.Tabs;
+
+/// <summary>Settings: every option, grouped, each with a tooltip. Saved the moment it changes.</summary>
+internal sealed class SettingsTab
+{
+    private readonly Plugin plugin;
+    private int keepInput;
+    private string keepMessage = "";
+
+    public SettingsTab(Plugin plugin) => this.plugin = plugin;
+
+    private Configuration C => plugin.Configuration;
+
+    public void Draw()
+    {
+        Layout.Grid("##settings", 340f, new List<Pane>
+        {
+            new("Goal & schedule", DrawGoal),
+            new("Hand-off", DrawHandOff),
+            new("Bait", DrawBait),
+            new("Actions", DrawActions),
+            new("After the voyage", DrawAfter),
+            new("Advanced", DrawAdvanced),
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------------ the sections
+
+    private void DrawGoal()
+    {
+        var goal = (int)C.Goal;
+        if (Combo("Goal", ref goal, ["Points", "Missing from fish log", "Leveling"],
+                "Points: the most points per voyage. Missing from fish log: chase ocean fish you haven't caught yet (then play for points). " +
+                "Leveling: points plus a bonus for every fish landed, for the experience."))
+        {
+            C.Goal = (Goal)goal;
+            Save();
+        }
+        var line = (int)C.Line;
+        if (Combo("Line", ref line, ["Auto (better of the two)", "Indigo line", "Second line (Ruby / One River / Thavnair)"],
+                "Which voyages to join. Auto scores both lines for the goal and takes the better; a line whose unlock quest isn't done is skipped."))
+        {
+            C.Line = (RouteLine)line;
+            Save();
+        }
+        Toggle("Auto-join voyages", "Join voyages by itself, voyage after voyage (also the switch on the Status tab).", C.AutoJoin, v => C.AutoJoin = v);
+        var lead = C.LeadMinutes;
+        if (Int("Lead time (minutes)", ref lead, 0, 12,
+                "How many minutes before boarding opens auto-join starts: the hand-off, the Fisher gearset, the trip to Limsa and bait shopping all take time."))
+        {
+            C.LeadMinutes = lead;
+            Save();
+        }
+    }
+
+    private void DrawHandOff()
+    {
+        Toggle("Pause Automator", "If Automator is running when a voyage starts, pause it (it stops Artisan and GatherBuddy cleanly) and resume it afterwards. " +
+                                   "If it is resumed meanwhile it is paused again.", C.PauseAutomator, v => C.PauseAutomator = v);
+        Toggle("Switch AutoHook off", "Turn AutoHook off while Ocean Fisher fishes (they would fight over the line) and back on afterwards, if it was on.",
+            C.DisableAutoHook, v => C.DisableAutoHook = v);
+        Toggle("Switch to the Fisher gearset", "Equip your Fisher gearset before the voyage (the one with the highest item level if you have several).",
+            C.SwitchGearset, v => C.SwitchGearset = v);
+        using (ImRaii.Disabled(!C.SwitchGearset))
+            Toggle("Restore the gearset afterwards", "Put the gearset you were wearing back after the voyage.", C.RestoreGearset, v => C.RestoreGearset = v);
+    }
+
+    private void DrawBait()
+    {
+        BaitTarget("Ragworm", C.RagwormTarget, v => C.RagwormTarget = v);
+        BaitTarget("Krill", C.KrillTarget, v => C.KrillTarget = v);
+        BaitTarget("Plump Worm", C.PlumpWormTarget, v => C.PlumpWormTarget = v);
+        Toggle("Buy special baits", "Also buy, from Syneyhil in the Fishermen's Guild, the special baits the chosen route's chases need " +
+                                     "(Pill Bug, Rat Tail, Glowworm, Northern Krill, Shrimp Cage Feeder). Baits not sold in Limsa are reported and those fish skipped.",
+            C.BuySpecialBaits, v => C.BuySpecialBaits = v);
+        using (ImRaii.Disabled(!C.BuySpecialBaits))
+        {
+            var target = C.SpecialBaitTarget;
+            if (Int("Special bait stock", ref target, 0, 999, "Buy each special bait up to this many."))
+            {
+                C.SpecialBaitTarget = target;
+                Save();
+            }
+        }
+    }
+
+    private void DrawActions()
+    {
+        Toggle("Double Hook", "Use Double Hook (400 GP) when the expected points of the bite are worth it.", C.UseDoubleHook, v => C.UseDoubleHook = v);
+        Toggle("Triple Hook", "Use Triple Hook (700 GP) when the expected points of the bite are worth it.", C.UseTripleHook, v => C.UseTripleHook = v);
+        Toggle("Identical Cast", "Use Identical Cast in a spectral current to repeat a valuable catch.", C.UseIdenticalCast, v => C.UseIdenticalCast = v);
+        Toggle("Thaliak's Favor", "Use Thaliak's Favor to get GP back once Angler's Art has stacked up.", C.UseThaliaksFavor, v => C.UseThaliaksFavor = v);
+        Toggle("Cordials", "Drink Hi-Cordials, Cordials and Watered Cordials from the bags when GP runs low.", C.UseCordials, v => C.UseCordials = v);
+        Toggle("Chase blue fish in Points mode", "Even when the goal is Points, go for the legendary fish in a spectral current (intuition chains included).",
+            C.ChaseBlueFishInPointsMode, v => C.ChaseBlueFishInPointsMode = v);
+        var triple = C.TripleHookMinValue;
+        if (Int("Triple Hook minimum value", ref triple, 0, 5000,
+                "A Triple Hook is only used when the expected points of the bite (points x fish yielded) reach this value."))
+        {
+            C.TripleHookMinValue = triple;
+            Save();
+        }
+        var dbl = C.DoubleHookMinValue;
+        if (Int("Double Hook minimum value", ref dbl, 0, 5000,
+                "A Double Hook is only used when the expected points of the bite reach this value."))
+        {
+            C.DoubleHookMinValue = dbl;
+            Save();
+        }
+    }
+
+    private void DrawAfter()
+    {
+        Toggle("Desynthesize the catch", "After the voyage, desynthesize every ocean fish in the bags except legendary ones and those on the keep list " +
+                                          "(needs desynthesis unlocked: Culinarian).", C.DesynthAfterVoyage, v => C.DesynthAfterVoyage = v);
+        ImGui.Spacing();
+        ImGui.TextDisabled("Never desynthesize (legendary fish are always kept)");
+        TabKit.Tip("Item ids of fish to keep. Find an item's id by hovering it in the Fish tab's data or on a database site.");
+        uint? remove = null;
+        foreach (var id in C.KeepItemIds)
+        {
+            var name = plugin.GameData.ItemName(id);
+            ImGui.TextUnformatted($"{(name.Length > 0 ? name : "Item")} ({id})");
+            ImGui.SameLine();
+            if (ImGui.SmallButton($"Remove##keep{id}")) remove = id;
+        }
+        if (remove is { } r)
+        {
+            C.KeepItemIds.Remove(r);
+            Save();
+        }
+        ImGui.SetNextItemWidth(120f * ImGuiHelpers.GlobalScale);
+        ImGui.InputInt("##keepId", ref keepInput, 0);
+        TabKit.Tip("The item id of a fish to add to the keep list.");
+        ImGui.SameLine();
+        if (ImGui.Button("Add##keepAdd"))
+        {
+            var id = (uint)Math.Max(0, keepInput);
+            var name = plugin.GameData.ItemName(id);
+            if (id == 0 || name.Length == 0) keepMessage = "No item has that id.";
+            else if (C.KeepItemIds.Contains(id)) keepMessage = $"{name} is already on the list.";
+            else
+            {
+                C.KeepItemIds.Add(id);
+                keepMessage = $"Added {name}.";
+                Save();
+            }
+        }
+        if (keepMessage.Length > 0) ImGui.TextDisabled(keepMessage);
+    }
+
+    private void DrawAdvanced()
+    {
+        Toggle("Show the voyage overlay", "A small window while aboard: the stop, spectral timer, the plan, GP and points.", C.ShowOverlay, v => C.ShowOverlay = v);
+        Toggle("Debug logging", "Write extra detail (every decision, phase changes, problems talking to other plugins) to the Dalamud log (/xllog), marked [Debug]. " +
+                                 "Turn it on when reporting a problem and send dalamud.log.", C.DebugLogging, v => C.DebugLogging = v);
+        ImGui.Spacing();
+        ImGui.TextUnformatted($"Learned fish: {C.LearnedFish.Count}");
+        TabKit.Tip("Points and Double / Triple Hook yields observed in play for fish the data has no numbers for (the Thavnairian coast). " +
+                   "They replace the estimates and are kept between sessions.");
+        using (ImRaii.Disabled(C.LearnedFish.Count == 0))
+        {
+            if (ImGui.SmallButton("Forget learned values##forget"))
+            {
+                C.LearnedFish.Clear();
+                Save();
+                plugin.Activity.Add(Core.LogLevel.Info, "Learned values cleared; the estimates are used again after the plugin is reloaded.");
+            }
+        }
+        TabKit.Tip("Clear everything learned. The estimates are used again after the plugin reloads.");
+    }
+
+    // ----------------------------------------------------------------------------------------------------- helpers
+
+    private void Save() => plugin.SaveConfig();
+
+    private void Toggle(string label, string tip, bool value, Action<bool> set)
+    {
+        var v = value;
+        if (Widgets.ToggleSwitch($"##{label}", ref v))
+        {
+            set(v);
+            Save();
+        }
+        TabKit.Tip(tip);
+        ImGui.SameLine();
+        ImGui.TextUnformatted(label);
+        TabKit.Tip(tip);
+    }
+
+    private static bool Combo(string label, ref int value, string[] options, string tip)
+    {
+        var changed = false;
+        ImGui.TextUnformatted(label);
+        TabKit.Tip(tip);
+        ImGui.SetNextItemWidth(-1f);
+        using (var combo = ImRaii.Combo($"##{label}", options[Math.Clamp(value, 0, options.Length - 1)]))
+        {
+            if (combo)
+            {
+                for (var i = 0; i < options.Length; i++)
+                {
+                    if (!ImGui.Selectable(options[i], i == value)) continue;
+                    value = i;
+                    changed = true;
+                }
+            }
+        }
+        TabKit.Tip(tip);
+        return changed;
+    }
+
+    private static bool Int(string label, ref int value, int min, int max, string tip)
+    {
+        ImGui.SetNextItemWidth(110f * ImGuiHelpers.GlobalScale);
+        var v = value;
+        var edited = ImGui.InputInt($"{label}##{label}", ref v, 0);
+        TabKit.Tip(tip);
+        if (!edited) return false;
+        v = Math.Clamp(v, min, max);
+        if (v == value) return false;
+        value = v;
+        return true;
+    }
+
+    private void BaitTarget(string name, int value, Action<int> set)
+    {
+        var v = value;
+        if (Int($"{name} stock", ref v, 0, 999, $"Buy {name} up to this many before each voyage (0 = don't buy it)."))
+        {
+            set(v);
+            Save();
+        }
+    }
+}

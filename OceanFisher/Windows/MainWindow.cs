@@ -2,23 +2,46 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
-using OceanFisher.Core;
 using OceanFisher.UI;
+using OceanFisher.Windows.Tabs;
 
 namespace OceanFisher.Windows;
 
-/// <summary>The tabbed main window. Every tab is a stub for now.</summary>
+/// <summary>The tabbed main window: Status, Voyages, Fish, Settings, About.</summary>
 public sealed class MainWindow : Window
 {
     private readonly Plugin plugin;
+    private readonly StatusTab status;
+    private readonly VoyagesTab voyages;
+    private readonly FishTab fish;
+    private readonly SettingsTab settings;
+    private readonly AboutTab about;
 
     public MainWindow(Plugin plugin) : base("Ocean Fisher###OceanFisherMain")
     {
         this.plugin = plugin;
-        Size = new Vector2(820, 520);
+        status = new StatusTab(plugin);
+        voyages = new VoyagesTab(plugin);
+        fish = new FishTab(plugin);
+        settings = new SettingsTab(plugin);
+        about = new AboutTab(plugin);
+        Size = new Vector2(860, 560);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(340, 240), MaximumSize = new Vector2(4000, 4000) };
         Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+        IsOpen = plugin.Configuration.MainWindowOpen;
+    }
+
+    public override void OnOpen()
+    {
+        plugin.Configuration.MainWindowOpen = true;
+        plugin.SaveConfig();
+    }
+
+    public override void OnClose()
+    {
+        plugin.Configuration.MainWindowOpen = false;
+        plugin.SaveConfig();
     }
 
     public override void PreDraw() => Theme.Push();
@@ -29,25 +52,16 @@ public sealed class MainWindow : Window
     {
         using var bar = ImRaii.TabBar("##tabs");
         if (!bar) return;
-        Tab("Status", DrawStatus);
-        Tab("Voyages", () => ImGui.TextDisabled("Not implemented yet."));
-        Tab("Fish", () => ImGui.TextDisabled("Not implemented yet."));
-        Tab("Settings", () => ImGui.TextDisabled("Not implemented yet."));
-        Tab("About", () => ImGui.TextWrapped("Ocean Fisher: automatic ocean fishing. By darkendvoid."));
+        Tab("Status", status.Draw);
+        Tab("Voyages", voyages.Draw);
+        Tab("Fish", fish.Draw);
+        Tab("Settings", settings.Draw);
+        Tab("About", about.Draw);
     }
 
     private static void Tab(string label, System.Action draw)
     {
         using var item = ImRaii.TabItem(label);
         if (item) Layout.ScrollRegion($"##{label}", draw);
-    }
-
-    private void DrawStatus()
-    {
-        ImGui.TextDisabled("Not implemented yet.");
-        ImGui.Spacing();
-        Widgets.SectionHeader("Activity");
-        foreach (var entry in plugin.Activity.Entries)
-            ImGui.TextColored(Widgets.LevelColor(entry.Level), $"{entry.Time:HH:mm:ss}  {entry.Message}");
     }
 }

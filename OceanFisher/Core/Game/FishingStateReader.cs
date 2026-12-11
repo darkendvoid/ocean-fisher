@@ -119,7 +119,7 @@ public sealed unsafe class FishingStateReader : IDisposable
     }
 
     /// <summary>True when the fish is already in the fish log, or can't be (not logged, unknown): nothing to catch it for.</summary>
-    private bool IsInFishLog(uint itemId)
+    public bool IsInFishLog(uint itemId)
     {
         var meta = gameData.FishOf(itemId);
         if (meta == null || !meta.IsInLog || meta.FishParameterId == 0) return true;

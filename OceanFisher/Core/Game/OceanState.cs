@@ -140,6 +140,20 @@ public sealed unsafe class OceanState
         return (int)Math.Min(int.MaxValue, total);
     }
 
+    /// <summary>Experience the result window reports for this voyage (0 until the game has filled it in).</summary>
+    public long ResultExperience()
+    {
+        var o = Ocean;
+        return o == null ? 0 : o->IndividualResult.ExperiencePoints;
+    }
+
+    /// <summary>Total points the result window reports for this voyage (0 until it is filled in).</summary>
+    public int ResultPoints()
+    {
+        var o = Ocean;
+        return o == null ? 0 : (int)Math.Min(int.MaxValue, o->IndividualResult.TotalPoints);
+    }
+
     /// <summary>For each fish landed this voyage (all three zones together): points per fish (total points over fish landed).</summary>
     public IReadOnlyList<LearnedPoints> LearnedPoints()
     {

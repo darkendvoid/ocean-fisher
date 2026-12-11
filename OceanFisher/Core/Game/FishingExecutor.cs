@@ -149,7 +149,7 @@ public sealed unsafe class FishingExecutor : IDisposable
     /// <summary>Not loading, in a cutscene, knocked out or otherwise unable to act.</summary>
     public bool CanAct()
     {
-        if (FishingStateReader.Handler() == null) return false;
+        // No handler check: the game may only create the fishing handler with the first cast.
         return !(condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51]
                  || condition[ConditionFlag.WatchingCutscene] || condition[ConditionFlag.WatchingCutscene78]
                  || condition[ConditionFlag.OccupiedInCutSceneEvent] || condition[ConditionFlag.OccupiedInQuestEvent]

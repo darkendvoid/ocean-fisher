@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
+using OceanFisher.Core.Pure;
+using OceanFisher.UI;
+using PureIds = OceanFisher.Core.Pure.FishingIds;
+
+namespace OceanFisher.Windows.Tabs;
+
+/// <summary>Fish: pick a route and see, per stop, every fish with its bait, tug, bite window, points and fish log state.</summary>
+internal sealed class FishTab
+{
+    private readonly Plugin plugin;
+    private uint selectedRoute;
+
+    public FishTab(Plugin plugin) => this.plugin = plugin;
+
+    public void Draw()
+    {
+        var routes = plugin.GameData.Routes;
+        if (routes.Count == 0)
+        {
+            ImGui.TextDisabled("The game's ocean fishing tables couldn't be read.");
+            return;
+        }
+        if (!routes.ContainsKey(selectedRoute)) selectedRoute = routes.Keys.Min();
+        var current = routes[selectedRoute];
+
+        ImGui.SetNextItemWidth(320f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale);
+        using (var combo = ImRaii.Combo("Route##fishRoute", $"{Line(current)}: {current.Name}"))
+        {
+            if (combo)
+            {
+                foreach (var r in routes.Values.OrderBy(r => r.Id))
+                {
+                    if (ImGui.Selectable($"{Line(r)}: {r.Name}##r{r.Id}", r.Id == selectedRoute)) selectedRoute = r.Id;
+                }
+            }
+        }
+        ImGui.SameLine();
+        ImGui.TextDisabled("Points in dim with ~ are estimates until learned in play.");
+        ImGui.Spacing();
+
+        foreach (var stop in current.Stops)
+        {
+            var open = ImGui.CollapsingHeader($"Stop {stop.Index + 1}: {stop.Name} ({TabKit.TimeName(stop.Time)})##stop{stop.Index}",
+                ImGuiTreeNodeFlags.DefaultOpen);
+            if (!open) continue;
+            DrawSpot($"normal{stop.Index}", "Normal water", stop.MainSpotId, stop);
+            DrawSpot($"spectral{stop.Index}", "Spectral current", stop.SpectralSpotId, stop);
+        }
+    }
+
+    private static string Line(RouteInfo r) => r.Id <= Core.Game.LuminaGameData.LastIndigoRoute ? "Indigo" : "Second line";
+
+    private void DrawSpot(string id, string title, uint spot, StopInfo stop)
+    {
+        var fish = plugin.FishData.FishAt(spot).OrderBy(f => f.Stars).ThenBy(f => f.Name).ToList();
+        ImGui.TextDisabled(title);
+        if (fish.Count == 0)
+        {
+            ImGui.TextDisabled("No fish data.");
+            return;
+        }
+        const ImGuiTableFlags flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingStretchProp;
+        using var table = ImRaii.Table($"##fish{id}", 7, flags);
+        if (!table) return;
+        var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
+        ImGui.TableSetupColumn("Fish", ImGuiTableColumnFlags.WidthStretch, 1.5f);
+        ImGui.TableSetupColumn("Stars", ImGuiTableColumnFlags.WidthFixed, 50f * scale);
+        ImGui.TableSetupColumn("Bait", ImGuiTableColumnFlags.WidthStretch, 1.6f);
+        ImGui.TableSetupColumn("Tug", ImGuiTableColumnFlags.WidthFixed, 40f * scale);
+        ImGui.TableSetupColumn("Bite (s)", ImGuiTableColumnFlags.WidthFixed, 70f * scale);
+        ImGui.TableSetupColumn("Points", ImGuiTableColumnFlags.WidthFixed, 70f * scale);
+        ImGui.TableSetupColumn("Log", ImGuiTableColumnFlags.WidthFixed, 40f * scale);
+        ImGui.TableHeadersRow();
+
+        foreach (var f in fish)
+        {
+            ImGui.TableNextRow();
+            var timeOk = Availability.TimeOk(f, stop.Time);
+            ImGui.TableNextColumn();
+            var color = f.Legendary ? Theme.Accent : timeOk ? Theme.Text : Theme.TextDim;
+            ImGui.TextColored(color, f.Name);
+            if (f.Legendary) TabKit.Tip("Legendary: never desynthesized.");
+            else if (!timeOk) TabKit.Tip($"Only at {string.Join(", ", f.Times!.Select(TabKit.TimeName))}.");
+            if (f.NeedsIntuition)
+            {
+                ImGui.SameLine();
+                ImGui.TextColored(Theme.Warning, "(intuition)");
+                TabKit.Tip("Needs Fisher's Intuition: " + string.Join(", ", f.Intuition.Select(r => $"{r.Count} x {plugin.GameData.ItemName(r.ItemId)}")) + ".");
+            }
+
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(new string('*', f.Stars));
+
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(BaitText(f));
+
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(TabKit.Tug(f.Tug));
+
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(WindowText(f));
+
+            ImGui.TableNextColumn();
+            if (f.PointsKnown) ImGui.TextUnformatted(f.Points.ToString());
+            else
+            {
+                ImGui.TextColored(Theme.TextDim, $"~{f.Points}");
+                TabKit.Tip("Estimated — learned in play");
+            }
+
+            ImGui.TableNextColumn();
+            var meta = plugin.GameData.FishOf(f.ItemId);
+            if (meta == null || !meta.IsInLog) ImGui.TextDisabled("-");
+            else if (plugin.Reader.IsInFishLog(f.ItemId)) ImGui.TextColored(Theme.Success, "Yes");
+            else ImGui.TextColored(Theme.Warning, "No");
+        }
+        ImGui.Spacing();
+    }
+
+    private string BaitText(FishInfo f)
+    {
+        var parts = new List<string>();
+        foreach (var b in f.Baits.OrderByDescending(b => b.Best))
+            parts.Add(PureIds.BaitName(b.BaitId));
+        foreach (var m in f.Mooches.OrderByDescending(m => m.Best))
+            parts.Add($"mooch {plugin.GameData.ItemName(m.BaitId)}");
+        if (parts.Count == 0) return "?";
+        return string.Join(", ", parts.Take(3)) + (parts.Count > 3 ? ", ..." : "");
+    }
+
+    private static string WindowText(FishInfo f)
+    {
+        var option = f.Baits.OrderByDescending(b => b.Best).Concat(f.Mooches.OrderByDescending(m => m.Best)).FirstOrDefault(b => b.Bite != null);
+        if (option?.Bite is not { } w) return "?";
+        return w.Max is { } max ? $"{w.Min:0.#}-{max:0.#}" : $"{w.Min:0.#}+";
+    }
+}

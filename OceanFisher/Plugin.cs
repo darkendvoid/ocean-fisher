@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
@@ -6,6 +7,8 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using OceanFisher.Core;
 using OceanFisher.Core.Game;
+using OceanFisher.Core.Pure;
+using OceanFisher.Core.Voyages;
 using OceanFisher.Integrations;
 using OceanFisher.Windows;
 
@@ -15,6 +18,7 @@ public sealed class Plugin : IDalamudPlugin
 {
     private const string CommandName = "/oceanfisher";
     private const string CommandAlias = "/ofish";
+    private const string ChatTag = "Ocean Fisher";
 
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
@@ -25,6 +29,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
+    [PluginService] internal static IGameInteropProvider GameInterop { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
     public Configuration Configuration { get; }
@@ -34,8 +39,20 @@ public sealed class Plugin : IDalamudPlugin
     public AutomatorClient Automator { get; }
     public AutoHookClient AutoHook { get; }
     public GameUi GameUi { get; }
+    public LuminaGameData GameData { get; }
+    public FishDatabase FishData { get; }
+    public OceanState Ocean { get; }
+    public FishingHooks Hooks { get; }
+    public FishingStateReader Reader { get; }
+    public FishingExecutor Executor { get; }
+    public FishLearner Learner { get; }
+    public VoyageRunner Runner { get; }
+    public VoyageScheduler Scheduler { get; }
     public string Version { get; }
 
+    private readonly NpcScreens screens;
+    private readonly PlayerReadiness readiness;
+    private readonly OceanFisherIpc ipc;
     private readonly WindowSystem windowSystem = new("OceanFisher");
     private readonly MainWindow mainWindow;
     private readonly VoyageOverlay overlay;
@@ -58,6 +75,27 @@ public sealed class Plugin : IDalamudPlugin
         Automator = new AutomatorClient(PluginInterface, Log);
         AutoHook = new AutoHookClient(PluginInterface, Log);
         GameUi = new GameUi(GameGui);
+        screens = new NpcScreens(GameUi, Condition);
+        readiness = new PlayerReadiness(Condition, ObjectTable);
+
+        GameData = new LuminaGameData(DataManager, Log);
+        using (var stream = typeof(Plugin).Assembly.GetManifestResourceStream("OceanFisher.Data.ocean-fish.json")
+                            ?? throw new InvalidOperationException("The embedded fish data is missing."))
+            FishData = FishDatabase.Load(stream);
+        Ocean = new OceanState(GameData);
+        Hooks = new FishingHooks(GameInterop, Log);
+        if (!Hooks.Enable()) Activity.Add(LogLevel.Error, "The fishing hooks couldn't be set up: fishing can't be automated. See /xllog.");
+        Reader = new FishingStateReader(ObjectTable, Ocean, Hooks, GameData, FishData);
+        Executor = new FishingExecutor(Condition, Ocean, Hooks, Log);
+        Learner = new FishLearner(Configuration, FishData, Ocean, Hooks, Activity.Add);
+        Runner = new VoyageRunner(Configuration, Activity, Log, Condition, ClientState, ObjectTable, DataManager, Lifestream, Vnavmesh,
+            Automator, AutoHook, GameUi, screens, readiness, GameData, FishData, Ocean, Hooks, Reader, Executor, Learner,
+            BuildStrategySettings, IsPluginLoaded, message => ChatGui.Print(message, ChatTag));
+        Scheduler = new VoyageScheduler(Configuration, GameData, FishData, Reader, Runner, Condition, ObjectTable,
+            BuildStrategySettings, IsPluginLoaded, Activity);
+        ipc = new OceanFisherIpc(PluginInterface, Log, () => Runner.IsBusy, () => Runner.PhaseName,
+            () => Scheduler.NextVoyageUnix(), () => StartNext(out _), StopVoyage);
+        Runner.StateChanged += ipc.NotifyStateChanged;
 
         mainWindow = new MainWindow(this);
         overlay = new VoyageOverlay(this);
@@ -66,7 +104,7 @@ public sealed class Plugin : IDalamudPlugin
 
         var help = new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open Ocean Fisher. Subcommands: go, stop, fish, auto on|off.",
+            HelpMessage = "Open Ocean Fisher. Subcommands: go, stop, fish, auto on|off, help.",
         };
         CommandManager.AddHandler(CommandName, help);
         CommandManager.AddHandler(CommandAlias, new CommandInfo(OnCommand) { HelpMessage = help.HelpMessage });
@@ -75,15 +113,102 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenMainUi += OpenMainWindow;
         PluginInterface.UiBuilder.OpenConfigUi += OpenMainWindow;
         Framework.Update += OnUpdate;
+        if (DebugLog.On) LogEnvironment();
     }
 
     public void SaveConfig() => Configuration.Save();
 
     public void OpenMainWindow() => mainWindow.IsOpen = true;
 
+    /// <summary>True when the Dalamud plugin with this internal name is installed and loaded.</summary>
+    public static bool IsPluginLoaded(string internalName)
+    {
+        try
+        {
+            return PluginInterface.InstalledPlugins.Any(p => p.IsLoaded && string.Equals(p.InternalName, internalName, StringComparison.OrdinalIgnoreCase));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The strategy's knobs from the settings.</summary>
+    public StrategySettings BuildStrategySettings() => new()
+    {
+        UseDoubleHook = Configuration.UseDoubleHook,
+        UseTripleHook = Configuration.UseTripleHook,
+        UseIdenticalCast = Configuration.UseIdenticalCast,
+        UseThaliaksFavor = Configuration.UseThaliaksFavor,
+        UseCordials = Configuration.UseCordials,
+        ChaseBlueFishInPointsMode = Configuration.ChaseBlueFishInPointsMode,
+        TripleHookMinValue = Configuration.TripleHookMinValue,
+        DoubleHookMinValue = Configuration.DoubleHookMinValue,
+    };
+
+    /// <summary>Starts the next suitable voyage now (or fishes the one we're on). False, with why, when it can't.</summary>
+    public bool StartNext(out string error)
+    {
+        error = "";
+        try
+        {
+            if (Runner.IsBusy)
+            {
+                error = "A voyage is already under way.";
+            }
+            else if (Ocean.Aboard)
+            {
+                if (Runner.StartOnDeck(out error)) return true;
+            }
+            else if (Scheduler.Pick() is { } voyage)
+            {
+                if (Runner.Start(voyage, out error)) return true;
+            }
+            else
+            {
+                error = "No suitable voyage is open or coming up (check the goal and line in Settings).";
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Starting a voyage failed");
+            error = ex.Message;
+        }
+        Activity.Add(LogLevel.Warning, error);
+        return false;
+    }
+
+    /// <summary>Starts only the on-deck part (for a voyage boarded by hand).</summary>
+    public bool StartOnDeck()
+    {
+        if (Runner.StartOnDeck(out var error)) return true;
+        Activity.Add(LogLevel.Warning, error);
+        return false;
+    }
+
+    /// <summary>Stops the voyage under way. False when there was none.</summary>
+    public bool StopVoyage()
+    {
+        if (!Runner.IsBusy) return false;
+        Runner.Stop();
+        return true;
+    }
+
     private void OnUpdate(IFramework framework)
     {
-        // Nothing yet: the voyage runner and scheduler hook in here.
+        var now = DateTime.Now;
+        try
+        {
+            Ocean.Update(now);
+            readiness.Track(now);
+            Runner.Update(now);
+            Scheduler.Update(now);
+            overlay.IsOpen = Configuration.ShowOverlay && Runner.OnDeck;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Ocean Fisher's update failed");
+        }
     }
 
     private void OnCommand(string command, string args)
@@ -91,20 +216,54 @@ public sealed class Plugin : IDalamudPlugin
         var parts = args.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (parts.Length == 0)
         {
-            OpenMainWindow();
+            mainWindow.IsOpen = !mainWindow.IsOpen;
             return;
         }
         switch (parts[0].ToLowerInvariant())
         {
             case "go":
+                if (StartNext(out _)) ChatGui.Print("Starting.", ChatTag);
+                break;
             case "stop":
+                ChatGui.Print(StopVoyage() ? "Stopping." : "No voyage is under way.", ChatTag);
+                break;
             case "fish":
+                if (StartOnDeck()) ChatGui.Print("Fishing from here.", ChatTag);
+                break;
             case "auto":
-                Activity.Add(LogLevel.Info, $"/{command.TrimStart('/')} {args.Trim()}: not implemented yet.");
+                var want = parts.Length > 1 ? parts[1].ToLowerInvariant() : "";
+                Configuration.AutoJoin = want switch
+                {
+                    "on" or "true" or "1" => true,
+                    "off" or "false" or "0" => false,
+                    _ => !Configuration.AutoJoin,
+                };
+                SaveConfig();
+                ChatGui.Print($"Auto-join is {(Configuration.AutoJoin ? "on" : "off")}.", ChatTag);
+                break;
+            case "help":
+                ChatGui.Print("/oceanfisher: open or close the window. go: start the next voyage now. stop: stop and hand everything back. " +
+                              "fish: fish the voyage you boarded by hand. auto on|off: join voyages automatically.", ChatTag);
                 break;
             default:
-                OpenMainWindow();
+                mainWindow.IsOpen = !mainWindow.IsOpen;
                 break;
+        }
+    }
+
+    private void LogEnvironment()
+    {
+        try
+        {
+            var plugins = PluginInterface.InstalledPlugins.Where(p => p.IsLoaded).OrderBy(p => p.InternalName)
+                .Select(p => $"{p.InternalName} {p.Version}");
+            DebugLog.Write("Ocean Fisher {Version}, Dalamud API {Api}; plugins loaded: {Plugins}", Version,
+                PluginInterface.Manifest.DalamudApiLevel, string.Join(", ", plugins));
+            DebugLog.Write("Game state: {State}", GameSnapshot.Describe(Condition, ClientState, ObjectTable, DataManager));
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Write(ex, "Writing the environment to the log failed");
         }
     }
 
@@ -117,6 +276,13 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandName);
         CommandManager.RemoveHandler(CommandAlias);
         windowSystem.RemoveAllWindows();
+        Runner.StateChanged -= ipc.NotifyStateChanged;
+        ipc.Dispose();
+        Runner.Dispose();
+        Learner.Dispose();
+        Executor.Dispose();
+        Reader.Dispose();
+        Hooks.Dispose();
         Automator.Dispose();
     }
 }
