@@ -20,6 +20,7 @@ public sealed class AcceptDutyRun : IStepRun
     private readonly ICondition condition;
     private readonly Func<bool> aboard;
     private readonly TimeSpan timeout;
+    private readonly IDataManager data;
     private DateTime startedAt;
     private DateTime lastFire = DateTime.MinValue;
     private DateTime? notQueuedSince;
@@ -28,12 +29,13 @@ public sealed class AcceptDutyRun : IStepRun
 
     /// <param name="aboard">True once on the ship (e.g. the ocean director exists); the duty condition counts too.</param>
     /// <param name="timeout">The most to wait for the pop (boarding closes at :15; the pop comes at the latest then).</param>
-    public AcceptDutyRun(GameUi ui, ICondition condition, Func<bool>? aboard = null, TimeSpan? timeout = null)
+    public AcceptDutyRun(GameUi ui, ICondition condition, Func<bool>? aboard = null, TimeSpan? timeout = null, IDataManager? data = null)
     {
         this.ui = ui;
         this.condition = condition;
         this.aboard = aboard ?? (() => false);
         this.timeout = timeout ?? TimeSpan.FromMinutes(25);
+        this.data = data ?? Plugin.DataManager;
     }
 
     public string Status { get; private set; } = "Waiting for the voyage to start";
@@ -59,6 +61,12 @@ public sealed class AcceptDutyRun : IStepRun
             return StepOutcome.Done;
         }
         var confirm = ui.Ready("ContentsFinderConfirm");
+        if (confirm != null && !OceanDuty.PoppedIsOcean(data))
+        {
+            // Some other duty popped (a queue of the player's own): never commence it.
+            Status = "A different duty popped; leaving it alone";
+            return StepOutcome.Running;
+        }
         if (confirm != null)
         {
             Status = "Boarding";
@@ -76,7 +84,7 @@ public sealed class AcceptDutyRun : IStepRun
             notQueuedSince = null;
             return StepOutcome.Running;
         }
-        if (condition[ConditionFlag.InDutyQueue])
+        if (condition[ConditionFlag.InDutyQueue] && OceanDuty.QueuedIsOcean(data))
         {
             notQueuedSince = null;
             Status = "Registered, waiting for the voyage to start";
@@ -86,7 +94,7 @@ public sealed class AcceptDutyRun : IStepRun
             notQueuedSince ??= now;
             if (now - notQueuedSince > QueueLostAfter)
             {
-                Message = "The duty queue was lost (registration cancelled or boarding closed).";
+                Message = "The duty queue was lost (registration cancelled or boarding closed), or the queue isn't the ocean voyage.";
                 failed = true;
                 return StepOutcome.Failed;
             }

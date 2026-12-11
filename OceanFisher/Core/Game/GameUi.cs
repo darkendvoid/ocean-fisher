@@ -135,7 +135,7 @@ public sealed unsafe class GameUi
         return head >= 12 && fa.StartsWith(fb[..head], StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string Flatten(string s) => string.Join(' ', s.Split((char[])[' ', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries));
+    internal static string Flatten(string s) => string.Join(' ', s.Split((char[])[' ', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>Index of the entry equal to <paramref name="text"/> (case and surrounding spaces ignored), or -1.</summary>
     /// <summary>

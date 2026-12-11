@@ -58,6 +58,7 @@ public enum ExecResult
 public sealed unsafe class FishingExecutor : IDisposable
 {
     private static readonly TimeSpan MinGap = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan OwnCastWindow = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan RepeatAfter = TimeSpan.FromMilliseconds(1500);
 
     private readonly ICondition condition;
@@ -71,6 +72,7 @@ public sealed unsafe class FishingExecutor : IDisposable
     private uint lastKeyBait;
     private FishingState lastState;
     private uint lastCaughtItem;
+    private DateTime lastOwnCastAt = DateTime.MinValue;
 
     public FishingExecutor(ICondition condition, OceanState ocean, FishingHooks hooks, IPluginLog log)
     {
@@ -134,6 +136,19 @@ public sealed unsafe class FishingExecutor : IDisposable
         var state = h == null ? FishingState.None : h->State;
         if (state != lastState)
         {
+            if (state == FishingState.CastingOut)
+            {
+                // A new cast: the previous bite's strength means nothing now. If we didn't make it (by hand, by
+                // AutoHook), note when and with what it went out.
+                hooks.ClearTug();
+                if (now - lastOwnCastAt > OwnCastWindow) AdoptCast(now, h);
+            }
+            else if (state == FishingState.LineInWater && CastAt == null)
+            {
+                // The line is in the water and we never saw it go out (plugin started mid-cast).
+                hooks.ClearTug();
+                AdoptCast(now, h);
+            }
             if (state == FishingState.LineInWater) LineInWaterAt = now;
             if (lastState is FishingState.LineInWater or FishingState.Bite or FishingState.Hooking
                 && state is FishingState.PoleReady or FishingState.None or FishingState.PullingPoleIn or FishingState.Quitting)
@@ -144,6 +159,16 @@ public sealed unsafe class FishingExecutor : IDisposable
             }
             lastState = state;
         }
+    }
+
+    /// <summary>Takes over a cast somebody else made: its start, bait (or mooch fish) and whether the current was on.</summary>
+    private void AdoptCast(DateTime now, FishingEventHandler* h)
+    {
+        CastAt = now;
+        CastInSpectral = ocean.Spectral;
+        var mooch = h != null && (h->CurrentCastBaitFlags & FishingBaitFlags.Mooch) != 0;
+        CastBaitOrMoochFish = mooch && lastCaughtItem != 0 ? lastCaughtItem : CurrentBait();
+        DebugLog.Write("Adopted a cast made elsewhere ({Bait})", CastBaitOrMoochFish);
     }
 
     /// <summary>Not loading, in a cutscene, knocked out or otherwise unable to act.</summary>
@@ -254,6 +279,7 @@ public sealed unsafe class FishingExecutor : IDisposable
         if (cast)
         {
             CastAt = now;
+            lastOwnCastAt = now;
             LineInWaterAt = null;
             CastBaitOrMoochFish = moochFish != 0 ? moochFish : bait;
             CastInSpectral = ocean.Spectral;

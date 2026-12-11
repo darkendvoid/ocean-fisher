@@ -107,10 +107,30 @@ public sealed unsafe class NpcScreens
     {
         var talk = ui.Ready("Talk");
         if (talk == null) return false;
+        var said = TalkText(talk);
+        if (said.Length > 0) LastTalk = said;
         if (now - lastAction < Throttle) return true;
         GameUi.ClickThrough(talk);
         lastAction = now;
         return true;
+    }
+
+    /// <summary>The text of the last dialogue box seen by <see cref="AdvanceTalk"/> (all its text nodes), or null.</summary>
+    public string? LastTalk { get; set; }
+
+    /// <summary>All the text showing in a dialogue box (speaker and line), flattened.</summary>
+    public static string TalkText(AtkUnitBase* talk)
+    {
+        var sb = new System.Text.StringBuilder();
+        var nodes = talk->UldManager.NodeList;
+        for (var i = 0; nodes != null && i < talk->UldManager.NodeListCount; i++)
+        {
+            var node = nodes[i];
+            if (node == null || node->Type != NodeType.Text) continue;
+            var text = GameUi.Text(((AtkTextNode*)node)->GetText());
+            if (text.Length > 0) sb.Append(text).Append(' ');
+        }
+        return string.Join(' ', sb.ToString().Split((char[])[' ', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries));
     }
 
     /// <summary>One step out of the NPC's windows. Returns what it's doing, or null once out. Call every frame.</summary>

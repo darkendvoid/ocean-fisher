@@ -31,7 +31,8 @@ public sealed unsafe class DeckPositioner : IStepRun
         new("Right", -7.25f, -7f, 6.711f, -11f, 3.5f),
     ];
 
-    private const float Arrived = 0.25f;
+    /// <summary>vnavmesh stops within 0.25 horizontally; a little slack for the height and for it stopping early.</summary>
+    private const float Arrived = 0.4f;
     private const float MinSpacing = 0.6f;
     private const float NudgeStep = 1.2f;
     private const int MaxNudges = 3;
@@ -105,7 +106,7 @@ public sealed unsafe class DeckPositioner : IStepRun
             case Phase.Walk:
             {
                 Status = "Walking to the railing";
-                var distance = Vector3.Distance(me.Position, target);
+                var distance = Vector2.Distance(new Vector2(me.Position.X, me.Position.Z), new Vector2(target.X, target.Z));
                 if (distance < Arrived)
                 {
                     vnavmesh.StopMoving();
@@ -193,6 +194,17 @@ public sealed unsafe class DeckPositioner : IStepRun
             }
         }
     }
+
+    /// <summary>Standing at the railing now, in one of the fishing regions (or just beside it).</summary>
+    public bool AtRail()
+    {
+        var me = objects.LocalPlayer;
+        return me != null && IsAtRail(me.Position);
+    }
+
+    /// <summary>Whether a position is at the railing: on the deck's height, by the rail on either side, within the regions' length.</summary>
+    public static bool IsAtRail(Vector3 p)
+        => MathF.Abs(p.X) >= 6.4f && p.Y > 6f && Regions.Any(r => p.Z >= r.MinZ - 1f && p.Z <= r.MaxZ + 1f && MathF.Sign(p.X) == MathF.Sign(r.MinX));
 
     public void Pause() => vnavmesh.StopMoving();
 

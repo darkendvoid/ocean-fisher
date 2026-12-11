@@ -95,7 +95,21 @@ public sealed unsafe class FishingHooks : IDisposable
         try
         {
             var id = itemId >= HqOffset ? itemId - HqOffset : itemId;
-            if (id > 0) Caught?.Invoke(id, amount, isLarge);
+            if (id > 0 && Caught is { } handlers)
+            {
+                // One handler failing must not stop the others hearing about the catch.
+                foreach (var handler in handlers.GetInvocationList())
+                {
+                    try
+                    {
+                        ((Action<uint, int, bool>)handler)(id, amount, isLarge);
+                    }
+                    catch (Exception ex)
+                    {
+                        log.Warning(ex, "Fishing catch handler failed");
+                    }
+                }
+            }
         }
         catch (Exception ex)
         {

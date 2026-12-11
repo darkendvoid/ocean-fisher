@@ -1,11 +1,15 @@
+#pragma warning disable PendingExcelSchema // IKDRoute only exists in the experimental schema
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Dalamud.Game;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
 using OceanFisher.Core.Game;
+using Lumina.Excel;
 using OceanFisher.Integrations;
+using IKDRouteSheet = Lumina.Excel.Sheets.Experimental.IKDRoute;
 
 namespace OceanFisher.Core.Runs;
 
@@ -35,11 +39,17 @@ public sealed unsafe class RegisterRun : IStepRun
     private readonly long boardingEndUnix;
     private readonly Func<long> unixNow;
     private readonly Vector3 position;
+    private readonly IDataManager data;
 
     private Phase phase;
     private DateTime phaseSince;
     private DateTime nextAction;
     private int menuPicks;
+    private int menuStage;
+    private List<string>? firstMenu;
+    private List<string>? routeNames;
+    private string? embarkPrefix;
+    private List<(string Text, string Message)>? refusals;
     private bool failed;
     private bool done;
 
@@ -47,13 +57,14 @@ public sealed unsafe class RegisterRun : IStepRun
     /// <param name="routeHints">Texts to look for in the route menu's entries, best first (the route's name).</param>
     /// <param name="boardingEndUnix">When boarding closes (Voyage.BoardingEndUnix); 0 to not check.</param>
     public RegisterRun(bool indigoLine, IReadOnlyList<string> routeHints, long boardingEndUnix, VnavmeshIpc vnavmesh, IObjectTable objects,
-        NpcScreens screens, ICondition condition, Func<long>? unixNow = null)
+        NpcScreens screens, ICondition condition, Func<long>? unixNow = null, IDataManager? data = null)
     {
         this.indigoLine = indigoLine;
         this.routeHints = routeHints;
         this.boardingEndUnix = boardingEndUnix;
         this.screens = screens;
         this.condition = condition;
+        this.data = data ?? Plugin.DataManager;
         this.unixNow = unixNow ?? (() => DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         position = DryskthotaPosition;
         contact = new NpcContact(DryskthotaId, "Dryskthota", position, vnavmesh, objects, screens);
@@ -62,14 +73,19 @@ public sealed unsafe class RegisterRun : IStepRun
     public string Status { get; private set; } = "";
     public string? Message { get; private set; }
 
-    private bool Registered => condition[ConditionFlag.InDutyQueue] || condition[ConditionFlag.BoundByDuty]
-                               || screens.Ui.IsReady("ContentsFinderConfirm");
+    /// <summary>In the ocean voyage's queue (not just any duty queue), popped for it, or already aboard.</summary>
+    private bool Registered => (condition[ConditionFlag.InDutyQueue] && OceanDuty.QueuedIsOcean(data))
+                               || condition[ConditionFlag.BoundByDuty]
+                               || (screens.Ui.IsReady("ContentsFinderConfirm") && OceanDuty.PoppedIsOcean(data));
 
     public void Start(DateTime now)
     {
         failed = done = false;
-        menuPicks = 0;
+        menuPicks = menuStage = 0;
+        firstMenu = null;
+        screens.LastTalk = null;
         Message = null;
+        LoadTexts();
         if (Registered)
         {
             done = true;
@@ -79,6 +95,11 @@ public sealed unsafe class RegisterRun : IStepRun
         if (boardingEndUnix > 0 && unixNow() >= boardingEndUnix - TooLateSeconds)
         {
             Fail("Boarding has closed.");
+            return;
+        }
+        if (!GearsetRun.IsFisher)
+        {
+            Fail("The character isn't on the Fisher class (Dryskthota only registers fishers).");
             return;
         }
         Status = "Going to Dryskthota";
@@ -98,6 +119,8 @@ public sealed unsafe class RegisterRun : IStepRun
         }
         if (phase != Phase.Leave && boardingEndUnix > 0 && unixNow() >= boardingEndUnix - TooLateSeconds)
             return Fail("Boarding closed before registration went through.");
+
+        if (phase != Phase.Leave && RefusalSeen() is { } refusal) return Fail(refusal);
 
         switch (phase)
         {
@@ -146,10 +169,10 @@ public sealed unsafe class RegisterRun : IStepRun
         var prompt = screens.YesNo(out var yesno);
         if (prompt != null)
         {
-            // Only "Embark to the ...?" is ours; anything about withdrawing means we are already signed up.
-            var other = prompt.Contains("withdraw", StringComparison.OrdinalIgnoreCase) || prompt.Contains("cancel", StringComparison.OrdinalIgnoreCase);
-            GameUi.Fire(yesno.Value, other ? 1 : 0);
-            if (other) return Fail($"Unexpected question from Dryskthota: \"{prompt}\".");
+            // Only "Embark to the <route>?" is ours; anything else (withdrawing, other questions) gets No.
+            var ours = IsEmbarkPrompt(prompt);
+            GameUi.Fire(yesno.Value, ours ? 0 : 1);
+            if (!ours) return Fail($"Unexpected question from Dryskthota: \"{prompt}\".");
             DebugLog.Write("Answered Yes to \"{Prompt}\"", prompt);
             nextAction = now + TimeSpan.FromMilliseconds(600);
             return StepOutcome.Running;
@@ -157,7 +180,8 @@ public sealed unsafe class RegisterRun : IStepRun
 
         if (screens.Menu() is { } menu)
         {
-            if (++menuPicks > MaxMenuPicks) return Fail($"Dryskthota's menu kept coming back (it offers: {string.Join(" | ", menu.Entries)}).");
+            if (++menuPicks > MaxMenuPicks)
+                return Fail(RefusalSeen() ?? $"Dryskthota's menu kept coming back (it offers: {string.Join(" | ", menu.Entries)}).");
             var pick = ChooseEntry(menu.Entries);
             if (pick < 0) return Fail($"Dryskthota's menu has no way to register (it offers: {string.Join(" | ", menu.Entries)}).");
             DebugLog.Write("Dryskthota menu {Entries}: picking {Pick}", string.Join(" | ", menu.Entries), pick);
@@ -176,30 +200,109 @@ public sealed unsafe class RegisterRun : IStepRun
         return StepOutcome.Running;
     }
 
-    /// <summary>"Register to board." in the first menu; in the route menu the entry named for the route, else by line.</summary>
+    /// <summary>
+    /// First menu: its first entry ("Register to board.", in whatever language). Route menu: the entry naming the
+    /// route (client language or English), else the line by index.
+    /// </summary>
     private int ChooseEntry(List<string> entries)
     {
-        var register = entries.FindIndex(e => e.Contains("Register", StringComparison.OrdinalIgnoreCase));
-        if (register >= 0) return register;
-        var usable = Enumerable.Range(0, entries.Count)
-            .Where(i => !entries[i].Contains("cancel", StringComparison.OrdinalIgnoreCase)
-                        && !entries[i].Contains("schedule", StringComparison.OrdinalIgnoreCase)
-                        && !entries[i].Contains("learn more", StringComparison.OrdinalIgnoreCase)
-                        && !entries[i].Contains("withdraw", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        if (usable.Count == 0) return -1;
-        foreach (var hint in routeHints)
+        foreach (var name in routeNames ?? [])
         {
-            if (string.IsNullOrWhiteSpace(hint)) continue;
-            var match = usable.FindAll(i => entries[i].Contains(hint, StringComparison.OrdinalIgnoreCase));
-            if (match.Count > 0) return match[0];
+            var match = entries.FindIndex(e => e.Contains(name, StringComparison.OrdinalIgnoreCase));
+            if (match >= 0)
+            {
+                menuStage = 2;
+                return match;
+            }
         }
-        if (indigoLine)
+        if (firstMenu == null || entries.SequenceEqual(firstMenu))
         {
-            var indigo = usable.FindAll(i => entries[i].Contains("Indigo", StringComparison.OrdinalIgnoreCase));
-            if (indigo.Count > 0) return indigo[0];
+            firstMenu = entries;
+            menuStage = 1;
+            return entries.Count > 0 ? 0 : -1;
         }
-        return usable[Math.Min(indigoLine ? 0 : 1, usable.Count - 1)];
+        if (entries.Count == 0) return -1;
+        menuStage = 2;
+        return Math.Min(indigoLine ? 0 : 1, entries.Count - 1);
+    }
+
+    private bool IsEmbarkPrompt(string prompt)
+    {
+        var routeOk = routeNames is { Count: > 0 } names
+            ? names.Any(n => prompt.Contains(n, StringComparison.OrdinalIgnoreCase))
+            : prompt.StartsWith("Embark", StringComparison.OrdinalIgnoreCase);
+        return routeOk && (string.IsNullOrEmpty(embarkPrefix) || prompt.Contains(embarkPrefix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>What Dryskthota said, when it was a refusal (boarding closed, recently abandoned, no rod).</summary>
+    private string? RefusalSeen()
+    {
+        var said = screens.LastTalk;
+        if (string.IsNullOrEmpty(said) || refusals == null) return null;
+        foreach (var (text, message) in refusals)
+            if (said.Contains(text, StringComparison.OrdinalIgnoreCase)) return message;
+        return null;
+    }
+
+    /// <summary>
+    /// Reads the client-language texts of the entrance NPC's script (custom/006/CtsIkdEntrance_00663): the embark
+    /// question's wording and Dryskthota's refusals; and the route's name in the client language.
+    /// </summary>
+    private void LoadTexts()
+    {
+        routeNames = routeHints.Where(h => !string.IsNullOrWhiteSpace(h)).Select(h => h.Trim()).ToList();
+        embarkPrefix = null;
+        refusals = [];
+        try
+        {
+            var english = data.GetExcelSheet<IKDRouteSheet>(ClientLanguage.English);
+            var client = data.GetExcelSheet<IKDRouteSheet>();
+            foreach (var hint in routeHints.ToList())
+            {
+                if (string.IsNullOrWhiteSpace(hint)) continue;
+                foreach (var route in english)
+                {
+                    if (route.RowId == 0 || !string.Equals(route.Name.ExtractText().Trim(), hint.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+                    var localized = client.GetRowOrDefault(route.RowId)?.Name.ExtractText().Trim();
+                    if (!string.IsNullOrEmpty(localized) && !routeNames.Contains(localized, StringComparer.OrdinalIgnoreCase)) routeNames.Add(localized);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Write("Couldn't read the route names: {Message}", ex.Message);
+        }
+        try
+        {
+            var sheet = data.GetExcelSheet<RawRow>(name: "custom/006/CtsIkdEntrance_00663");
+            string Text(uint row)
+            {
+                if (!sheet.TryGetRow(row, out var r)) return "";
+                var last = "";
+                for (var c = 0; c < sheet.Columns.Count; c++)
+                {
+                    if (sheet.Columns[c].Type != Lumina.Data.Structs.Excel.ExcelColumnDataType.String) continue;
+                    var t = r.ReadStringColumn(c).ExtractText();
+                    if (t.Length > 0) last = t;
+                }
+                return last;
+            }
+            var template = Text(10).Split('\n')[0].TrimEnd('?', '\uFF1F', ' ');
+            embarkPrefix = template.Length >= 4 ? template : null;
+            void Refusal(uint row, string message)
+            {
+                var text = GameUi.Flatten(Text(row));
+                if (text.Length >= 12) refusals.Add((text.Length > 30 ? text[..30] : text, message));
+            }
+            Refusal(12, "Dryskthota wouldn't register the character (no fishing rod: not on the Fisher class).");
+            Refusal(14, "Registration for this voyage is closed (the ship has sailed).");
+            Refusal(16, "Registration for this voyage is closed.");
+            Refusal(18, "Dryskthota refused: the character recently abandoned a voyage and can't board until the next registration period.");
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Write("Couldn't read Dryskthota's texts: {Message}", ex.Message);
+        }
     }
 
     private StepOutcome Fail(string message)

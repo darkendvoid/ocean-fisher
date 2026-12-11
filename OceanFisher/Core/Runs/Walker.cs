@@ -20,6 +20,8 @@ public sealed class Walker
     private static readonly TimeSpan NoPathAfter = TimeSpan.FromSeconds(15);
     private const float ProgressDistance = 0.5f;
     private const int MaxStucks = 3;
+    /// <summary>Walks vnavmesh took but that never turned into a path (no route to the spot).</summary>
+    private const int MaxNoPaths = 3;
 
     private readonly VnavmeshIpc vnavmesh;
     private readonly IObjectTable objects;
@@ -30,6 +32,10 @@ public sealed class Walker
     private DateTime progressCheckAt;
     private Vector3 progressFrom;
     private int stucks;
+    private int noPaths;
+    private bool issued;
+    private bool sawPath;
+    private Vector3 issuedFrom;
 
     public Walker(VnavmeshIpc vnavmesh, IObjectTable objects)
     {
@@ -47,6 +53,8 @@ public sealed class Walker
         nextAction = DateTime.MinValue;
         meshSince = null;
         stucks = 0;
+        noPaths = 0;
+        issued = sawPath = false;
         Message = null;
         progressFrom = objects.LocalPlayer?.Position ?? Vector3.Zero;
     }
@@ -71,6 +79,15 @@ public sealed class Walker
         if (vnavmesh.Moving)
         {
             lastProgress = now;
+            if (!vnavmesh.PathIsRunning)
+            {
+                // Still working out the route: that time isn't "stuck".
+                progressFrom = me.Position;
+                progressCheckAt = now + StuckAfter;
+                return WalkResult.Walking;
+            }
+            sawPath = true;
+            noPaths = 0;
             // Moving but going nowhere (a door, a wall, someone in the way).
             if (now >= progressCheckAt)
             {
@@ -101,8 +118,14 @@ public sealed class Walker
             return WalkResult.Walking;
         }
         meshSince = null;
+        // The last walk we started never became a path and got us nowhere: vnavmesh found no route.
+        if (issued && !sawPath && Vector3.Distance(me.Position, issuedFrom) < ProgressDistance && ++noPaths >= MaxNoPaths)
+            return Fail($"vnavmesh couldn't find a path to {label}.");
         if (vnavmesh.MoveCloseTo(to, Math.Max(0.5f, range - 0.5f)))
         {
+            issued = true;
+            sawPath = false;
+            issuedFrom = me.Position;
             lastProgress = now;
             progressFrom = me.Position;
             progressCheckAt = now + StuckAfter;

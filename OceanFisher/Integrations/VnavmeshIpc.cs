@@ -20,13 +20,13 @@ public sealed class VnavmeshIpc
     private readonly ICallGateSubscriber<bool> navReady;
     private readonly ICallGateSubscriber<float> buildProgress;
     private readonly ICallGateSubscriber<Vector3, bool, float, Vector3?> pointOnFloor;
-    private readonly ICallGateSubscriber<List<Vector3>, bool, bool> moveTo;
+    private readonly ICallGateSubscriber<List<Vector3>, bool, object> moveTo;
     private readonly IPluginLog log;
 
     public VnavmeshIpc(IDalamudPluginInterface pi, IPluginLog log)
     {
         this.log = log;
-        moveTo = pi.GetIpcSubscriber<List<Vector3>, bool, bool>("vnavmesh.Path.MoveTo");
+        moveTo = pi.GetIpcSubscriber<List<Vector3>, bool, object>("vnavmesh.Path.MoveTo");
         pathStop = pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop");
         cancelPathfinds = pi.GetIpcSubscriber<object>("vnavmesh.Nav.PathfindCancelAll");
         pathRunning = pi.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning");
@@ -43,7 +43,8 @@ public sealed class VnavmeshIpc
     {
         try
         {
-            return moveTo.InvokeFunc(new List<Vector3>(waypoints), fly);
+            moveTo.InvokeAction(new List<Vector3>(waypoints), fly);
+            return true;
         }
         catch (Exception ex)
         {

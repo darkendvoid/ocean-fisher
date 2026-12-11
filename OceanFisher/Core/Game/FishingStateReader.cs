@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Event;
+using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using OceanFisher.Core.Pure;
 using GamePlayerState = FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState;
 
@@ -25,6 +26,9 @@ public sealed unsafe class FishingStateReader : IDisposable
     private int lastZone = -1;
     private uint lastRoute;
     private bool wasIntuitive;
+    private DateTime intuitionGainedAt = DateTime.MinValue;
+    private HashSet<uint> requirementFish = new();
+    private static readonly TimeSpan GainRace = TimeSpan.FromMilliseconds(500);
 
     public FishingStateReader(IObjectTable objects, OceanState ocean, FishingHooks hooks, LuminaGameData gameData, IFishData fishData,
         FishingReaderOptions? options = null)
@@ -48,8 +52,11 @@ public sealed unsafe class FishingStateReader : IDisposable
 
     private void OnCaught(uint itemId, int amount, bool isLarge)
     {
-        caught[itemId] = caught.GetValueOrDefault(itemId) + Math.Max(1, amount);
         LastCatch = itemId;
+        // The catch that earned Fisher's Intuition can be reported just after the status shows up: it already
+        // counted towards that requirement, so it mustn't count again towards the next one.
+        if (DateTime.Now - intuitionGainedAt < GainRace && requirementFish.Contains(itemId)) return;
+        caught[itemId] = caught.GetValueOrDefault(itemId) + Math.Max(1, amount);
     }
 
     /// <summary>Forgets what was landed (called on its own at a new stop and when Fisher's Intuition is gained).</summary>
@@ -89,8 +96,13 @@ public sealed unsafe class FishingStateReader : IDisposable
             }
         }
         var intuitive = intuitionLeft > 0;
-        if (intuitive && !wasIntuitive) caught.Clear();
+        if (intuitive && !wasIntuitive)
+        {
+            caught.Clear();
+            intuitionGainedAt = now;
+        }
         wasIntuitive = intuitive;
+        requirementFish = RequirementFish(stop);
 
         var handler = Handler();
         var player = GamePlayerState.Instance();
@@ -106,7 +118,7 @@ public sealed unsafe class FishingStateReader : IDisposable
             handler != null && handler->CanMooch2PreviousCatch,
             handler != null && handler->CanIdenticalCastPreviousCatch,
             identicalLeft > 0, anglersArt,
-            ReadUsableActions(),
+            ReadUsableActions(me.Level),
             ocean.Missions(),
             IsInFishLog);
     }
@@ -121,10 +133,22 @@ public sealed unsafe class FishingStateReader : IDisposable
     /// <summary>True when the fish is already in the fish log, or can't be (not logged, unknown): nothing to catch it for.</summary>
     public bool IsInFishLog(uint itemId)
     {
+        // Without the fish tables nothing is known: say "not caught" so goals don't silently see a finished log
+        // (see <see cref="LuminaGameData.FishMetaAvailable"/>), rather than "everything caught".
+        if (!gameData.FishMetaAvailable) return false;
         var meta = gameData.FishOf(itemId);
         if (meta == null || !meta.IsInLog || meta.FishParameterId == 0) return true;
         var player = GamePlayerState.Instance();
         return player == null || player->IsFishCaught(meta.FishParameterId);
+    }
+
+    private HashSet<uint> RequirementFish(StopInfo stop)
+    {
+        var set = new HashSet<uint>();
+        foreach (var spot in new[] { stop.MainSpotId, stop.SpectralSpotId })
+            foreach (var f in fishData.FishAt(spot))
+                foreach (var r in f.Intuition) set.Add(r.ItemId);
+        return set;
     }
 
     private Dictionary<uint, int> ReadInventory(StopInfo stop)
@@ -159,13 +183,28 @@ public sealed unsafe class FishingStateReader : IDisposable
         return counts;
     }
 
-    private HashSet<uint> ReadUsableActions()
+    private HashSet<uint> ReadUsableActions(int level)
     {
         var set = new HashSet<uint>();
         var manager = ActionManager.Instance();
         if (manager == null) return set;
+        var ui = UIState.Instance();
+        // Fishing actions the character has unlocked and that aren't recharging, whatever the line and the GP are doing
+        // (the strategy weighs GP and phase; the executor still asks the game before acting).
         foreach (var id in FishingIds.Actions)
-            if (manager->GetActionStatus(ActionType.Action, id) == 0) set.Add(id);
+        {
+            if (gameData.ActionUnlock(id) is { } unlock)
+            {
+                if (level < unlock.Level) continue;
+                if (unlock.UnlockLink != 0 && (ui == null || !ui->IsUnlockLinkUnlockedOrQuestCompleted(unlock.UnlockLink))) continue;
+                if (manager->IsRecastTimerActive(ActionType.Action, id)) continue;
+                set.Add(id);
+            }
+            else if (manager->GetActionStatus(ActionType.Action, id) == 0)
+            {
+                set.Add(id); // the sheet couldn't be read: fall back to what the game says right now
+            }
+        }
         // Cordials: an item id in the set means "you have it and it can be used now" (HQ under id + 1,000,000).
         var inventory = InventoryManager.Instance();
         if (inventory != null)

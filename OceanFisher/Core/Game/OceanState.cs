@@ -21,6 +21,7 @@ public sealed unsafe class OceanState
 
     private readonly LuminaGameData gameData;
     private bool wasSpectral;
+    private bool observedInactive;
     private int lastZone = -1;
 
     public OceanState(LuminaGameData gameData) => this.gameData = gameData;
@@ -55,6 +56,12 @@ public sealed unsafe class OceanState
     /// <summary>When we saw the current spectral current begin (null when none).</summary>
     public DateTime? SpectralStart { get; private set; }
 
+    /// <summary>
+    /// True when we saw the current begin (inactive, then active, in this zone). False when it was already on when
+    /// we first looked (plugin loaded or started mid-current): its start, and so its end, are only a guess.
+    /// </summary>
+    public bool SpectralStartKnown { get; private set; }
+
     /// <summary>Seconds left in this zone: the director's time left minus its time offset, never negative.</summary>
     public float SecondsLeftInZone
     {
@@ -70,7 +77,8 @@ public sealed unsafe class OceanState
     public float SecondsLeftInSpectral(DateTime now)
     {
         if (!Spectral || SpectralStart is not { } start) return 0;
-        var left = SpectralSeconds - (float)(now - start).TotalSeconds;
+        // Seen mid-current: it could be nearly over, so assume at most a minute is left.
+        var left = SpectralStartKnown ? SpectralSeconds - (float)(now - start).TotalSeconds : Math.Min(60f, SpectralSeconds - (float)(now - start).TotalSeconds);
         return Math.Max(0f, Math.Min(left, SecondsLeftInZone));
     }
 
@@ -95,6 +103,8 @@ public sealed unsafe class OceanState
         if (o == null)
         {
             wasSpectral = false;
+            observedInactive = false;
+            SpectralStartKnown = false;
             SpectralStart = null;
             lastZone = -1;
             return;
@@ -104,11 +114,22 @@ public sealed unsafe class OceanState
         {
             lastZone = zone;
             wasSpectral = false;
+            observedInactive = false;
+            SpectralStartKnown = false;
             SpectralStart = null;
         }
         var spectral = o->SpectralCurrentActive;
-        if (spectral && !wasSpectral) SpectralStart = now;
-        else if (!spectral) SpectralStart = null;
+        if (spectral && !wasSpectral)
+        {
+            SpectralStart = now;
+            SpectralStartKnown = observedInactive;
+        }
+        else if (!spectral)
+        {
+            SpectralStart = null;
+            SpectralStartKnown = false;
+            observedInactive = true;
+        }
         wasSpectral = spectral;
     }
 

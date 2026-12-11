@@ -38,6 +38,7 @@ public sealed unsafe class NpcContact
     private DateTime phaseSince;
     private DateTime nextAction;
     private int tries;
+    private bool interacted;
     private IGameObject? npc;
 
     public NpcContact(uint npcId, string name, Vector3 hint, VnavmeshIpc vnavmesh, IObjectTable objects, NpcScreens screens)
@@ -62,6 +63,7 @@ public sealed unsafe class NpcContact
         Message = null;
         npc = null;
         tries = 0;
+        interacted = false;
         Enter(Phase.Locate, now);
     }
 
@@ -71,12 +73,14 @@ public sealed unsafe class NpcContact
     public void TalkAgain(DateTime now)
     {
         tries = 0;
+        interacted = false;
         Enter(Phase.Interact, now);
     }
 
     public ContactResult Tick(DateTime now, Func<bool> windowUp)
     {
-        if (windowUp()) return ContactResult.Opened;
+        // Only a window that came up after we talked counts (one already on screen is somebody else's).
+        if (interacted && windowUp()) return ContactResult.Opened;
         var me = objects.LocalPlayer;
         if (me == null) return ContactResult.Working;
         if (phase != Phase.Interact && now < nextAction) return ContactResult.Working;
@@ -88,7 +92,6 @@ public sealed unsafe class NpcContact
                 npc = Find(me.Position);
                 if (npc != null)
                 {
-                    walker.Begin(now);
                     Enter(Phase.Approach, now);
                     return ContactResult.Working;
                 }
@@ -136,8 +139,23 @@ public sealed unsafe class NpcContact
                     nextAction = now + TimeSpan.FromMilliseconds(300);
                     return ContactResult.Working;
                 }
-                if (npc == null || tries >= MaxInteractTries) return Fail($"{name} didn't answer.");
+                if (tries >= MaxInteractTries) return Fail($"{name} didn't answer.");
+                // Look the NPC up again: the object may have been recycled since we found it.
+                var fresh = Find(me.Position);
+                if (fresh == null || !fresh.IsValid())
+                {
+                    npc = null;
+                    Enter(Phase.Locate, now);
+                    return ContactResult.Working;
+                }
+                npc = fresh;
+                if (Vector3.Distance(me.Position, npc.Position) > InteractRange + 1f)
+                {
+                    Enter(Phase.Approach, now);
+                    return ContactResult.Working;
+                }
                 tries++;
+                interacted = true;
                 TargetSystem.Instance()->InteractWithObject((GameObjectStruct*)npc.Address, false);
                 nextAction = now + TimeSpan.FromSeconds(2);
                 return ContactResult.Working;
@@ -162,5 +180,7 @@ public sealed unsafe class NpcContact
         phase = next;
         phaseSince = now;
         nextAction = DateTime.MinValue;
+        // The walk's clock starts when we start heading somewhere (not when the NPC loads in).
+        if (next is Phase.Locate or Phase.Approach) walker.Begin(now);
     }
 }

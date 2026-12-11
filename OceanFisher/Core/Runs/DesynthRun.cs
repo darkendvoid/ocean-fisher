@@ -81,16 +81,18 @@ public sealed unsafe class DesynthRun : IStepRun
             return;
         }
         skippedUnlock = false;
+        bagsFull = false;
         Status = "Desynthesizing fish";
         Enter(Phase.WaitFree, now);
     }
 
     private bool skippedUnlock;
+    private bool bagsFull;
 
     public StepOutcome Tick(DateTime now)
     {
         if (failed) return StepOutcome.Failed;
-        if (done) return skippedUnlock || skipped.Count > 0 ? StepOutcome.DoneWithWarning : StepOutcome.Done;
+        if (done) return skippedUnlock || bagsFull || skipped.Count > 0 ? StepOutcome.DoneWithWarning : StepOutcome.Done;
         if (now < nextAction) return StepOutcome.Running;
 
         switch (phase)
@@ -118,6 +120,15 @@ public sealed unsafe class DesynthRun : IStepRun
                 }
                 var item = NextItem();
                 if (item == null) return Finish(null);
+                // A desynthesis can yield several items: with no free slot they'd be lost or the game refuses.
+                var inv = InventoryManager.Instance();
+                if (inv != null && inv->GetEmptySlotsInBag() == 0)
+                {
+                    bagsFull = true;
+                    var text = "The bags are full: stopped desynthesizing (make room and run it again).";
+                    log(LogLevel.Warning, text);
+                    return Finish(text);
+                }
                 current = item.Value;
                 var name = gameData.ItemName(current);
                 Status = $"Desynthesizing {name} ({total + 1})";
@@ -200,7 +211,7 @@ public sealed unsafe class DesynthRun : IStepRun
     }
 
     private bool Candidate(uint itemId)
-        => gameData.FishOf(itemId) is { } fish && !fish.Legendary && fish.Desynth > 0 && !keep.Contains(itemId) && !skipped.Contains(itemId);
+        => gameData.FishOf(itemId) is { } fish && !fish.Legendary && fish.Desynth > 0 && !fish.Untradable && !keep.Contains(itemId) && !skipped.Contains(itemId);
 
     /// <summary>The item id of the first desynthesizable fish in the bags, or null.</summary>
     private uint? NextItem()
@@ -258,7 +269,7 @@ public sealed unsafe class DesynthRun : IStepRun
             ? "No fish to desynthesize."
             : $"Desynthesized {total} fish ({kinds} kinds){(skipped.Count > 0 ? $", {skipped.Count} kinds skipped" : "")}.";
         if (note != null) Message += " " + note;
-        return skipped.Count > 0 ? StepOutcome.DoneWithWarning : StepOutcome.Done;
+        return skipped.Count > 0 || bagsFull ? StepOutcome.DoneWithWarning : StepOutcome.Done;
     }
 
     private StepOutcome Fail(string message)

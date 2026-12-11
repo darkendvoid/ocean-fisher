@@ -15,7 +15,7 @@ namespace OceanFisher.Core.Game;
 /// <summary>One ocean fish as the game's sheets describe it (English name).</summary>
 public sealed record FishMeta(
     uint ItemId, string Name, uint FishParameterId, int OceanStars, bool IsInLog, int Rarity, uint Desynth,
-    uint PartyBonus, uint IndividualBonus)
+    uint PartyBonus, uint IndividualBonus, bool Untradable = false)
 {
     /// <summary>Five stars, or a blue ("Rare") item: the ocean's legendary fish.</summary>
     public bool Legendary => OceanStars >= 5 || Rarity >= 3;
@@ -76,6 +76,14 @@ public sealed class LuminaGameData
         get { Build(); return missions; }
     }
 
+    /// <summary>False when the routes / schedule tables couldn't be read.</summary>
+    public bool RoutesAvailable { get; private set; } = true;
+
+    /// <summary>False when the fish metadata (fish log flags, stars, desynth) couldn't be read: "in the log" can't be answered then.</summary>
+    public bool FishMetaAvailable { get; private set; } = true;
+
+    public bool MissionsAvailable { get; private set; } = true;
+
     public RouteInfo? Route(uint routeId) => Routes.GetValueOrDefault(routeId);
 
     public FishMeta? FishOf(uint itemId) => Fish.GetValueOrDefault(itemId);
@@ -90,21 +98,48 @@ public sealed class LuminaGameData
         return name;
     }
 
+    private readonly Dictionary<uint, (byte Level, uint UnlockLink)?> actionUnlocks = new();
+
+    /// <summary>The level and unlock link (quest) an action asks for, from the Action sheet; null when it can't be read.</summary>
+    public (byte Level, uint UnlockLink)? ActionUnlock(uint actionId)
+    {
+        if (actionUnlocks.TryGetValue(actionId, out var cached)) return cached;
+        (byte, uint)? result = null;
+        try
+        {
+            if (data.GetExcelSheet<Lumina.Excel.Sheets.Action>().TryGetRow(actionId, out var action))
+                result = (action.ClassJobLevel, action.UnlockLink.RowId);
+        }
+        catch (Exception ex)
+        {
+            log.Warning(ex, "Couldn't read action {Action} from the game data", actionId);
+        }
+        actionUnlocks[actionId] = result;
+        return result;
+    }
+
     private void Build()
     {
         if (built) return;
         built = true;
+        Section("routes", BuildRoutes, ok => RoutesAvailable = ok);
+        Section("fish", BuildFish, ok => FishMetaAvailable = ok);
+        Section("missions", BuildMissions, ok => MissionsAvailable = ok);
+        log.Information("Ocean data from the game: {Routes} routes, {Table} schedule rows, {Fish} fish, {Missions} missions",
+            routes.Count, routeTable.Count, fish.Count, missions.Count);
+    }
+
+    private void Section(string name, System.Action build, Action<bool> result)
+    {
         try
         {
-            BuildRoutes();
-            BuildFish();
-            BuildMissions();
-            log.Information("Ocean data from the game: {Routes} routes, {Table} schedule rows, {Fish} fish, {Missions} missions",
-                routes.Count, routeTable.Count, fish.Count, missions.Count);
+            build();
+            result(true);
         }
         catch (Exception ex)
         {
-            log.Error(ex, "Couldn't read the ocean fishing tables");
+            result(false);
+            log.Error(ex, "Couldn't read the ocean fishing {Section} table", name);
         }
     }
 
@@ -157,7 +192,7 @@ public sealed class LuminaGameData
                     var party = hasBonus ? bonus[p.RowId].PartyBonus.RowId : 0;
                     var individual = hasBonus ? bonus[p.RowId].IndividualBonus.RowId : 0;
                     fish[id] = new FishMeta(id, item.Name.ExtractText(), hasParam ? p.RowId : 0, hasParam ? p.OceanStars : 0,
-                        hasParam && p.IsInLog, item.Rarity, item.Desynth, party, individual);
+                        hasParam && p.IsInLog, item.Rarity, item.Desynth, party, individual, item.IsUntradable);
                 }
             }
         }

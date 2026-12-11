@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Plugin.Services;
+using Lumina.Excel;
 using Lumina.Excel.Sheets;
 using OceanFisher.Core.Game;
 using OceanFisher.Integrations;
@@ -34,7 +35,9 @@ public sealed unsafe class GilShopBuyRun : IStepRun
     private readonly IDataManager data;
     private readonly Action<LogLevel, string> log;
     private readonly string npcName;
-    private readonly HashSet<int> triedMenu = new();
+    private readonly uint npcBaseId;
+    private readonly HashSet<string> triedMenu = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<uint, IReadOnlySet<string>> labelCache = new();
 
     private Phase phase;
     private Buying buying;
@@ -55,6 +58,7 @@ public sealed unsafe class GilShopBuyRun : IStepRun
         IObjectTable objects, NpcScreens screens, IDataManager data, Action<LogLevel, string> log)
     {
         this.npcName = npcName;
+        this.npcBaseId = npcBaseId;
         this.screens = screens;
         this.wants = wants;
         this.data = data;
@@ -146,10 +150,10 @@ public sealed unsafe class GilShopBuyRun : IStepRun
             if (screens.AdvanceTalk(now)) return StepOutcome.Running;
             if (buying == Buying.Menu && screens.Menu() is { } menu)
             {
-                var pick = ChooseMenuEntry(menu.Entries);
+                var pick = ChooseMenuEntry(menu.Entries, want.ItemId);
                 if (pick < 0) return SkipItem(now, $"{npcName}'s menu has no shop for it (it offers: {string.Join(" | ", menu.Entries)})");
                 lastMenu = pick;
-                triedMenu.Add(pick);
+                triedMenu.Add(menu.Entries[pick]);
                 GameUi.Fire(menu.Addon.Value, pick);
                 nextAction = now + TimeSpan.FromMilliseconds(700);
                 return StepOutcome.Running;
@@ -238,10 +242,21 @@ public sealed unsafe class GilShopBuyRun : IStepRun
         }
     }
 
-    /// <summary>The shop entry of an NPC menu not tried yet: one that sounds like buying, else the first left.</summary>
-    private int ChooseMenuEntry(List<string> entries)
+    /// <summary>
+    /// The entry of an NPC menu to open: the one whose text is the name of a gil shop (or of the topic leading to it)
+    /// that sells the item, as the game data (client language) has it; entries already tried are skipped. When the
+    /// data names none, falls back to a guess that the entry sounds like buying.
+    /// </summary>
+    private int ChooseMenuEntry(List<string> entries, uint itemId)
     {
-        var candidates = Enumerable.Range(0, entries.Count).Where(i => !triedMenu.Contains(i)).ToList();
+        var labels = LabelsFor(itemId);
+        if (labels.Count > 0)
+        {
+            for (var i = 0; i < entries.Count; i++)
+                if (!triedMenu.Contains(entries[i]) && labels.Contains(NpcScreens.Clean(entries[i]))) return i;
+            return -1;
+        }
+        var candidates = Enumerable.Range(0, entries.Count).Where(i => !triedMenu.Contains(entries[i])).ToList();
         var shopLike = candidates.FindAll(i => entries[i].Contains("purchase", StringComparison.OrdinalIgnoreCase)
                                                || entries[i].Contains("buy", StringComparison.OrdinalIgnoreCase)
                                                || entries[i].Contains("shop", StringComparison.OrdinalIgnoreCase)
@@ -250,6 +265,51 @@ public sealed unsafe class GilShopBuyRun : IStepRun
         var notRepair = candidates.FindAll(i => !entries[i].Contains("repair", StringComparison.OrdinalIgnoreCase)
                                                 && !entries[i].Contains("cancel", StringComparison.OrdinalIgnoreCase));
         return notRepair.Count > 0 ? notRepair[0] : -1;
+    }
+
+    /// <summary>The menu texts (shop names, topic names above them) that lead from this NPC to a gil shop selling the item.</summary>
+    private IReadOnlySet<string> LabelsFor(uint itemId)
+    {
+        if (labelCache.TryGetValue(itemId, out var cached)) return cached;
+        var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var gilShops = data.GetExcelSheet<GilShop>();
+            var shopItems = data.GetSubrowExcelSheet<GilShopItem>();
+            void Collect(RowRef r, List<string> path, int depth)
+            {
+                if (r.RowId == 0) return;
+                if (r.Is<GilShop>())
+                {
+                    if (!shopItems.TryGetRow(r.RowId, out var rows)) return;
+                    var sells = false;
+                    foreach (var row in rows)
+                        if (row.Item.RowId == itemId) { sells = true; break; }
+                    if (!sells) return;
+                    foreach (var l in path) labels.Add(l);
+                    var name = NpcScreens.Clean(gilShops.GetRowOrDefault(r.RowId)?.Name.ExtractText() ?? "");
+                    if (name.Length > 0) labels.Add(name);
+                    return;
+                }
+                if (depth >= 2) return;
+                if (r.TryGetValue<PreHandler>(out var pre))
+                    Collect(pre.Target, path, depth + 1);
+                else if (r.TryGetValue<TopicSelect>(out var topic))
+                {
+                    var name = NpcScreens.Clean(topic.Name.ExtractText());
+                    var next = name.Length > 0 ? new List<string>(path) { name } : path;
+                    foreach (var shop in topic.Shop) Collect(shop, next, depth + 1);
+                }
+            }
+            if (data.GetExcelSheet<ENpcBase>().TryGetRow(npcBaseId, out var npc))
+                foreach (var r in npc.ENpcData) Collect(r, [], 0);
+        }
+        catch (Exception ex)
+        {
+            log(LogLevel.Warning, $"Couldn't read {npcName}'s shops from the game data: {ex.Message}");
+        }
+        labelCache[itemId] = labels;
+        return labels;
     }
 
     private void BeginShopping(DateTime now)
