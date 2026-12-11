@@ -464,16 +464,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             case VoyagePhase.PositionOnDeck:
-                if (CutsceneOrLoading()) break;
-                if (RunEnded(now, fatal: false))
-                {
-                    if (!AtRail() && !positionedWarned && run == null && pluginLoaded("vnavmesh"))
-                    {
-                        positionedWarned = true;
-                        Warn("Not at the railing; will try again if casting isn't possible.");
-                    }
-                    Enter(VoyagePhase.WaitForZone, now);
-                }
+                TickPosition(now);
                 break;
 
             case VoyagePhase.WaitForZone:
@@ -564,7 +555,10 @@ public sealed unsafe class VoyageRunner : IDisposable
                     Enter(VoyagePhase.WaitForZone, now);
                     return;
                 }
-                Begin(new DeckPositioner(vnavmesh, objects, () => !ocean.Aboard || condition[ConditionFlag.Fishing]), now);
+                // The walk itself starts from TickPosition once the deck is open (see there).
+                positionTries = 0;
+                nextPositionAt = now;
+                Status = "Waiting to walk to the railing";
                 break;
 
             case VoyagePhase.FishZone:
@@ -837,6 +831,68 @@ public sealed unsafe class VoyageRunner : IDisposable
         }
         Stats.StartedAt = now;
         Enter(VoyagePhase.PositionOnDeck, now);
+    }
+
+    private const int MaxPositionTries = 4;
+    private static readonly TimeSpan PositionRetryDelay = TimeSpan.FromSeconds(3);
+    private int positionTries;
+    private DateTime nextPositionAt;
+
+    /// <summary>
+    /// Walks to the railing. At the start of a voyage the deck is closed off (players are held in a small circle while
+    /// everyone watches the departure), so the walk waits until the stop's fishing has begun, and a walk that gets
+    /// nowhere is tried again a few times before fishing goes on from where we stand.
+    /// </summary>
+    private void TickPosition(DateTime now)
+    {
+        if (!ocean.Aboard || ocean.Finished)
+        {
+            run = null;
+            Enter(VoyagePhase.WaitForZone, now);
+            return;
+        }
+        if (CutsceneOrLoading()) return;
+
+        if (run == null)
+        {
+            if (AtRail()) { Enter(VoyagePhase.WaitForZone, now); return; }
+            if (!ocean.Fishing)
+            {
+                Status = "Waiting for the ship to set out before walking to the railing";
+                if (now - phaseSince > TimeSpan.FromMinutes(15)) Enter(VoyagePhase.WaitForZone, now);
+                return;
+            }
+            if (now < nextPositionAt) return;
+            positionTries++;
+            Begin(new DeckPositioner(vnavmesh, objects, () => !ocean.Aboard || condition[ConditionFlag.Fishing]), now);
+            return;
+        }
+
+        var outcome = run.Tick(now);
+        if (!string.IsNullOrEmpty(run.Status)) Status = run.Status;
+        if (outcome == StepOutcome.Running) return;
+        var message = run.Message;
+        run = null;
+        if (AtRail() || outcome != StepOutcome.Failed)
+        {
+            if (!string.IsNullOrEmpty(message)) DebugLog.Write("{Message}", message);
+            Enter(VoyagePhase.WaitForZone, now);
+            return;
+        }
+        if (positionTries < MaxPositionTries && !condition[ConditionFlag.Fishing])
+        {
+            // Often the circle hasn't opened yet or someone is in the way: wait a moment and walk again.
+            DebugLog.Write("Railing walk {Try} didn't get there ({Message}); trying again", positionTries, message ?? "");
+            Status = "Couldn't reach the railing yet; trying again";
+            nextPositionAt = now + PositionRetryDelay;
+            return;
+        }
+        if (!positionedWarned)
+        {
+            positionedWarned = true;
+            Warn($"Couldn't reach the railing ({message ?? "the walk failed"}); will try again if casting isn't possible.");
+        }
+        Enter(VoyagePhase.WaitForZone, now);
     }
 
     private void TickWaitForZone(DateTime now)
