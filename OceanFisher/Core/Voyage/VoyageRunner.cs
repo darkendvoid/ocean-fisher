@@ -137,6 +137,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private DateTime? fishingSeen;
     private bool resultsClosed;
     private DateTime? resultsSeenAt;
+    private (int Score, int Total, long Exp)? resultsRead;
     private DateTime lastClose;
     private DateTime? ashoreSince;
     private int abortStage;
@@ -579,6 +580,7 @@ public sealed unsafe class VoyageRunner : IDisposable
             case VoyagePhase.Results:
                 resultsClosed = false;
                 resultsSeenAt = null;
+                resultsRead = null;
                 lastClose = DateTime.MinValue;
                 break;
 
@@ -1061,15 +1063,19 @@ public sealed unsafe class VoyageRunner : IDisposable
     private void TickResults(DateTime now)
     {
         UpdateStats();
-        // The results screen shows the experience even at the level cap, so the summary does too.
-        var exp = ocean.ResultExperience();
-        if (exp > 0) Stats.Exp = exp;
-        var points = ocean.ResultPoints();
-        if (points > 0) Stats.Points = Math.Max(Stats.Points, points);
         if (!ocean.Aboard) { Enter(VoyagePhase.WaitAshore, now); return; }
         var addon = ui.Ready("IKDResult");
         if (addon != null)
         {
+            // The summary takes the total score and experience the window shows (at the level cap too). Only read
+            // while it is open: the window's agent keeps the previous voyage's numbers until it is filled again.
+            if (ocean.ResultWindow() is { } shown && shown != resultsRead)
+            {
+                resultsRead = shown;
+                DebugLog.Write("Results window: score {Score}, total {Total}, exp {Exp}", shown.Score, shown.Total, shown.Exp);
+                if (shown.Total > 0) Stats.Points = shown.Total;
+                if (shown.Exp > 0) Stats.Exp = shown.Exp;
+            }
             // Leave the results up for a while so they can be read; it only has to close before the ship docks.
             resultsSeenAt ??= now;
             var wait = TimeSpan.FromSeconds(Math.Clamp(config.ResultsSeconds, 0, 60)) - (now - resultsSeenAt.Value);

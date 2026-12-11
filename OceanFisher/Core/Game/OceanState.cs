@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FFXIVClientStructs.FFXIV.Client.Game.Event;
 using FFXIVClientStructs.FFXIV.Client.Game.InstanceContent;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using OceanFisher.Core.Pure;
 
 namespace OceanFisher.Core.Game;
@@ -161,27 +162,19 @@ public sealed unsafe class OceanState
         return (int)Math.Min(int.MaxValue, total);
     }
 
-    /// <summary>Experience the result window reports for this voyage (0 until the game has filled it in).</summary>
-    public long ResultExperience()
-    {
-        var o = Ocean;
-        return o == null ? 0 : o->IndividualResult.ExperiencePoints;
-    }
-
     /// <summary>
-    /// Total points (bonuses included) the result window reports for this voyage; 0 until it is filled in or when the
-    /// value doesn't make sense. ClientStructs maps the field as a uint, but in game only its low 16 bits are the score
-    /// (the upper half is another field), so it's read as a ushort and checked against the fish points.
+    /// The numbers the results window shows: the voyage score, the total score (bonuses included) and the experience.
+    /// Read from the window's own agent, which holds exactly what is on screen; null until the window has its data.
+    /// (The director's IndividualResult block turned out not to match the window: its "TotalPoints" and
+    /// "ExperiencePoints" were off on some voyages, e.g. 21,081 shown as ~15k and about twice the experience.)
     /// </summary>
-    public int ResultPoints()
+    public (int Score, int Total, long Exp)? ResultWindow()
     {
-        var o = Ocean;
-        if (o == null) return 0;
-        var score = (int)(o->IndividualResult.TotalPoints & 0xFFFF);
-        var fishPoints = PointsSoFar();
-        // Bonuses multiply the fish points; the total can't be below them, nor wildly above them.
-        if (score <= 0 || score < fishPoints || (fishPoints > 0 && score > fishPoints * 4)) return 0;
-        return score;
+        var agent = AgentIKDResult.Instance();
+        if (agent == null || agent->Data == null) return null;
+        var d = agent->Data;
+        if (d->TotalScore == 0 && d->Score == 0) return null;
+        return ((int)Math.Min(int.MaxValue, d->Score), (int)Math.Min(int.MaxValue, d->TotalScore), d->ExpReward);
     }
 
     /// <summary>For each fish landed this voyage (all three zones together): points per fish (total points over fish landed).</summary>
