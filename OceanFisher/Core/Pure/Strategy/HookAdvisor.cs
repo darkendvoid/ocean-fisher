@@ -83,7 +83,9 @@ internal sealed class HookAdvisor
                 return new HookDecision(HookKind.TripleHook,
                     s.Goal == Goal.Leveling
                         ? $"Triple Hook: {Name()} (x{top.TripleHookYield} catches for leveling)"
-                        : $"Triple Hook: {Name()} ({top.Points}x{top.TripleHookYield} = {top.Points * top.TripleHookYield}, expected {exp:0} >= {st.TripleHookMinValue})",
+                        : exp >= st.TripleHookMinValue
+                            ? $"Triple Hook: {Name()} ({top.Points}x{top.TripleHookYield} = {top.Points * top.TripleHookYield}, expected {exp:0} >= {st.TripleHookMinValue})"
+                            : $"Triple Hook: {Name()} (x{top.TripleHookYield}; points not known yet for {unknownShare:P0} of this bite, so it may be worth more than the estimate of {exp:0})",
                     likely);
         }
 
