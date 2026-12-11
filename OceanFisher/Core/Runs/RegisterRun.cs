@@ -45,7 +45,7 @@ public sealed unsafe class RegisterRun : IStepRun
     private DateTime phaseSince;
     private DateTime nextAction;
     private int menuPicks;
-    private int menuStage;
+    private int menuStage; // 0 none, 1 first menu, 2 route menu
     private List<string>? firstMenu;
     private List<string>? routeNames;
     private string? embarkPrefix;
@@ -181,7 +181,7 @@ public sealed unsafe class RegisterRun : IStepRun
         if (screens.Menu() is { } menu)
         {
             if (++menuPicks > MaxMenuPicks)
-                return Fail(RefusalSeen() ?? $"Dryskthota's menu kept coming back (it offers: {string.Join(" | ", menu.Entries)}).");
+                return Fail(RefusalSeen() ?? $"Dryskthota's {(menuStage == 2 ? "route" : "first")} menu kept coming back (it offers: {string.Join(" | ", menu.Entries)}).");
             var pick = ChooseEntry(menu.Entries);
             if (pick < 0) return Fail($"Dryskthota's menu has no way to register (it offers: {string.Join(" | ", menu.Entries)}).");
             DebugLog.Write("Dryskthota menu {Entries}: picking {Pick}", string.Join(" | ", menu.Entries), pick);

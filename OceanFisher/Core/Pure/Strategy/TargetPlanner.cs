@@ -127,7 +127,7 @@ internal sealed class TargetPlanner
                 var rp = rf == null ? null : paths.Find(s, c, rf, exclude) ?? paths.Find(s, c, rf);
                 if (rp == null) { ok = false; break; }
                 total += remaining * rp.Seconds;
-                requirementValue += remaining * ev.Value(c, rf, 1);
+                requirementValue += remaining * ev.Value(c, rf!, 1);
                 first ??= rp;
                 needs.Add($"{rf!.Name} {have}/{r.Count}");
             }
