@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="OceanFisher/OceanFisher.csproj" />
+  <Project Path="OceanFisher.Tests/OceanFisher.Tests.csproj" />
+</Solution>

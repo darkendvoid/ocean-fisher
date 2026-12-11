@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using Dalamud.Configuration;
+using OceanFisher.Core.Pure;
+
+namespace OceanFisher;
+
+/// <summary>Which line(s) of voyages to join.</summary>
+public enum RouteLine
+{
+    Auto = 0,
+    Indigo = 1,
+    SecondLine = 2,
+}
+
+/// <summary>What the plugin has learned in play about one fish (points per fish, Double / Triple Hook yields).</summary>
+[Serializable]
+public sealed class LearnedFishEntry
+{
+    public int Points { get; set; }
+    public int DoubleHookYield { get; set; }
+    public int TripleHookYield { get; set; }
+    public int Samples { get; set; }
+}
+
+[Serializable]
+public sealed class Configuration : IPluginConfiguration
+{
+    public int Version { get; set; } = 1;
+
+    // Goal and schedule
+    public Goal Goal { get; set; } = Goal.Points;
+    public RouteLine Line { get; set; } = RouteLine.Auto;
+    public bool AutoJoin { get; set; }
+    public int LeadMinutes { get; set; } = 3;
+
+    // Hand-off
+    public bool PauseAutomator { get; set; } = true;
+    public bool DisableAutoHook { get; set; } = true;
+    public bool SwitchGearset { get; set; } = true;
+    public bool RestoreGearset { get; set; } = true;
+
+    // Bait (target stock per ocean bait)
+    public int RagwormTarget { get; set; } = 99;
+    public int KrillTarget { get; set; } = 99;
+    public int PlumpWormTarget { get; set; } = 99;
+    public bool BuySpecialBaits { get; set; } = true;
+    public int SpecialBaitTarget { get; set; } = 20;
+
+    // Actions
+    public bool UseDoubleHook { get; set; } = true;
+    public bool UseTripleHook { get; set; } = true;
+    public bool UseIdenticalCast { get; set; } = true;
+    public bool UseThaliaksFavor { get; set; } = true;
+    public bool UseCordials { get; set; } = true;
+    public bool ChaseBlueFishInPointsMode { get; set; } = true;
+    public int TripleHookMinValue { get; set; } = 700;
+    public int DoubleHookMinValue { get; set; } = 200;
+
+    // After the voyage
+    public bool DesynthAfterVoyage { get; set; } = true;
+
+    /// <summary>Item ids never desynthesized (legendary fish are always kept).</summary>
+    public List<uint> KeepItemIds { get; set; } = new();
+
+    // Interface
+    public bool ShowOverlay { get; set; } = true;
+    public bool DebugLogging { get; set; }
+    public bool MainWindowOpen { get; set; }
+    public bool MainWindowCollapsed { get; set; }
+
+    /// <summary>Points and yields observed in play, by fish item id.</summary>
+    public Dictionary<uint, LearnedFishEntry> LearnedFish { get; set; } = new();
+
+    public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
+}

@@ -1,0 +1,12 @@
+{
+  "Name": "Ocean Fisher",
+  "Author": "darkendvoid",
+  "Punchline": "Ocean fishing end to end: picks a voyage, boards, fishes with a data-driven strategy and desynthesizes the catch.",
+  "Description": "Ocean Fisher does Ocean Fishing for you, with no profiles to make. It picks the next voyage from the game's schedule, pauses Automator, switches to your Fisher gearset, travels to Limsa Lominsa, tops up bait, registers with Dryskthota and boards.\n\nOn deck it walks to the railing and fishes all three stops using a strategy built from fish data, for the goal you choose: Points, Missing from fish log, or Leveling. It uses Double and Triple Hook, Identical Cast, Thaliak's Favor and cordials when they pay off, and chases intuition and spectral-current fish.\n\nAfter the voyage it desynthesizes every ocean fish that isn't legendary, restores your gearset and resumes Automator.\n\nNeeds Lifestream and vnavmesh. Automator and AutoHook are optional. /oceanfisher (or /ofish) opens the main window.",
+  "Tags": [
+    "fishing",
+    "automation"
+  ],
+  "RepoUrl": "https://github.com/darkendvoid/ocean-fisher",
+  "IconUrl": "https://raw.githubusercontent.com/darkendvoid/ocean-fisher/main/OceanFisher/images/icon.png"
+}
