@@ -174,7 +174,7 @@ public class StrategyEngineTests
         snap.IdenticalActive = true;
         snap.CanIdentical = false;
         Assert.IsType<Cast>(Kit.Engine().NextAction(snap.Build()));
-        var d = Kit.Engine().OnBite(snap.Build(), Tug.Weak, 2f, Kit.Plump);
+        var d = Kit.Engine().OnBite(snap.Build(), Tug.Ferocious, 2f, Kit.Plump);
         Assert.Equal(HookKind.TripleHook, d.Kind);
         Assert.Equal(funnel, d.LikelyFish);
     }
@@ -258,7 +258,7 @@ public class StrategyEngineTests
         var engine = Kit.Engine();
         var heaven = Kit.Id("Heavenskey");
         var print = Kit.Id("Navigator's Print");
-        var snap = new Snap { Time = TimeOfDay.Night, CurrentBait = Kit.Krill }.Spectralize(115);
+        var snap = new Snap { Time = TimeOfDay.Night, CurrentBait = Kit.Krill }.Spectralize(200);
 
         // Needs 2 Heavenskey: fish for them with a bait that is not the reserved Glowworm.
         var a = engine.NextAction(snap.Build());
@@ -308,7 +308,7 @@ public class StrategyEngineTests
     public void Missing_blue_fish_is_chased_even_when_blue_chasing_is_off_in_points_mode()
     {
         var off = Kit.Engine(new StrategySettings { ChaseBlueFishInPointsMode = false });
-        var snap = new Snap { Goal = Goal.MissingFish, Time = TimeOfDay.Night, CurrentBait = Kit.Krill }.Spectralize(115);
+        var snap = new Snap { Goal = Goal.MissingFish, Time = TimeOfDay.Night, CurrentBait = Kit.Krill }.Spectralize(200);
         Assert.Contains("Sothis", off.NextAction(snap.Build()).Why);
         // Already logged: no chase for the sake of the log.
         snap.Logged.Add(Kit.Id("Sothis"));
@@ -321,7 +321,7 @@ public class StrategyEngineTests
     {
         var engine = Kit.Engine();
         var chovy = Kit.Id("Galadion Chovy");
-        var snap = new Snap { Time = TimeOfDay.Day, CurrentBait = Kit.Krill, ZoneLeft = 240 };
+        var snap = new Snap { Time = TimeOfDay.Day, CurrentBait = Kit.Krill, ZoneLeft = 400 };
 
         var a = engine.NextAction(snap.Build());
         Assert.Contains("Drunkfish", a.Why);
@@ -432,7 +432,7 @@ public class StrategyEngineTests
     public void Placodus_mooch_after_rothlyt_mussel()
     {
         var mussel = Kit.Id("Rothlyt Mussel");
-        var snap = Placodus().Spectralize(110);
+        var snap = Placodus().Spectralize(200);
         snap.Last = mussel;
         snap.CanMooch = true;
         var a = Kit.Engine().NextAction(snap.Build());
@@ -461,7 +461,7 @@ public class StrategyEngineTests
     [Fact]
     public void Placodus_chase_without_a_mussel_in_hand_casts_a_bait()
     {
-        var snap = Placodus().Spectralize(110);
+        var snap = Placodus().Spectralize(200);
         var a = Kit.Engine().NextAction(snap.Build());
         Assert.IsNotType<Mooch>(a);
         Assert.Contains("Placodus", a.Why);
@@ -477,7 +477,7 @@ public class StrategyEngineTests
         var pen = Kit.Id("Captain's Pen");
         var akupara = Kit.Id("Akupara");
         var engine = Kit.Engine();
-        var snap = new Snap { Main = 334, Spectral = 335, Time = TimeOfDay.Sunset, CurrentBait = Kit.Krill }.Spectralize(115);
+        var snap = new Snap { Main = 334, Spectral = 335, Time = TimeOfDay.Sunset, CurrentBait = Kit.Krill }.Spectralize(240);
 
         var a = engine.NextAction(snap.Build());
         Assert.Contains("Akupara", a.Why);
@@ -568,7 +568,8 @@ public class StrategyEngineTests
         var ctx = new EvalContext(237, TimeOfDay.Day, 1, false, false, Goal.Points, false, false, missions, _ => true);
         Assert.Equal(2, evaluator.MissionsAdvanced(ctx, shark));
         Assert.Equal(0, evaluator.MissionsAdvanced(ctx, goby));
-        Assert.Equal(34 * 1.2, evaluator.Value(ctx, shark, 1), 6);
+        // Real multipliers: 34 points plus the marginal bonus value (capped at 1.5x the points + 20).
+        Assert.InRange(evaluator.Value(ctx, shark, 1), 34 * 1.2, 34 + 1.5 * 34 + 20 + 1e-6);
         Assert.Equal(10.0, evaluator.Value(ctx, goby, 1), 6);
     }
 

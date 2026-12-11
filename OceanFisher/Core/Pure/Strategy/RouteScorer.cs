@@ -48,28 +48,48 @@ public static class RouteScorer
         var ev = new BaitEvaluator(data, av, st);
         double score = 0;
         var blue = new HashSet<uint>();
+        var stats = new RouteBonusStats();
         foreach (var stop in voyage.Route.Stops)
         {
-            score += BestEv(data, av, ev, goal, stop, true, has, isCaught, st) * SpectralSeconds;
-            score += BestEv(data, av, ev, goal, stop, false, has, isCaught, st) * NormalSeconds;
+            score += BestEv(data, av, ev, goal, stop, true, has, isCaught, st, stats);
+            score += BestEv(data, av, ev, goal, stop, false, has, isCaught, st, stats);
             if (st.ChaseBlueFishInPointsMode)
                 foreach (var f in av.AtSpot(stop.SpectralSpotId))
                     if (f.Legendary && Availability.TimeOk(f, stop.Time) && Reachable(data, f, has, new HashSet<uint>(), 0))
                         blue.Add(f.ItemId);
         }
-        return score + blue.Count * BlueFishBonus;
+        stats.BlueReachable = blue.Count > 0;
+        // Expected end-of-voyage multiplier (mantas, shrimp, spectral catches, 4-star, 5-star).
+        var multiplier = BonusPlanner.RouteMultiplier(stats, st.ChaseBlueFishInPointsMode);
+        return (score + blue.Count * BlueFishBonus) * multiplier;
     }
 
+    /// <summary>Points of the best bait in the bag for this stop and current type over its duration; feeds <paramref name="stats"/>.</summary>
     private static double BestEv(IFishData data, Availability av, BaitEvaluator ev, Goal goal, StopInfo stop,
-        bool spectral, Func<uint, bool> has, Func<uint, bool> isCaught, StrategySettings st)
+        bool spectral, Func<uint, bool> has, Func<uint, bool> isCaught, StrategySettings st, RouteBonusStats stats)
     {
         var spot = spectral ? stop.SpectralSpotId : stop.MainSpotId;
+        var seconds = spectral ? SpectralSeconds : NormalSeconds;
         var ctx = new EvalContext(spot, stop.Time, null, spectral, false, goal, spectral && st.UseTripleHook, false,
-            Array.Empty<Mission>(), isCaught);
-        var best = 0.0;
+            Array.Empty<Mission>(), isCaught, null, (float)seconds, false);
+        BaitEval? best = null;
         foreach (var bait in av.AtSpot(spot).SelectMany(f => f.Baits).Select(b => b.BaitId).Distinct().Where(has))
-            best = Math.Max(best, ev.Evaluate(ctx, bait).EvPerSec);
-        return best;
+        {
+            var e = ev.Evaluate(ctx, bait);
+            if (best == null || e.EvPerSec > best.EvPerSec) best = e;
+        }
+        if (best == null || best.AvgCycle <= 0) return 0;
+        // Expected catches per second by bonus category (each attempt takes AvgCycle seconds on average).
+        foreach (var fp in best.Dist.Fish)
+        {
+            var perSec = fp.P * ev.Yield(ctx, fp.Fish) / best.AvgCycle;
+            var n = perSec * seconds;
+            foreach (var cat in data.BonusCategories(fp.Fish.ItemId))
+                stats.CategoryCatches[cat] = stats.CategoryCatches.GetValueOrDefault(cat) + n;
+            if (spectral) stats.SpectralCatches += n;
+            if (fp.Fish.Stars == 4) stats.FourStarCatches += n;
+        }
+        return best.EvPerSec * seconds;
     }
 
     private static bool Reachable(IFishData data, FishInfo f, Func<uint, bool> has, HashSet<uint> seen, int depth)

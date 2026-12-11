@@ -99,41 +99,32 @@ internal sealed class BaitEvaluator
     {
         if (f.Legendary || f.NeedsIntuition) return 1;
         if (c.Goal == Goal.MissingFish && !c.IsInLog(f.ItemId)) return 1;
-        if (c.CanTripleHook && f.TripleHookYield > 1 && Qualifies(c, f, f.TripleHookYield, st.TripleHookMinValue, 3))
+        if (c.CanTripleHook && f.TripleHookYield > 1 &&
+            (Qualifies(c, f, f.TripleHookYield, st.TripleHookMinValue, 3) || UnknownPointsTriple(c, f)))
             return f.TripleHookYield;
         if (c.CanDoubleHook && f.DoubleHookYield > 1 && Qualifies(c, f, f.DoubleHookYield, st.DoubleHookMinValue, 2))
             return f.DoubleHookYield;
         return 1;
     }
 
+    /// <summary>Fish with estimated points (not learned yet): a yield of 3 is worth the GP, like Leveling.</summary>
+    public static bool UnknownPointsTriple(EvalContext c, FishInfo f) =>
+        c.Goal != Goal.MissingFish && !f.PointsKnown && f.TripleHookYield >= 3;
+
     private bool Qualifies(EvalContext c, FishInfo f, int yield, int minValue, int minYieldLeveling) =>
         c.Goal == Goal.Leveling ? yield >= minYieldLeveling : (double)f.Points * yield >= minValue;
 
     /// <summary>Number of incomplete missions a catch of this fish advances.</summary>
-    public int MissionsAdvanced(EvalContext c, FishInfo f)
-    {
-        var n = 0;
-        foreach (var m in c.Missions)
-        {
-            if (m.Done) continue;
-            var hit = m.Kind switch
-            {
-                MissionKind.Tug => f.Tug == m.Tug,
-                MissionKind.MinStars => f.Stars >= m.MinStars,
-                MissionKind.Category => data.BonusCategories(f.ItemId).Any(m.Categories.Contains),
-                _ => false,
-            };
-            if (hit) n++;
-        }
-        return n;
-    }
+    public int MissionsAdvanced(EvalContext c, FishInfo f) => c.Missions.Count(m => BonusPlanner.Advances(data, m, f));
 
-    /// <summary>Value of one bite of this fish for the goal (yield from the planned hook included).</summary>
+    /// <summary>Value of one bite of this fish for the goal: points x yield plus the marginal value of the bonus multipliers it advances.</summary>
     public double Value(EvalContext c, FishInfo f, int yield)
     {
         if (c.Goal == Goal.MissingFish && !c.IsInLog(f.ItemId)) return 10000;
         var per = (double)f.Points + (c.Goal == Goal.Leveling ? st.LevelingValuePerFish : 0);
-        return per * yield * (1 + st.MissionBoostPerMission * MissionsAdvanced(c, f));
+        var v = per * yield;
+        if (c.UseBonuses) v += BonusPlanner.CatchBonus(data, c, f, yield);
+        return v;
     }
 
     public double CycleSeconds(FishInfo f, uint baitOrFish, int yield)

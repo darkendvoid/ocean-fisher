@@ -23,7 +23,7 @@ public sealed record StrategySettings
     /// <summary>Cordials in order of preference (the HQ variant, id + 1 000 000, is preferred when in the bag).</summary>
     public IReadOnlyList<uint> CordialIds { get; init; } = new uint[] { 12669, 6141, 16911 };
 
-    /// <summary>Mission tie-breaker: value is multiplied by 1 + this per incomplete mission the fish advances.</summary>
+    /// <summary>Obsolete: missions are now valued by the real end-of-voyage multipliers (<see cref="BonusPlanner"/>); unused.</summary>
     public double MissionBoostPerMission { get; init; } = 0.1;
 
     /// <summary>Below this many seconds left in the zone a new cast is not worth it.</summary>

@@ -8,9 +8,7 @@ internal static class GpPlanner
 {
     /// <summary>Is Triple Hook a plausible tool in this zone (enabled, unlocked)? Used for the reserve.</summary>
     private static bool TripleHookExpected(FishingSnapshot s, StrategySettings st) =>
-        st.UseTripleHook &&
-        (s.UsableActions.Contains(FishingIds.TripleHook) ||
-         (s.Gp < FishingIds.TripleHookGp && s.Level >= FishingIds.TripleHookLevel));
+        st.UseTripleHook && s.UsableActions.Contains(FishingIds.TripleHook);
 
     /// <summary>
     /// GP that must stay untouched when not in a spectral current so that a Triple Hook is affordable once one
@@ -29,7 +27,7 @@ internal static class GpPlanner
         s.UsableActions.Contains(FishingIds.TripleHook);
 
     public static bool CanDoubleHook(FishingSnapshot s, StrategySettings st) =>
-        st.UseDoubleHook && s.Gp - FishingIds.DoubleHookGp >= Reserve(s, st) &&
+        st.UseDoubleHook && s.Gp >= FishingIds.DoubleHookGp && s.Gp - FishingIds.DoubleHookGp >= Reserve(s, st) &&
         s.UsableActions.Contains(FishingIds.DoubleHook);
 
     /// <summary>First preferred cordial we hold and may use: HQ (id + 1 000 000) before NQ, in <see cref="StrategySettings.CordialIds"/> order.</summary>

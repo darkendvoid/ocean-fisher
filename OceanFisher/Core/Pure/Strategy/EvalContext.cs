@@ -17,7 +17,10 @@ internal sealed record EvalContext(
     bool CanTripleHook,
     bool CanDoubleHook,
     IReadOnlyList<Mission> Missions,
-    Func<uint, bool> IsInLog)
+    Func<uint, bool> IsInLog,
+    VoyageProgress? Progress = null,
+    float SecondsLeft = 300,
+    bool UseBonuses = true)
 {
     public EvalContext WithIntuition() => IntuitionActive ? this : this with { IntuitionActive = true };
 
@@ -31,5 +34,7 @@ internal sealed record EvalContext(
         GpPlanner.CanTripleHook(s, st),
         GpPlanner.CanDoubleHook(s, st),
         s.Missions,
-        s.IsInFishLog);
+        s.IsInFishLog,
+        s.Progress,
+        s.Spectral && s.SecondsLeftInSpectral > 0 ? s.SecondsLeftInSpectral : s.SecondsLeftInZone);
 }

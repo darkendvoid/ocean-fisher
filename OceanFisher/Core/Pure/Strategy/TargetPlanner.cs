@@ -32,12 +32,47 @@ internal sealed class TargetPlanner
         this.st = st;
     }
 
-    public TargetPlan? Plan(FishingSnapshot s, EvalContext c)
+    /// <summary>A chase must fit in the time left with this much margin (expected times are only averages).</summary>
+    public const double SafetyFactor = 1.2;
+
+    /// <param name="banned">Chase targets given up on (requirements met, but intuition never came).</param>
+    public TargetPlan? Plan(FishingSnapshot s, EvalContext c, ISet<uint>? banned = null)
     {
         if (s.Goal == Goal.Leveling) return null;
-        if (s.Goal != Goal.MissingFish) return PlanChase(s, c, false);
+        if (s.Goal != Goal.MissingFish) return PlanChase(s, c, false, banned);
         // Missing fish first (uncaught intuition fish, then any uncaught fish); with nothing missing: like Points.
-        return PlanChase(s, c, true) ?? PlanMissing(s, c) ?? PlanChase(s, c, false);
+        return PlanChase(s, c, true, banned) ?? PlanMissing(s, c) ?? PlanChase(s, c, false, banned);
+    }
+
+    private BaitEval? BestEval(FishingSnapshot s, EvalContext c)
+    {
+        BaitEval? best = null;
+        foreach (var b in av.AtSpot(c.SpotId).SelectMany(f => f.Baits).Select(b => b.BaitId).Distinct()
+                     .Where(b => s.Inventory.TryGetValue(b, out var n) && n > 0))
+        {
+            var e = ev.Evaluate(c, b);
+            if (best == null || e.EvPerSec > best.EvPerSec) best = e;
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// What a chase of <paramref name="total"/> seconds gives up in a spectral current: ordinary fishing during it,
+    /// plus the Triple Hooks the remaining time can no longer fit (GP allows about Gp / 700 of them).
+    /// </summary>
+    private double ForgoneValue(FishingSnapshot s, EvalContext c, double total, double budget)
+    {
+        var plain = BestEval(s, c with { CanTripleHook = false, CanDoubleHook = false });
+        var multi = BestEval(s, c);
+        var forgone = (plain?.EvPerSec ?? 0) * total;
+        if (multi != null && plain != null && c.CanTripleHook && multi.AvgCycle > 0)
+        {
+            var gainPerCast = Math.Max(0, multi.EvPerSec - plain.EvPerSec) * multi.AvgCycle;
+            var tripleHooks = s.Gp / (double)FishingIds.TripleHookGp;
+            var castsAfter = Math.Max(0, budget - total) / multi.AvgCycle;
+            forgone += Math.Max(0, tripleHooks - castsAfter) * gainPerCast;
+        }
+        return forgone;
     }
 
     /// <summary>Points-style wish for an intuition fish: blue in a spectral current, green in normal water.</summary>
@@ -48,9 +83,10 @@ internal sealed class TargetPlanner
         return false;
     }
 
-    private TargetPlan? PlanChase(FishingSnapshot s, EvalContext c, bool uncaughtOnly)
+    private TargetPlan? PlanChase(FishingSnapshot s, EvalContext c, bool uncaughtOnly, ISet<uint>? banned)
     {
         var candidates = av.IntuitionFish(c)
+            .Where(f => !(banned?.Contains(f.ItemId) ?? false))
             .Where(f => uncaughtOnly ? !s.IsInFishLog(f.ItemId) : Wanted(s, f))
             .OrderBy(f => s.IsInFishLog(f.ItemId) ? 1 : 0)
             .ThenByDescending(f => f.Points)
@@ -76,7 +112,9 @@ internal sealed class TargetPlanner
             }
 
             var exclude = f.Baits.Select(b => b.BaitId).Where(b => !FishingIds.IsOceanBait(b)).ToHashSet();
-            var total = targetPath.CycleSeconds;
+            // Expected time: every catch costs cycle / p of its path (bite odds included), plus the target's own cast.
+            var total = targetPath.Seconds;
+            var requirementValue = 0.0;
             CatchPath? first = null;
             var needs = new List<string>();
             var ok = true;
@@ -88,11 +126,18 @@ internal sealed class TargetPlanner
                 var rf = data.Fish(r.ItemId);
                 var rp = rf == null ? null : paths.Find(s, c, rf, exclude) ?? paths.Find(s, c, rf);
                 if (rp == null) { ok = false; break; }
-                total += remaining * rp.CycleSeconds;
+                total += remaining * rp.Seconds;
+                requirementValue += remaining * ev.Value(c, rf, 1);
                 first ??= rp;
                 needs.Add($"{rf!.Name} {have}/{r.Count}");
             }
-            if (!ok || total > budget) continue;
+            if (!ok || total * SafetyFactor > budget) continue;
+            // Points mode in a spectral current: the chase gives up Triple Hooks, so it must be worth more.
+            if (ok && s.Spectral && s.Goal != Goal.MissingFish && !uncaughtOnly)
+            {
+                var chaseValue = ev.Value(c.WithIntuition(), f, 1) + requirementValue;
+                if (chaseValue < ForgoneValue(s, c, total, budget)) continue;
+            }
             if (first == null) first = targetPath;   // requirements met, intuition not (yet) reported: just fish for it
 
             return new TargetPlan(f, true, needs.Count > 0, first, total,

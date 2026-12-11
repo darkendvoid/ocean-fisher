@@ -31,9 +31,44 @@ public sealed class StrategyEngine : IFishingStrategy
         hooks = new HookAdvisor(data, av, ev, st);
     }
 
-    private sealed record Decision(FishingAction Action, string Plan);
+    private sealed record Decision(FishingAction Action, string Plan, uint? StalledTarget = null);
 
-    public FishingAction NextAction(FishingSnapshot s) => Decide(s).Action;
+    // The only state: a chase whose requirements are met but whose intuition never came is given up after 2 casts.
+    private (int Stop, uint Spot, uint Target, int Casts) stall;
+    private (int Stop, uint Spot) bannedKey;
+    private readonly HashSet<uint> banned = new();
+    private const int StallCasts = 2;
+
+    private TargetPlan? PlanFor(FishingSnapshot s, EvalContext c)
+    {
+        if (bannedKey != (s.Stop.Index, c.SpotId)) return targets.Plan(s, c);
+        return targets.Plan(s, c, banned);
+    }
+
+    public FishingAction NextAction(FishingSnapshot s)
+    {
+        var key = (s.Stop.Index, SpotOf(s));
+        if (bannedKey != key) { banned.Clear(); bannedKey = key; stall = default; }
+        var d = Decide(s);
+        if (d.StalledTarget is { } t)
+        {
+            if (stall.Target == t && stall.Stop == key.Item1 && stall.Spot == key.Item2)
+            {
+                if (stall.Casts >= StallCasts)
+                {
+                    banned.Add(t);
+                    stall = default;
+                    return Decide(s).Action;
+                }
+                if (d.Action is Cast) stall.Casts++;
+            }
+            else stall = (key.Item1, key.Item2, t, d.Action is Cast ? 1 : 0);
+        }
+        else stall = default;
+        return d.Action;
+    }
+
+    private static uint SpotOf(FishingSnapshot s) => s.Spectral ? s.Stop.SpectralSpotId : s.Stop.MainSpotId;
 
     public string Describe(FishingSnapshot s)
     {
@@ -66,7 +101,7 @@ public sealed class StrategyEngine : IFishingStrategy
             return new Decision(new Cast("Identical Cast active: same bait, next catch is the last fish"),
                 "Identical Cast → " + (LastFish(s)?.Name ?? "last catch"));
 
-        var plan = targets.Plan(s, c);
+        var plan = PlanFor(s, c);
 
         // 2. Mooch: towards a target, or when mooching beats the best bait.
         if (plan is { First.IsMooch: true } && CanMooch(s))
@@ -91,7 +126,8 @@ public sealed class StrategyEngine : IFishingStrategy
 
         // 4. Chase / missing target: cast with the bait the plan wants.
         if (plan != null && !plan.First.IsMooch)
-            return new Decision(CastWith(s, plan.First.BaitOrFishId, plan.Why), plan.Text);
+            return new Decision(CastWith(s, plan.First.BaitOrFishId, plan.Why), plan.Text,
+                plan.Chase && !plan.Building && !s.IntuitionActive ? plan.Target.ItemId : null);
 
         // 7. Best EV bait.
         if (best == null)
@@ -157,7 +193,7 @@ public sealed class StrategyEngine : IFishingStrategy
     public HookDecision OnBite(FishingSnapshot s, Tug tug, float secondsSinceCast, uint castBaitOrMoochFish)
     {
         var c = EvalContext.From(s, st);
-        var plan = s.IdenticalCastActive ? null : targets.Plan(s, c);
+        var plan = s.IdenticalCastActive ? null : PlanFor(s, c);
         return hooks.Decide(s, c, tug, secondsSinceCast, FishingIds.Norm(castBaitOrMoochFish), plan);
     }
 
@@ -174,9 +210,14 @@ public sealed class StrategyEngine : IFishingStrategy
         var wanted = new List<FishInfo>();
         if (s.Goal == Goal.MissingFish)
             wanted.AddRange(av.Available(c).Where(f => !s.IsInFishLog(f.ItemId)));
-        if (s.IntuitionActive && targets.Plan(s, c) is { Chase: true } plan) wanted.Add(plan.Target);
-        var options = wanted.Select(f => Availability.Option(f, bait)).Where(o => o != null).ToArray();
-        if (options.Length == 0) return false;
+        var plan = PlanFor(s, c);
+        if (s.IntuitionActive && plan is { Chase: true }) wanted.Add(plan.Target);
+        var options = wanted.Select(f => Availability.Option(f, bait)).Where(o => o != null).ToList();
+        // The cast belongs to the plan: the step's own fish (an intuition requirement or a mooch source, possibly
+        // already logged) must be given its whole bite window too.
+        if (plan != null && plan.First.BaitOrFishId == bait && Availability.Option(plan.First.Catch, bait) is { } stepOption)
+            options.Add(stepOption);
+        if (options.Count == 0) return false;
         float maxEnd = 0;
         foreach (var o in options)
         {

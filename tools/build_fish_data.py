@@ -63,12 +63,12 @@ def yield_of(rng):
     return hi if lo == hi else int(math.floor((lo + hi) / 2 + 0.5))
 
 
-def default_points(stars, spectral, intuition):
+def default_points(stars, spectral, intuition, spectral4=120):
     if spectral:
         if stars == 5:
             return 500
         if stars == 4:
-            return 120
+            return spectral4
     if stars == 4 and intuition:
         return 250
     return {1: 10, 2: 30, 3: 50, 4: 100, 5: 500}[stars]
@@ -128,6 +128,17 @@ def main():
             if win:
                 w[(row[0], row[1])] = win
         tc_windows[sid] = w
+
+    # Teamcraft sample counts: spot -> (bait, fish) -> samples; and per fish.
+    tc_samples = {}
+    for sid, d in tc_pools["Spots"].items():
+        sid = int(sid)
+        if sid not in spots:
+            continue
+        cnt = {}
+        for row in d["BiteTimes"]:
+            cnt[(row[0], row[1])] = sum(row[3::2])
+        tc_samples[sid] = cnt
 
     tc_by_item = {}
     for x in tc_fish:
@@ -212,6 +223,11 @@ def main():
                 "legendary": meta[iid]["oceanStars"] == 5, "categories": cats(iid),
             })
 
+    # Default points of a spectral 4-star fish without pf-n data: median of pf-n's (non-intuition) spectral 4-stars.
+    sp4 = sorted(r["points"] for r in records if r["spectral"] and r["stars"] == 4 and not r["intuition"])
+    check(len(sp4) > 0, "pf-n spectral 4-star points")
+    spectral4 = sp4[len(sp4) // 2] if len(sp4) % 2 else int(round((sp4[len(sp4) // 2 - 1] + sp4[len(sp4) // 2]) / 2))
+
     # Fish without pf-n data: Teamcraft
     for s in game["spots"]:
         win = tc_windows.get(s["fishingSpot"], {})
@@ -231,13 +247,19 @@ def main():
             else:
                 check(init in bait_ids, "unknown bait %d for %d" % (init, iid))
                 baits[init] = {"id": init, "min": lo, "max": hi, "best": True}
+            # Extra baits from the spot's bite times only when the sample share is meaningful. A fish whose
+            # InitialBait is a fish is mooch-only: plain baits there are mislogged mooches.
+            smp = tc_samples.get(s["fishingSpot"], {})
+            fish_total = sum(n for (b2, f2), n in smp.items() if f2 == iid)
             for (b, f), (wlo, whi) in sorted(win.items()):
                 if f != iid or b in baits or b in mooches:
                     continue
                 if b in meta and b in s["fish"] and b != iid:
                     mooches[b] = {"id": b, "min": wlo, "max": whi, "best": False}
-                elif b in bait_ids:
-                    baits[b] = {"id": b, "min": wlo, "max": whi, "best": False}
+                elif b in bait_ids and init not in meta:
+                    n = smp.get((b, iid), 0)
+                    if n >= MIN_SAMPLES and n >= 0.05 * fish_total:
+                        baits[b] = {"id": b, "min": wlo, "max": whi, "best": False}
             intu = [{"id": p["ItemId"], "count": p["Quantity"]} for p in (x.get("Predators") or [])]
             for p in intu:
                 check(p["id"] in meta, "unknown predator %d for %d" % (p["id"], iid))
@@ -250,7 +272,7 @@ def main():
                 "itemId": iid, "name": meta[iid]["name"], "spot": s["fishingSpot"],
                 "spectral": s["spectral"], "stars": stars,
                 "tug": TC_BITE_TUG[x["BiteType"]], "hookset": TC_HOOK[x["HookType"]],
-                "points": default_points(stars, s["spectral"], bool(intu)), "pointsKnown": False,
+                "points": default_points(stars, s["spectral"], bool(intu), spectral4), "pointsKnown": False,
                 "dh": 1 if nodh else 2, "th": 1 if nodh else 3,
                 "baits": [baits[k] for k in sorted(baits)], "mooches": [mooches[k] for k in sorted(mooches)],
                 "moochOnly": bool(mooches) and not baits, "intuition": intu,
@@ -305,6 +327,9 @@ def main():
     check(any(b["id"] == 2603 for b in sothis["baits"]), "Sothis bait Glowworm 2603")
     plac = next(r for r in records if r["name"] == "Placodus")
     check(plac["moochOnly"] and [names[m["id"]] for m in plac["mooches"]] == ["Rothlyt Mussel"], "Placodus mooch")
+
+    akupara = [r for r in records if r["name"] == "Akupara"]
+    check(akupara and all(r["moochOnly"] and not r["baits"] for r in akupara), "Akupara is mooch-only")
 
     os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:

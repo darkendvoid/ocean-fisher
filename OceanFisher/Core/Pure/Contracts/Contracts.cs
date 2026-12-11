@@ -87,7 +87,27 @@ public interface IFishData
     IReadOnlyList<uint> BonusCategories(uint itemId);   // IKDContentBonus ids (party + individual)
 }
 
+/// <summary>
+/// How the voyage is going so far (for the end-of-voyage bonus multipliers). Filled by the game layer; optional.
+/// </summary>
+/// <param name="Score">Points scored by the player so far.</param>
+/// <param name="IndividualCounts">IKDContentBonus category id (22 mantas, 42 shrimp, 56 mantis shrimp) -> fish the player caught.</param>
+/// <param name="SpectralCatches">Fish the player caught while a spectral current was present.</param>
+/// <param name="Caught4Star">A 4-star fish was caught this voyage.</param>
+/// <param name="Caught5Star">A 5-star fish was caught this voyage.</param>
+public sealed record VoyageProgress(long Score, IReadOnlyDictionary<uint, int> IndividualCounts,
+    int SpectralCatches, bool Caught4Star, bool Caught5Star)
+{
+    /// <summary>Stops still to come after the current one (used to judge whether a bonus is reachable).</summary>
+    public int StopsAfterThis { get; init; } = 1;
+}
+
 /// <summary>Everything the strategy needs to know right now. Built by the game layer every tick.</summary>
+/// <param name="UsableActions">
+/// Action ids the player has UNLOCKED (level / quest) and that are not on recast, regardless of the current fishing
+/// phase (hook actions such as Double/Triple Hook are only usable during a bite in game, but count here). GP is NOT
+/// checked by the reader: the strategy requires "in UsableActions AND GP at least the cost" everywhere.
+/// </param>
 public sealed record FishingSnapshot(
     Goal Goal,
     StopInfo Stop,
@@ -102,9 +122,13 @@ public sealed record FishingSnapshot(
     IReadOnlyDictionary<uint, int> CaughtThisStop,   // item id -> fish landed at this stop (for intuition reqs)
     uint? LastCatch, bool CanMooch, bool CanMooch2, bool CanIdenticalCast,
     bool IdenticalCastActive, int AnglersArtStacks,
-    IReadOnlySet<uint> UsableActions,     // action ids unlocked and currently usable (GetActionStatus == 0)
+    IReadOnlySet<uint> UsableActions,
     IReadOnlyList<Mission> Missions,
-    Func<uint, bool> IsInFishLog);        // item id -> already caught (fish log)
+    Func<uint, bool> IsInFishLog)         // item id -> already caught (fish log)
+{
+    /// <summary>Optional voyage progress for the bonus multipliers; null = unknown (defaults are assumed).</summary>
+    public VoyageProgress? Progress { get; init; }
+}
 
 public enum HookKind { Hook, DoubleHook, TripleHook, PrecisionHookset, PowerfulHookset, LetGo }
 

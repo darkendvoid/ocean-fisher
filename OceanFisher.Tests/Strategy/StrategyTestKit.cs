@@ -57,9 +57,10 @@ internal sealed class Snap
     public FishingSnapshot Build()
     {
         var usable = new HashSet<uint> { 289, 296, 299, 37047 };
-        if (Gp >= 400) usable.Add(Kit.DoubleHook);
-        if (Gp >= 700) usable.Add(Kit.TripleHook);
-        if (CanIdentical && Gp >= 350) usable.Add(Kit.IdenticalCast);
+        // UsableActions = unlocked (level) and off recast, regardless of GP and of the fishing phase: GP gates in the strategy.
+        if (Level >= 50) usable.Add(Kit.DoubleHook);
+        if (Level >= 90) usable.Add(Kit.TripleHook);
+        if (CanIdentical && Level >= 50) usable.Add(Kit.IdenticalCast);
         if (Stacks >= 3) usable.Add(Kit.Thaliak);
         if (CanMooch) usable.Add(297);
         if (CanMooch2) usable.Add(268);

@@ -25,13 +25,18 @@ internal sealed class HookAdvisor
     /// <summary>The fish this bite may be, with weights summing to 1. Empty when there is no data at all.</summary>
     public IReadOnlyList<FishProb> Candidates(FishingSnapshot s, EvalContext c, Tug tug, float t, uint castBait)
     {
-        if (s.IdenticalCastActive && s.LastCatch is { } last && data.Fish(FishingIds.Norm(last)) is { } same)
+        bool TugOk(FishInfo f) => tug == Tug.Unknown || f.Tug == tug;
+        // Identical Cast: the next catch is the last fish, but only trust that when the tug agrees.
+        if (s.IdenticalCastActive && s.LastCatch is { } last && data.Fish(FishingIds.Norm(last)) is { } same && TugOk(same))
             return new[] { new FishProb(same, 1) };
 
-        bool TugOk(FishInfo f) => tug == Tug.Unknown || f.Tug == tug;
         var dist = ev.Distribute(c, castBait).Fish;
-        var strict = dist.Where(fp => TugOk(fp.Fish) &&
-            (Availability.Option(fp.Fish, castBait)?.Bite?.Contains(t, WindowSlack) ?? true)).ToArray();
+        // Pool entries of fish that do not list this bait are mislogged samples: ignore them (unless nothing lists it).
+        var listed = dist.Where(fp => Availability.Option(fp.Fish, castBait) != null).ToArray();
+        if (listed.Length > 0) dist = listed;
+        // A fish that does not list the bait does not match; a listed bait without a window matches.
+        bool WindowOk(FishInfo f) => Availability.Option(f, castBait) is { } o && (o.Bite == null || o.Bite.Contains(t, WindowSlack));
+        var strict = dist.Where(fp => TugOk(fp.Fish) && WindowOk(fp.Fish)).ToArray();
         if (strict.Length == 0) strict = dist.Where(fp => TugOk(fp.Fish)).ToArray();
         if (strict.Length == 0)
             strict = av.Available(c).Where(TugOk).Select(f => new FishProb(f, 1)).ToArray();
@@ -73,7 +78,8 @@ internal sealed class HookAdvisor
         {
             var exp = cand.Sum(x => x.P * Per(x.Fish) * (Capable(x.Fish) && x.Fish.TripleHookYield > 1 ? x.Fish.TripleHookYield : 1));
             var share = cand.Where(x => Capable(x.Fish) && x.Fish.TripleHookYield >= 3).Sum(x => x.P);
-            if (s.Goal == Goal.Leveling ? share >= 0.5 : exp >= st.TripleHookMinValue)
+            var unknownShare = cand.Where(x => Capable(x.Fish) && !x.Fish.PointsKnown && x.Fish.TripleHookYield >= 3).Sum(x => x.P);
+            if (s.Goal == Goal.Leveling ? share >= 0.5 : exp >= st.TripleHookMinValue || unknownShare >= 0.5)
                 return new HookDecision(HookKind.TripleHook,
                     s.Goal == Goal.Leveling
                         ? $"Triple Hook: {Name()} (x{top.TripleHookYield} catches for leveling)"
@@ -85,7 +91,8 @@ internal sealed class HookAdvisor
         {
             var exp = cand.Sum(x => x.P * Per(x.Fish) * (Capable(x.Fish) && x.Fish.DoubleHookYield > 1 ? x.Fish.DoubleHookYield : 1));
             var share = cand.Where(x => Capable(x.Fish) && x.Fish.DoubleHookYield >= 2).Sum(x => x.P);
-            if (s.Goal == Goal.Leveling ? share >= 0.5 : exp >= st.DoubleHookMinValue)
+            if ((s.Goal == Goal.Leveling ? share >= 0.5 : exp >= st.DoubleHookMinValue) &&
+                !KeepForTripleHook(s, c, castBait, exp - cand.Sum(x => x.P * Per(x.Fish)), Per, Capable))
                 return new HookDecision(HookKind.DoubleHook,
                     $"Double Hook: {Name()} ({top.Points}x{top.DoubleHookYield}, expected {exp:0})", likely);
         }
@@ -94,5 +101,36 @@ internal sealed class HookAdvisor
             : top.NeedsIntuition ? $"Hook: {Name()} is an intuition fish, one fish only"
             : $"Hook: {Name()}";
         return new HookDecision(HookKind.Hook, why, likely);
+    }
+
+    /// <summary>
+    /// In a spectral current a Double Hook can spend the GP the next Triple Hook needs (e.g. 1000 GP: DH leaves 600).
+    /// Keep the 700 when the bait's pool holds Triple Hook worthy fish, time is left, and the expected Triple Hook is worth more
+    /// than this Double Hook.
+    /// </summary>
+    private bool KeepForTripleHook(FishingSnapshot s, EvalContext c, uint castBait, double dhGain,
+        Func<FishInfo, double> per, Func<FishInfo, bool> capable)
+    {
+        if (!st.UseTripleHook || !(s.Spectral || s.IdenticalCastActive) || !s.UsableActions.Contains(FishingIds.TripleHook)) return false;
+        if (s.Gp < FishingIds.TripleHookGp || s.Gp - FishingIds.DoubleHookGp >= FishingIds.TripleHookGp) return false;
+        if (s.SecondsLeftInSpectral < 20) return false;
+        var pool = ev.Distribute(c, castBait).Fish;
+        double share = 0, gain = 0;
+        foreach (var x in pool)
+        {
+            var f = x.Fish;
+            if (!capable(f) || f.TripleHookYield <= 1) continue;
+            var worthy = s.Goal == Goal.Leveling ? f.TripleHookYield >= 3 : per(f) * f.TripleHookYield >= st.TripleHookMinValue;
+            if (!worthy) continue;
+            share += x.P;
+            gain += x.P * per(f) * (f.TripleHookYield - 1);
+        }
+        if (share < 0.05) return false;
+        // Only one multi hook fits in the GP: compare this Double Hook with the Triple Hook the rest of the current
+        // is likely to offer (chance that a worthy fish bites in the casts left x its average gain).
+        var cycle = Math.Max(5.0, ev.Evaluate(c, castBait).AvgCycle);
+        var casts = Math.Max(1.0, (s.SecondsLeftInSpectral - 5) / cycle);
+        var chance = 1 - Math.Pow(1 - Math.Min(share, 0.95), casts);
+        return chance * (gain / share) > Math.Max(0, dhGain);
     }
 }
