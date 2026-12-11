@@ -137,7 +137,6 @@ public sealed unsafe class VoyageRunner : IDisposable
     private DateTime? fishingSeen;
     private bool resultsClosed;
     private DateTime? resultsSeenAt;
-    private const int MaxLevel = 100;
     private DateTime lastClose;
     private DateTime? ashoreSince;
     private int abortStage;
@@ -1062,8 +1061,8 @@ public sealed unsafe class VoyageRunner : IDisposable
     private void TickResults(DateTime now)
     {
         UpdateStats();
-        // At the level cap the voyage gives no experience, so whatever the field holds isn't worth showing.
-        var exp = Snapshot is { Level: < MaxLevel } ? ocean.ResultExperience() : 0;
+        // The results screen shows the experience even at the level cap, so the summary does too.
+        var exp = ocean.ResultExperience();
         if (exp > 0) Stats.Exp = exp;
         var points = ocean.ResultPoints();
         if (points > 0) Stats.Points = Math.Max(Stats.Points, points);
