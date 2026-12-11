@@ -30,6 +30,18 @@ public class ReviewFixTests
         Assert.True(engine.ShouldReelIn(s, 32f, bait, false));
     }
 
+    [Fact]
+    public void Nothing_is_started_in_the_last_30_seconds_of_a_stop()
+    {
+        var engine = Kit.Engine();
+        foreach (var left in new[] { 30f, 20f, 5f })
+        {
+            var s = new Snap { ZoneLeft = left, Gp = 1000, CurrentBait = Kit.Plump }.Build();
+            Assert.IsType<WaitAction>(engine.NextAction(s));
+        }
+        Assert.IsNotType<WaitAction>(engine.NextAction(new Snap { ZoneLeft = 45, CurrentBait = Kit.Plump }.Build()));
+    }
+
     // ------------------------------------------------------------------ 2 usable actions are not GP gated
 
     [Fact]

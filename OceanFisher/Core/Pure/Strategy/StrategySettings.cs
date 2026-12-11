@@ -26,8 +26,11 @@ public sealed record StrategySettings
     /// <summary>Obsolete: missions are now valued by the real end-of-voyage multipliers (<see cref="BonusPlanner"/>); unused.</summary>
     public double MissionBoostPerMission { get; init; } = 0.1;
 
-    /// <summary>Below this many seconds left in the zone a new cast is not worth it.</summary>
-    public float MinCastSeconds { get; init; } = 8f;
+    /// <summary>
+    /// Below this many seconds left in the zone nothing new is started: the game refuses casts (and fishing actions
+    /// need a line in the water) for the last 30 seconds of a stop, so the line is left to finish and we wait.
+    /// </summary>
+    public float MinCastSeconds { get; init; } = 31f;
 }
 
 /// <summary>Game ids the strategy uses (section 2 of DESIGN.md).</summary>

@@ -84,7 +84,7 @@ public sealed class StrategyEngine : IFishingStrategy
     {
         if (s.SecondsLeftInZone < st.MinCastSeconds)
         {
-            var why = $"Zone ends in {Math.Max(0, s.SecondsLeftInZone):0} s, not worth another cast";
+            var why = $"Stop ends in {Math.Max(0, s.SecondsLeftInZone):0} s: no more casts until the next stop";
             return new Decision(new WaitAction(why), "zone ending");
         }
 
