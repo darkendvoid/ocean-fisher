@@ -24,7 +24,7 @@ internal sealed class Availability
     /// <summary>Fish that can bite now: right time and weather, and intuition fish only while intuition is active.</summary>
     public IReadOnlyList<FishInfo> Available(EvalContext c) =>
         AtSpot(c.SpotId)
-            .Where(f => TimeOk(f, c.Time) && WeatherOk(f, c) && (!f.NeedsIntuition || c.IntuitionActive))
+            .Where(f => TimeOk(f, c.Time) && WeatherOk(f, c) && (!f.NeedsIntuition || c.IntuitionFor(f)))
             .ToArray();
 
     /// <summary>Intuition fish whose time and weather fit (whether or not intuition is active).</summary>

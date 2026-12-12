@@ -44,6 +44,7 @@ internal sealed class Snap
     public bool Intuition;
     public float IntuitionLeft;
     public Dictionary<uint, int> Caught = new();
+    public Dictionary<uint, int>? EarnedBy;
     public uint? Last;
     public bool CanMooch, CanMooch2, CanIdentical, IdenticalActive;
     public int Stacks;
@@ -69,6 +70,9 @@ internal sealed class Snap
         var logged = Logged;
         return new FishingSnapshot(Goal, Kit.Stop(Main, Spectral, Time), InSpectral, Weather, ZoneLeft, SpectralLeft,
             Gp, MaxGp, Level, Inventory, CurrentBait, Intuition, IntuitionLeft, Caught, Last, CanMooch, CanMooch2,
-            CanIdentical, IdenticalActive, Stacks, usable, Missions, id => logged.Contains(id));
+            CanIdentical, IdenticalActive, Stacks, usable, Missions, id => logged.Contains(id))
+        {
+            IntuitionEarnedBy = EarnedBy,
+        };
     }
 }

@@ -83,7 +83,7 @@ internal sealed class BaitEvaluator
     private static Distribution BoostIntuition(EvalContext c, uint bait, Distribution d)
     {
         if (!c.IntuitionActive) return d;
-        var boosted = d.Fish.Where(f => f.Fish.NeedsIntuition && Availability.Option(f.Fish, bait) != null)
+        var boosted = d.Fish.Where(f => f.Fish.NeedsIntuition && c.IntuitionFor(f.Fish) && Availability.Option(f.Fish, bait) != null)
             .OrderByDescending(f => f.P).FirstOrDefault();
         if (boosted == null || boosted.P >= IntuitionBiteChance) return d;
         var scale = (1 - IntuitionBiteChance) / Math.Max(1e-9, 1 - boosted.P);

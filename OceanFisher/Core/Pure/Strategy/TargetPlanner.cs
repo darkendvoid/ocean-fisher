@@ -91,6 +91,9 @@ internal sealed class TargetPlanner
             .OrderBy(f => s.IsInFishLog(f.ItemId) ? 1 : 0)
             .ThenByDescending(f => f.Points)
             .ToArray();
+        // Intuition is up: only the fish whose requirement earned it can be chased (two Shoshitsuki give Glass
+        // Dragon's intuition, not Mizuhiki's). When we didn't see it being earned, any candidate may be the one.
+        if (s.IntuitionActive) candidates = candidates.Where(c.IntuitionFor).ToArray();
         if (candidates.Length == 0) return null;
 
         var budget = s.Spectral && s.SecondsLeftInSpectral > 0 ? s.SecondsLeftInSpectral : s.SecondsLeftInZone;

@@ -310,6 +310,22 @@ public class ReviewFixTests
         var noGlow = RouteScorer.Score(Goal.Points, v, Kit.Db, _ => false, hasBait: b => b != Kit.Glowworm);
         Assert.True(all > noGlow);
     }
+
+    [Fact]
+    public void Intuition_is_chased_only_for_the_fish_whose_requirement_earned_it()
+    {
+        Snap Kugane(Dictionary<uint, int> earned) => new()
+        {
+            Goal = Goal.MissingFish, Main = 288, Spectral = 289, Time = TimeOfDay.Sunset, CurrentBait = Kit.Ragworm,
+            Intuition = true, IntuitionLeft = 40, EarnedBy = earned,
+        };
+        // Two Shoshitsuki earn Glass Dragon's intuition (spectral only): no reason to go for Mizuhiki.
+        var glass = Kit.Engine().NextAction(Kugane(new() { [Kit.Id("Shoshitsuki")] = 2, [Kit.Id("Silent Shark")] = 1 }).Build());
+        Assert.DoesNotContain("Mizuhiki", glass.Why);
+        // Two Silent Sharks earn Mizuhiki's.
+        var mizuhiki = Kit.Engine().NextAction(Kugane(new() { [Kit.Id("Silent Shark")] = 2 }).Build());
+        Assert.Contains("Mizuhiki", mizuhiki.Why);
+    }
 }
 
 internal static class RouteScorerTestsAccess

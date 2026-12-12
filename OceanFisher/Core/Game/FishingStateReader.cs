@@ -51,6 +51,7 @@ public sealed unsafe class FishingStateReader : IDisposable
     public void Dispose() => hooks.Caught -= OnCaught;
 
     private bool moochRefused;
+    private Dictionary<uint, int>? earnedBy;
 
     /// <summary>Neither mooch can be used on the last catch: the strategy should stop planning on one until the next catch.</summary>
     public void MoochRefused() => moochRefused = true;
@@ -62,7 +63,11 @@ public sealed unsafe class FishingStateReader : IDisposable
         DebugLog.Write("Landed {Fish} x{Amount}", fishData.Fish(itemId >= FishingIds.HqOffset ? itemId - FishingIds.HqOffset : itemId)?.Name ?? itemId.ToString(), Math.Max(1, amount));
         // The catch that earned Fisher's Intuition can be reported just after the status shows up: it already
         // counted towards that requirement, so it mustn't count again towards the next one.
-        if (DateTime.Now - intuitionGainedAt < GainRace && requirementFish.Contains(itemId)) return;
+        if (DateTime.Now - intuitionGainedAt < GainRace && requirementFish.Contains(itemId))
+        {
+            if (earnedBy != null) earnedBy[itemId] = earnedBy.GetValueOrDefault(itemId) + Math.Max(1, amount);
+            return;
+        }
         caught[itemId] = caught.GetValueOrDefault(itemId) + Math.Max(1, amount);
     }
 
@@ -70,6 +75,7 @@ public sealed unsafe class FishingStateReader : IDisposable
     public void ResetCaught()
     {
         caught.Clear();
+        earnedBy = null;
         LastCatch = null;
         moochRefused = false;
     }
@@ -106,9 +112,11 @@ public sealed unsafe class FishingStateReader : IDisposable
         var intuitive = intuitionLeft > 0;
         if (intuitive && !wasIntuitive)
         {
+            earnedBy = new Dictionary<uint, int>(caught);
             caught.Clear();
             intuitionGainedAt = now;
         }
+        else if (!intuitive) earnedBy = null;
         wasIntuitive = intuitive;
         requirementFish = RequirementFish(stop);
 
@@ -128,7 +136,10 @@ public sealed unsafe class FishingStateReader : IDisposable
             identicalLeft > 0, anglersArt,
             ReadUsableActions(me.Level),
             ocean.Missions(),
-            IsInFishLog);
+            IsInFishLog)
+        {
+            IntuitionEarnedBy = earnedBy == null ? null : new Dictionary<uint, int>(earnedBy),
+        };
     }
 
     /// <summary>The fishing event handler, or null outside fishing.</summary>

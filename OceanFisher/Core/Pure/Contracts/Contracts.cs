@@ -128,6 +128,12 @@ public sealed record FishingSnapshot(
 {
     /// <summary>Optional voyage progress for the bonus multipliers; null = unknown (defaults are assumed).</summary>
     public VoyageProgress? Progress { get; init; }
+
+    /// <summary>
+    /// While Fisher's Intuition is active: the fish landed at this stop before it was gained, which tells whose
+    /// requirement earned it. Null when unknown (the plugin started with intuition already up).
+    /// </summary>
+    public IReadOnlyDictionary<uint, int>? IntuitionEarnedBy { get; init; }
 }
 
 public enum HookKind { Hook, DoubleHook, TripleHook, PrecisionHookset, PowerfulHookset, LetGo }

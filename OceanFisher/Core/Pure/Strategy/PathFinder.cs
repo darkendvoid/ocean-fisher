@@ -86,7 +86,7 @@ internal sealed class PathFinder
             if (free) { prefix = Array.Empty<PathStep>(); prefixSecs = 0; }
             else
             {
-                if (source.NeedsIntuition && !c.IntuitionActive) continue;
+                if (source.NeedsIntuition && !c.IntuitionFor(source)) continue;
                 visited.Add(source.ItemId);
                 var sub = Find(s, c, source, exclude, visited, depth + 1);
                 visited.Remove(source.ItemId);

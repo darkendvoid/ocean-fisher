@@ -15,6 +15,7 @@ internal sealed class FishTab
 {
     private readonly Plugin plugin;
     private uint selectedRoute;
+    private uint followedRoute;
 
     public FishTab(Plugin plugin) => this.plugin = plugin;
 
@@ -26,6 +27,11 @@ internal sealed class FishTab
             ImGui.TextDisabled("The game's ocean fishing tables couldn't be read.");
             return;
         }
+        // Follow the voyage: when one starts (planned by a run, or the ship we're on) show its route. Only on a change,
+        // so another route can still be picked by hand during the voyage.
+        var voyageRoute = plugin.Ocean.Aboard ? plugin.Ocean.RouteId : plugin.Runner.IsBusy ? plugin.Runner.Voyage?.Route.Id ?? 0 : 0;
+        if (voyageRoute != 0 && voyageRoute != followedRoute && routes.ContainsKey(voyageRoute)) selectedRoute = voyageRoute;
+        followedRoute = voyageRoute;
         if (!routes.ContainsKey(selectedRoute)) selectedRoute = routes.Keys.Min();
         var current = routes[selectedRoute];
 
@@ -44,9 +50,11 @@ internal sealed class FishTab
         ImGui.TextDisabled("Points in dim with ~ are estimates until learned in play.");
         ImGui.Spacing();
 
+        var nowStop = plugin.Ocean.Aboard && plugin.Ocean.RouteId == current.Id ? plugin.Ocean.Zone : -1;
         foreach (var stop in current.Stops)
         {
-            var open = ImGui.CollapsingHeader($"Stop {stop.Index + 1}: {stop.Name} ({TabKit.TimeName(stop.Time)})##stop{stop.Index}",
+            var here = stop.Index == nowStop ? " - you are here" : "";
+            var open = ImGui.CollapsingHeader($"Stop {stop.Index + 1}: {stop.Name} ({TabKit.TimeName(stop.Time)}){here}##stop{stop.Index}",
                 ImGuiTreeNodeFlags.DefaultOpen);
             if (!open) continue;
             DrawSpot($"normal{stop.Index}", "Normal water", stop.MainSpotId, stop);
