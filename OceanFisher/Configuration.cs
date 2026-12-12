@@ -80,6 +80,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShowOverlay { get; set; } = true;
     public bool DebugLogging { get; set; }
     public bool MainWindowOpen { get; set; }
+
+    /// <summary>The main window was minimized to the small floating status window.</summary>
+    public bool MainWindowMinimized { get; set; }
     public bool MainWindowCollapsed { get; set; }
 
     /// <summary>Points and yields observed in play, by fish item id.</summary>

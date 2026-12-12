@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using OceanFisher.UI;
@@ -28,7 +29,15 @@ public sealed class MainWindow : Window
         Size = new Vector2(860, 560);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(340, 240), MaximumSize = new Vector2(4000, 4000) };
-        Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+        // Minimizing goes to the small floating status window instead of collapsing to the title bar.
+        Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoCollapse;
+        TitleBarButtons.Add(new TitleBarButton
+        {
+            Icon = FontAwesomeIcon.WindowMinimize,
+            IconOffset = new Vector2(1.5f, 1f),
+            Click = _ => plugin.MinimizeMainWindow(),
+            ShowTooltip = () => ImGui.SetTooltip("Minimize to the small status window"),
+        });
         IsOpen = plugin.Configuration.MainWindowOpen;
     }
 

@@ -57,6 +57,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WindowSystem windowSystem = new("OceanFisher");
     private readonly MainWindow mainWindow;
     private readonly VoyageOverlay overlay;
+    private readonly MiniWindow miniWindow;
     private readonly GameWindows windows;
     private bool overlayShown;
     private bool overlayDismissed;
@@ -106,8 +107,11 @@ public sealed class Plugin : IDalamudPlugin
 
             mainWindow = new MainWindow(this);
             overlay = new VoyageOverlay(this);
+            miniWindow = new MiniWindow(this) { IsOpen = Configuration.MainWindowMinimized };
+            if (miniWindow.IsOpen) mainWindow.IsOpen = false;
             windowSystem.AddWindow(mainWindow);
             windowSystem.AddWindow(overlay);
+            windowSystem.AddWindow(miniWindow);
 
             var help = new CommandInfo(OnCommand)
             {
@@ -134,7 +138,45 @@ public sealed class Plugin : IDalamudPlugin
 
     public void SaveConfig() => Configuration.Save();
 
-    public void OpenMainWindow() => mainWindow.IsOpen = true;
+    public void OpenMainWindow()
+    {
+        if (Configuration.MainWindowMinimized) RestoreMainWindow();
+        else mainWindow.IsOpen = true;
+    }
+
+    /// <summary>The command without arguments: open (or bring back from minimized) or close the main window.</summary>
+    private void ToggleMainWindow()
+    {
+        if (Configuration.MainWindowMinimized) RestoreMainWindow();
+        else mainWindow.IsOpen = !mainWindow.IsOpen;
+    }
+
+    /// <summary>The main window's minimize button: swap it for the small floating status window.</summary>
+    public void MinimizeMainWindow()
+    {
+        Configuration.MainWindowMinimized = true;
+        SaveConfig();
+        miniWindow.IsOpen = true;
+        mainWindow.IsOpen = false;
+    }
+
+    /// <summary>The mini window's restore button: back to the full window.</summary>
+    public void RestoreMainWindow()
+    {
+        Configuration.MainWindowMinimized = false;
+        SaveConfig();
+        miniWindow.IsOpen = false;
+        mainWindow.IsOpen = true;
+        mainWindow.BringToFront();
+    }
+
+    /// <summary>The mini window was closed with its own close button (or by the restore button).</summary>
+    public void MiniWindowClosed()
+    {
+        if (!Configuration.MainWindowMinimized) return;
+        Configuration.MainWindowMinimized = false;
+        SaveConfig();
+    }
 
     /// <summary>True when the Dalamud plugin with this internal name is installed and loaded.</summary>
     public static bool IsPluginLoaded(string internalName)
@@ -241,7 +283,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (overlayShown && !overlay.IsOpen) overlayDismissed = true;
         if (!Runner.IsBusy) overlayDismissed = false;
-        overlay.IsOpen = overlayShown = Configuration.ShowOverlay && Runner.OnDeck && !overlayDismissed;
+        overlay.IsOpen = overlayShown = Configuration.ShowOverlay && Runner.OnDeck && !overlayDismissed && !miniWindow.IsOpen;
     }
 
     private void OnCommand(string command, string args)
@@ -249,7 +291,7 @@ public sealed class Plugin : IDalamudPlugin
         var parts = args.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (parts.Length == 0)
         {
-            mainWindow.IsOpen = !mainWindow.IsOpen;
+            ToggleMainWindow();
             return;
         }
         switch (parts[0].ToLowerInvariant())
@@ -279,7 +321,7 @@ public sealed class Plugin : IDalamudPlugin
                               "fish: fish the voyage you boarded by hand. auto on|off: join voyages automatically.", ChatTag);
                 break;
             default:
-                mainWindow.IsOpen = !mainWindow.IsOpen;
+                ToggleMainWindow();
                 break;
         }
     }

@@ -106,6 +106,11 @@ railing it walks back, and says so in the Activity log.
 **Overlay**: a small window while aboard (Settings → *Show the voyage overlay*): the stop, time left and spectral
 timer, the plan, GP and points. Closing it with its X keeps it closed for that voyage.
 
+**Mini window**: the main window's minimize button (title bar) swaps it for a small floating status window: the phase,
+the next voyage, Start / Stop and Auto-join, and while a voyage is under way its stop, timers, plan, GP and points
+(the overlay stays hidden meanwhile). Its restore button, `/oceanfisher` or the plugin installer bring the full window
+back; it stays minimized across reloads.
+
 ## Settings
 
 | Group | Option | What it does |

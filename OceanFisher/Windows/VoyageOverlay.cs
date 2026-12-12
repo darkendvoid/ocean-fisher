@@ -26,7 +26,10 @@ public sealed class VoyageOverlay : Window
 
     public override void PostDraw() => Theme.Pop();
 
-    public override void Draw()
+    public override void Draw() => DrawVoyage(plugin);
+
+    /// <summary>The voyage under way: stop and timers, the plan, GP, points and fish. Shared with the mini window.</summary>
+    public static void DrawVoyage(Plugin plugin)
     {
         var o = plugin.Ocean;
         var runner = plugin.Runner;
