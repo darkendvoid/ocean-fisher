@@ -288,6 +288,13 @@ public sealed unsafe class FishingExecutor : IDisposable
         return ExecResult.Issued;
     }
 
+    /// <summary>The game's status code for an action right now (0: it can be used), for the log when one is refused.</summary>
+    public uint ActionStatus(uint actionId)
+    {
+        var manager = ActionManager.Instance();
+        return manager == null ? uint.MaxValue : manager->GetActionStatus(ActionType.Action, actionId);
+    }
+
     /// <summary>Why the last mooch couldn't be made: the game's status codes for Mooch and Mooch II and the handler's flags.</summary>
     public string LastMoochRefusal { get; private set; } = "";
 

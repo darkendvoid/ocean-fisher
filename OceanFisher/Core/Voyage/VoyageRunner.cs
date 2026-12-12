@@ -173,7 +173,8 @@ public sealed unsafe class VoyageRunner : IDisposable
         }
         else if (now - u.At > ConfirmWindow)
         {
-            DebugLog.Write("{Name} did not take effect", u.Name);
+            DebugLog.Write("{Name} did not take effect (game status {Status}, GP {Gp}, Identical Cast flag {Ic}, Surface Slap flag {Slap})",
+                u.Name, executor.ActionStatus(u.Id), snap.Gp, snap.CanIdenticalCast, snap.CanSurfaceSlap);
             unconfirmed = null;
         }
     }
@@ -1070,7 +1071,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                     if (unconfirmed?.Id != refused.ActionId)
                     {
                         unconfirmed = (refused.ActionId, AbilityName(refused.ActionId), now, snap.AnglersArtStacks);
-                        DebugLog.Write("{Name}: {Why}", AbilityName(refused.ActionId), refused.Why);
+                        DebugLog.Write("{Why} (the game's answer was no: checking it took effect)", refused.Why);
                     }
                 }
                 else if (result is ExecResult.Unavailable or ExecResult.Failed)
@@ -1090,7 +1091,8 @@ public sealed unsafe class VoyageRunner : IDisposable
                     {
                         actionBlocked = null;
                         reader.ActionRefused(ua.ActionId);
-                        DebugLog.Write("Action {Action} keeps being refused; going on without it until the next catch", ua.ActionId);
+                        DebugLog.Write("{Name} keeps being refused (game status {Status}, GP {Gp}); going on without it until the next catch",
+                            AbilityName(ua.ActionId), executor.ActionStatus(ua.ActionId), snap.Gp);
                     }
                 }
                 else actionBlocked = null;
