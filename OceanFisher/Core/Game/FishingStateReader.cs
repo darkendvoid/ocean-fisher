@@ -24,6 +24,7 @@ public sealed unsafe class FishingStateReader : IDisposable
     private readonly FishingReaderOptions options;
     private readonly Dictionary<uint, int> caught = new();
     private int lastZone = -1;
+    private bool? lastSpectral;
     private uint lastRoute;
     private bool wasIntuitive;
     private DateTime intuitionGainedAt = DateTime.MinValue;
@@ -45,7 +46,7 @@ public sealed unsafe class FishingStateReader : IDisposable
     /// <summary>The fish most recently landed (null before the first catch of the stop).</summary>
     public uint? LastCatch { get; private set; }
 
-    /// <summary>Fish landed at this stop, by item id.</summary>
+    /// <summary>Fish landed in this fishing hole (the stop, or its spectral current), by item id.</summary>
     public IReadOnlyDictionary<uint, int> CaughtThisStop => caught;
 
     public void Dispose() => hooks.Caught -= OnCaught;
@@ -77,6 +78,7 @@ public sealed unsafe class FishingStateReader : IDisposable
         caught.Clear();
         earnedBy = null;
         LastCatch = null;
+        lastSpectral = null;
         moochRefused = false;
     }
 
@@ -97,6 +99,14 @@ public sealed unsafe class FishingStateReader : IDisposable
             lastRoute = ocean.RouteId;
             ResetCaught();
         }
+        else if (lastSpectral is { } was && was != ocean.Spectral && caught.Count > 0)
+        {
+            // A spectral current starting or ending moves us to another fishing hole, and the game starts every
+            // intuition requirement over (1/3 Crimson Kelp before the current counts for nothing in it).
+            DebugLog.Write("Spectral current {State}: intuition requirement counts start over", ocean.Spectral ? "started" : "ended");
+            caught.Clear();
+        }
+        lastSpectral = ocean.Spectral;
 
         float intuitionLeft = 0, identicalLeft = 0;
         var anglersArt = 0;

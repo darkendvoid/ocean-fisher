@@ -119,7 +119,7 @@ public sealed record FishingSnapshot(
     IReadOnlyDictionary<uint, int> Inventory,   // bait / cordial item id -> count (NQ+HQ)
     uint CurrentBait,
     bool IntuitionActive, float IntuitionSecondsLeft,
-    IReadOnlyDictionary<uint, int> CaughtThisStop,   // item id -> fish landed at this stop (for intuition reqs)
+    IReadOnlyDictionary<uint, int> CaughtThisStop,   // item id -> fish landed in this fishing hole: the stop or its spectral current (for intuition reqs)
     uint? LastCatch, bool CanMooch, bool CanMooch2, bool CanIdenticalCast,
     bool IdenticalCastActive, int AnglersArtStacks,
     IReadOnlySet<uint> UsableActions,
