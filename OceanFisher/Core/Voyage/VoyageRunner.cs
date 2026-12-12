@@ -187,6 +187,39 @@ public sealed unsafe class VoyageRunner : IDisposable
 
     public VoyagePhase Phase => phase;
     public bool IsBusy => phase != VoyagePhase.Idle;
+
+    /// <summary>
+    /// Paused by the user: on the ship (boarded, at a stop) nothing is cast, hooked or walked until Resume, so the
+    /// voyage can be fished by hand; stops, results and leaving the ship still go on. Ends by itself after the voyage.
+    /// </summary>
+    public bool Paused { get; private set; }
+
+    /// <summary>Pausing is only possible aboard, between boarding and the results: before that a hold could miss the ship.</summary>
+    public bool CanPause => phase is >= VoyagePhase.Aboard and <= VoyagePhase.FishZone;
+
+    /// <summary>Pause or resume (see <see cref="Paused"/>). Returns whether it is paused now.</summary>
+    public bool TogglePause()
+    {
+        if (Paused)
+        {
+            Paused = false;
+            // Whatever was done by hand meanwhile: forget our own cast state and adopt the line as it is now.
+            executor.Reset();
+            Info("Resumed.");
+        }
+        else if (CanPause)
+        {
+            Paused = true;
+            // A walk to the railing stops where it is; it starts again on Resume if still needed.
+            if (phase == VoyagePhase.PositionOnDeck)
+            {
+                try { run?.Stop(); } catch (Exception ex) { log.Warning(ex, "Stopping a step failed"); }
+                run = null;
+            }
+            Info("Paused: fish by hand, or Resume to carry on.");
+        }
+        return Paused;
+    }
     public string Status { get; private set; } = "Idle";
 
     /// <summary>The voyage being run (null when started aboard by hand, or idle).</summary>
@@ -299,6 +332,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         errorStreak = 0;
         abortByUser = abortSkipAshore = positionedWarned = false;
         LastEndedByUser = false;
+        Paused = false;
         castBlockedSince = null;
         repositions = 0;
         individualCounts.Clear();
@@ -580,6 +614,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             case VoyagePhase.Results:
+                Paused = false;   // the fishing is over: the rest (results, ashore, desynth) carries on as usual
                 resultsClosed = false;
                 resultsSeenAt = null;
                 resultsRead = null;
@@ -868,6 +903,7 @@ public sealed unsafe class VoyageRunner : IDisposable
             return;
         }
         if (CutsceneOrLoading()) return;
+        if (Paused) { Status = "Paused: not walking to the railing until Resume"; return; }
 
         if (run == null)
         {
@@ -932,6 +968,13 @@ public sealed unsafe class VoyageRunner : IDisposable
         if (ocean.Zone != zoneAtEntry) { ZoneEnded(); Enter(VoyagePhase.FishZone, now); return; }
         if (CutsceneOrLoading()) return;
         if (now < nextFishTick) return;
+        if (Paused)
+        {
+            Status = "Paused: fish by hand, or Resume to carry on";
+            executor.Update(now);
+            UpdateStats();
+            return;
+        }
         nextFishTick = now + FishTick;
 
         executor.Update(now);
@@ -1177,6 +1220,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     /// <summary>Ends the voyage: always hands back first (even if the rest of the clean-up throws).</summary>
     private void Finish(DateTime now)
     {
+        Paused = false;
         try { HandBackNow(); }
         catch (Exception ex) { log.Error(ex, "Handing back failed"); }
         try

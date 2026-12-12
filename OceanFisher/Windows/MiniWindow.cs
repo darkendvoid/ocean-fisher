@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -52,47 +53,46 @@ public sealed class MiniWindow : Window
     {
         var runner = plugin.Runner;
         var busy = runner.IsBusy;
-        Widgets.StatusDot(busy ? Theme.Accent : Theme.Idle, busy);
+        var color = runner.Paused ? Theme.Warning : busy ? Theme.Accent : Theme.Idle;
+
+        // State and elapsed time, as in Automator's floating window.
+        Widgets.StatusDot(color, pulse: busy && !runner.Paused);
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(runner.PhaseName);
+        ImGui.TextColored(color, runner.Paused ? "Paused" : runner.PhaseName);
+        var time = busy ? Widgets.FormatElapsed(DateTime.Now - runner.Stats.StartedAt) : "00:00:00";
+        ImGui.SameLine(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(time).X);
+        ImGui.AlignTextToFramePadding();
+        if (busy) ImGui.TextUnformatted(time);
+        else ImGui.TextDisabled(time);
 
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
-        if (busy && plugin.Ocean.Aboard)
-        {
-            ImGui.Spacing();
-            VoyageOverlay.DrawVoyage(plugin);
-        }
-        else if (busy) ImGui.TextColored(Theme.TextDim, runner.Status);
+        if (busy && plugin.Ocean.Aboard) VoyageOverlay.DrawVoyage(plugin);
+        else if (busy) ImGui.TextDisabled(runner.Status);
         else if (plugin.Scheduler.NextPick is { } next)
-            ImGui.TextColored(Theme.TextDim,
-                $"Next: {next.Route.Name}, boarding {TabKit.Local(next.BoardingStartUnix, "HH:mm")} ({TabKit.Until(next.BoardingStartUnix)})");
+            ImGui.TextDisabled($"Next: {next.Route.Name}, boarding {TabKit.Local(next.BoardingStartUnix, "HH:mm")} ({TabKit.Until(next.BoardingStartUnix)})");
         else ImGui.TextDisabled("No suitable voyage is open or coming up.");
         ImGui.PopTextWrapPos();
 
         ImGui.Spacing();
-        var scale = ImGuiHelpers.GlobalScale;
-        var aboard = plugin.Ocean.Aboard;
-        using (ImRaii.Disabled(busy || (plugin.Scheduler.CurrentBlocker != null && !aboard)))
-        {
-            if (Widgets.AccentButton(aboard ? "Fish this voyage" : "Start next", new Vector2(130f * scale, 0))) plugin.StartNext(out _);
-        }
-        if (!busy && plugin.Scheduler.CurrentBlocker is { } blocker && !aboard) TabKit.Tip($"Can't start now: {blocker}.");
-        ImGui.SameLine();
-        using (ImRaii.Disabled(!busy))
-        {
-            if (Widgets.DangerButton("Stop", new Vector2(70f * scale, 0))) plugin.StopVoyage();
-        }
-        ImGui.SameLine();
+        ControlButtons.Draw(plugin, 32f * ImGuiHelpers.GlobalScale);
+
+        // Auto-join on its own line: the switch, its label and what it's waiting for.
         var auto = plugin.Configuration.AutoJoin;
-        ImGui.AlignTextToFramePadding();
         if (Widgets.ToggleSwitch("##miniAutojoin", ref auto))
         {
             plugin.Configuration.AutoJoin = auto;
             plugin.SaveConfig();
         }
         ImGui.SameLine();
-        ImGui.TextUnformatted("Auto");
-        TabKit.Tip("Auto-join: " + plugin.Scheduler.AutoStatus);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted("Auto-join");
+        TabKit.Tip("Join voyages by itself, voyage after voyage.\n" + plugin.Scheduler.AutoStatus);
+        if (auto && !busy)
+        {
+            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
+            ImGui.TextDisabled(plugin.Scheduler.AutoStatus);
+            ImGui.PopTextWrapPos();
+        }
     }
 }

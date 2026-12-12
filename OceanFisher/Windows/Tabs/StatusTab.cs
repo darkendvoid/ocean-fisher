@@ -41,9 +41,10 @@ internal sealed class StatusTab
     private static void DrawState(VoyageRunner runner)
     {
         var busy = runner.IsBusy;
-        Widgets.StatusDot(busy ? Theme.Accent : Theme.Idle, busy);
+        Widgets.StatusDot(runner.Paused ? Theme.Warning : busy ? Theme.Accent : Theme.Idle, busy && !runner.Paused);
         ImGui.SameLine();
-        ImGui.TextUnformatted(runner.PhaseName);
+        if (runner.Paused) ImGui.TextColored(Theme.Warning, $"Paused ({runner.PhaseName})");
+        else ImGui.TextUnformatted(runner.PhaseName);
         if (busy)
         {
             ImGui.PushTextWrapPos(0);
@@ -67,26 +68,15 @@ internal sealed class StatusTab
 
     private void DrawControls(VoyageRunner runner)
     {
-        var size = new Vector2(150f * ImGuiHelpers.GlobalScale, 0);
         var blocker = plugin.Scheduler.CurrentBlocker;
         var aboard = plugin.Ocean.Aboard;
-        using (ImRaii.Disabled(runner.IsBusy || (blocker != null && !aboard)))
-        {
-            if (Widgets.AccentButton(aboard ? "Fish this voyage" : "Start next voyage", size)) plugin.StartNext(out _);
-        }
+        ControlButtons.Draw(plugin, 30f * ImGuiHelpers.GlobalScale);
         if (!runner.IsBusy && blocker != null && !aboard)
         {
-            TabKit.Tip($"Can't start now: {blocker}.");
             ImGui.PushTextWrapPos(0);
             ImGui.TextColored(Theme.Warning, $"Can't start now: {blocker}.");
             ImGui.PopTextWrapPos();
         }
-        ImGui.SameLine();
-        using (ImRaii.Disabled(!runner.IsBusy))
-        {
-            if (Widgets.DangerButton("Stop", new Vector2(90f * ImGuiHelpers.GlobalScale, 0))) plugin.StopVoyage();
-        }
-        TabKit.Tip("Stops where it is, closes the NPC windows and hands everything back (gearset, AutoHook, Automator).");
 
         var auto = plugin.Configuration.AutoJoin;
         if (Widgets.ToggleSwitch("##autojoin", ref auto))

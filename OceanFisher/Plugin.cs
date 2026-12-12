@@ -115,7 +115,7 @@ public sealed class Plugin : IDalamudPlugin
 
             var help = new CommandInfo(OnCommand)
             {
-                HelpMessage = "Open Ocean Fisher. Subcommands: go, stop, fish, auto on|off, help.",
+                HelpMessage = "Open Ocean Fisher. Subcommands: go, stop, pause, fish, auto on|off, help.",
             };
             CommandManager.AddHandler(CommandName, help);
             CommandManager.AddHandler(CommandAlias, new CommandInfo(OnCommand) { HelpMessage = help.HelpMessage });
@@ -302,6 +302,10 @@ public sealed class Plugin : IDalamudPlugin
             case "stop":
                 ChatGui.Print(StopVoyage() ? "Stopping." : "No voyage is under way.", ChatTag);
                 break;
+            case "pause":
+                if (!Runner.Paused && !Runner.CanPause) ChatGui.Print("Pausing is only possible aboard a voyage the plugin is fishing.", ChatTag);
+                else ChatGui.Print(Runner.TogglePause() ? "Paused." : "Resumed.", ChatTag);
+                break;
             case "fish":
                 if (StartOnDeck()) ChatGui.Print("Fishing from here.", ChatTag);
                 break;
@@ -318,7 +322,7 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "help":
                 ChatGui.Print("/oceanfisher: open or close the window. go: start the next voyage now. stop: stop and hand everything back. " +
-                              "fish: fish the voyage you boarded by hand. auto on|off: join voyages automatically.", ChatTag);
+                              "pause: pause or resume fishing aboard. fish: fish the voyage you boarded by hand. auto on|off: join voyages automatically.", ChatTag);
                 break;
             default:
                 ToggleMainWindow();

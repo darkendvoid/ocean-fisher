@@ -27,6 +27,7 @@ internal sealed class AboutTab
         Command("/oceanfisher  (/ofish)", "open or close this window");
         Command("/oceanfisher go", "start the next voyage now (waits at the dock if boarding hasn't opened)");
         Command("/oceanfisher stop", "stop, close the NPC windows and hand everything back");
+        Command("/oceanfisher pause", "pause or resume the fishing aboard");
         Command("/oceanfisher fish", "fish only: for a voyage you boarded yourself");
         Command("/oceanfisher auto on|off", "join voyages automatically");
 

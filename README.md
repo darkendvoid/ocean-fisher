@@ -103,11 +103,14 @@ railing it walks back, and says so in the Activity log.
 - **Settings**: every option, grouped, each with a tooltip (below).
 - **About**: what it does, commands and credits.
 
+**Pause** (aboard only, between boarding and the results): nothing is cast, hooked or walked until Resume, so you can
+fish by hand; the voyage itself carries on, and the pause ends by itself at the results.
+
 **Overlay**: a small window while aboard (Settings → *Show the voyage overlay*): the stop, time left and spectral
 timer, the plan, GP and points. Closing it with its X keeps it closed for that voyage.
 
-**Mini window**: the main window's minimize button (title bar) swaps it for a small floating status window: the phase,
-the next voyage, Start / Stop and Auto-join, and while a voyage is under way its stop, timers, plan, GP and points
+**Mini window**: the main window's minimize button (title bar) swaps it for a small floating status window: the phase
+and run time, the next voyage, Start / Pause / Stop and Auto-join, and while a voyage is under way its stop, timers, plan, GP and points
 (the overlay stays hidden meanwhile). Its restore button, `/oceanfisher` or the plugin installer bring the full window
 back; it stays minimized across reloads.
 
@@ -140,6 +143,7 @@ back; it stays minimized across reloads.
 | `/oceanfisher` (`/ofish`) | open or close the main window |
 | `/oceanfisher go` | start the next voyage now (waits at the dock if boarding hasn't opened); aboard, fishes from there |
 | `/oceanfisher stop` | stop, close the NPC windows and hand everything back |
+| `/oceanfisher pause` | pause or resume the fishing aboard (fish by hand meanwhile) |
 | `/oceanfisher fish` | the on-deck part only, for a voyage you boarded yourself |
 | `/oceanfisher auto on` / `off` | join voyages automatically (no argument toggles) |
 | `/oceanfisher help` | list the commands |
