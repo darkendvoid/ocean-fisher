@@ -135,6 +135,7 @@ public enum HookKind { Hook, DoubleHook, TripleHook, PrecisionHookset, PowerfulH
 public abstract record FishingAction(string Why);
 public sealed record ChangeBait(uint BaitId, string Why) : FishingAction(Why);
 public sealed record Cast(string Why) : FishingAction(Why);
+/// <summary>Mooch the last catch. UseMoochII is the strategy's reading of the flags; the executor tries Mooch first and falls back to Mooch II by the game's action status.</summary>
 public sealed record Mooch(bool UseMoochII, string Why) : FishingAction(Why);
 public sealed record UseFishingAction(uint ActionId, string Why) : FishingAction(Why);  // Identical Cast, Thaliak's…
 public sealed record UseItem(uint ItemId, string Why) : FishingAction(Why);             // cordial

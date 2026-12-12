@@ -50,9 +50,16 @@ public sealed unsafe class FishingStateReader : IDisposable
 
     public void Dispose() => hooks.Caught -= OnCaught;
 
+    private bool moochRefused;
+
+    /// <summary>Neither mooch can be used on the last catch: the strategy should stop planning on one until the next catch.</summary>
+    public void MoochRefused() => moochRefused = true;
+
     private void OnCaught(uint itemId, int amount, bool isLarge)
     {
         LastCatch = itemId;
+        moochRefused = false;
+        DebugLog.Write("Landed {Fish} x{Amount}", fishData.Fish(itemId >= FishingIds.HqOffset ? itemId - FishingIds.HqOffset : itemId)?.Name ?? itemId.ToString(), Math.Max(1, amount));
         // The catch that earned Fisher's Intuition can be reported just after the status shows up: it already
         // counted towards that requirement, so it mustn't count again towards the next one.
         if (DateTime.Now - intuitionGainedAt < GainRace && requirementFish.Contains(itemId)) return;
@@ -64,6 +71,7 @@ public sealed unsafe class FishingStateReader : IDisposable
     {
         caught.Clear();
         LastCatch = null;
+        moochRefused = false;
     }
 
     /// <summary>The snapshot for this frame, or null when not aboard (or the route isn't known).</summary>
@@ -114,8 +122,8 @@ public sealed unsafe class FishingStateReader : IDisposable
             intuitive, intuitionLeft,
             new Dictionary<uint, int>(caught),
             LastCatch,
-            handler != null && handler->CanMoochPreviousCatch,
-            handler != null && handler->CanMooch2PreviousCatch,
+            !moochRefused && handler != null && handler->CanMoochPreviousCatch,
+            !moochRefused && handler != null && handler->CanMooch2PreviousCatch,
             handler != null && handler->CanIdenticalCastPreviousCatch,
             identicalLeft > 0, anglersArt,
             ReadUsableActions(me.Level),

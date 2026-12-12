@@ -137,6 +137,8 @@ public sealed unsafe class VoyageRunner : IDisposable
     private DateTime? fishingSeen;
     private bool resultsClosed;
     private DateTime? resultsSeenAt;
+    private DateTime? moochBlockedSince;
+    private static readonly TimeSpan MoochGrace = TimeSpan.FromSeconds(1.5);
     private (int Score, int Total, long Exp)? resultsRead;
     private DateTime lastClose;
     private DateTime? ashoreSince;
@@ -973,6 +975,17 @@ public sealed unsafe class VoyageRunner : IDisposable
                 {
                     if (result == ExecResult.Unavailable) CastBlocked(now);
                     else if (result == ExecResult.Issued) castBlockedSince = null;
+                }
+                if (action is Mooch)
+                {
+                    // Give the catch animation a moment, then cast with a bait instead of waiting out the opportunity.
+                    if (result != ExecResult.Unavailable) moochBlockedSince = null;
+                    else if ((moochBlockedSince ??= now) + MoochGrace < now)
+                    {
+                        moochBlockedSince = null;
+                        reader.MoochRefused();
+                        DebugLog.Write("Can't mooch ({Why}); casting instead", executor.LastMoochRefusal);
+                    }
                 }
                 break;
             }

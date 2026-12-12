@@ -193,9 +193,8 @@ public sealed unsafe class FishingExecutor : IDisposable
                 return ChangeBait(cb.BaitId, now);
             case Cast:
                 return Gate("cast", now, () => UseAction(FishingIds.Cast, now, "Cast", cast: true, moochFish: 0));
-            case Mooch m:
-                return Gate(m.UseMoochII ? "mooch2" : "mooch", now, () =>
-                    UseAction(m.UseMoochII ? FishingIds.MoochII : FishingIds.Mooch, now, m.UseMoochII ? "Mooch II" : "Mooch", cast: true, moochFish: lastCaughtItem));
+            case Mooch:
+                return Gate("mooch", now, () => UseMooch(now));
             case UseFishingAction ua:
                 return Gate($"action{ua.ActionId}", now, () => UseAction(ua.ActionId, now, $"Action {ua.ActionId}", cast: false, moochFish: 0));
             case UseItem ui:
@@ -287,6 +286,30 @@ public sealed unsafe class FishingExecutor : IDisposable
         }
         DebugLog.Write("Used {Action}", name);
         return ExecResult.Issued;
+    }
+
+    /// <summary>Why the last mooch couldn't be made: the game's status codes for Mooch and Mooch II and the handler's flags.</summary>
+    public string LastMoochRefusal { get; private set; } = "";
+
+    /// <summary>
+    /// Mooches the last catch with whichever of Mooch and Mooch II the game allows right now. Mooch comes first: it has
+    /// no recast, while Mooch II's long one is better kept for when Mooch can't be used. The handler's mooch flags don't
+    /// say which of the two will work (Mooch was refused for a whole opportunity once while its flag was set), so the
+    /// game's own action status decides.
+    /// </summary>
+    private ExecResult UseMooch(DateTime now)
+    {
+        var manager = ActionManager.Instance();
+        if (manager == null) return ExecResult.Failed;
+        var mooch = manager->GetActionStatus(ActionType.Action, FishingIds.Mooch);
+        if (mooch == 0) return UseAction(FishingIds.Mooch, now, "Mooch", cast: true, moochFish: lastCaughtItem);
+        var mooch2 = manager->GetActionStatus(ActionType.Action, FishingIds.MoochII);
+        if (mooch2 == 0) return UseAction(FishingIds.MoochII, now, "Mooch II", cast: true, moochFish: lastCaughtItem);
+        var h = FishingStateReader.Handler();
+        LastMoochRefusal = h == null
+            ? $"Mooch status {mooch}, Mooch II status {mooch2}, no fishing handler"
+            : $"Mooch status {mooch}, Mooch II status {mooch2}, flags {h->CanMoochPreviousCatch}/{h->CanMooch2PreviousCatch}";
+        return ExecResult.Unavailable;
     }
 
     private ExecResult UseItem(uint itemId, DateTime now)
