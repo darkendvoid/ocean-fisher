@@ -12,7 +12,7 @@ puts your gearset back and resumes Automator. It needs Lifestream and vnavmesh; 
 2. Paste this URL into an empty row and click **+**:
 
    ```
-   https://git.lab.coylebox.net/acoyle/ffxiv-plugins/raw/branch/main/pluginmaster.json
+   https://raw.githubusercontent.com/darkendvoid/DalamudPlugins/main/repo.json
    ```
 
 3. Make sure its **Enabled** box is ticked, then click **Save and Close**.
@@ -20,7 +20,8 @@ puts your gearset back and resumes Automator. It needs Lifestream and vnavmesh; 
    same way if you don't have them.
 5. Open it with `/oceanfisher` (or `/ofish`).
 
-Releases are published with `publish.py` in the [ffxiv-plugins](https://git.lab.coylebox.net/acoyle/ffxiv-plugins) repo.
+Updates arrive through `/xlplugins` like any other plugin. Releases and changelogs:
+[github.com/darkendvoid/ocean-fisher/releases](https://github.com/darkendvoid/ocean-fisher/releases).
 
 ## Requirements
 
@@ -117,8 +118,6 @@ and run time, the next voyage, Start / Pause / Stop and Auto-join, and while a v
 (the overlay stays hidden meanwhile). Its restore button, `/oceanfisher` or the plugin installer's Open and Settings
 buttons bring the full window back; it stays minimized across reloads. Its close button closes it without bringing the
 main window back.
-
-The windows follow the shared [plugin style guide](https://git.lab.coylebox.net/acoyle/plugin-template/src/branch/main/STYLE_GUIDE.md).
 
 ## Settings
 
