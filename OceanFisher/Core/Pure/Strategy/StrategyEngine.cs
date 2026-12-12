@@ -106,6 +106,9 @@ public sealed class StrategyEngine : IFishingStrategy
         // 1b. Surface Slap a fish that keeps getting in the way of the intuition fish.
         if (SurfaceSlap(s, c, plan) is { } slap) return slap;
 
+        // 1c. Identical Cast on an intuition requirement that still needs more of the fish just landed.
+        if (IdenticalCastForIntuition(s, plan) is { } repeat) return repeat;
+
         // 2. Mooch: towards a target, or when mooching beats the best bait.
         if (plan is { First.IsMooch: true } && CanMooch(s))
             return new Decision(MoochAction(s, plan.Why), plan.Text);
@@ -158,6 +161,33 @@ public sealed class StrategyEngine : IFishingStrategy
                 $"Surface Slap {last.Name} ({p:P0} of bites) while going for {plan.Target.Name}"),
             $"Surface Slap {last.Name}");
     }
+
+    /// <summary>
+    /// Building intuition and the fish just landed is the requirement still short (e.g. 1 of 3 Shoshitsuki): Identical
+    /// Cast makes the next bite that fish again, so the requirement costs one cast instead of cycle / p. Only for a fish
+    /// caught straight off the bait still on the line (a mooched fish can't be repeated with the bait).
+    /// </summary>
+    private Decision? IdenticalCastForIntuition(FishingSnapshot s, TargetPlan? plan)
+    {
+        if (!st.UseIdenticalCast || plan is not { Chase: true, Building: true } || plan.Path.Steps.Count != 1) return null;
+        var step = plan.First;
+        if (step.IsMooch || s.CurrentBait != step.BaitOrFishId) return null;
+        if (!s.CanIdenticalCast || !s.UsableActions.Contains(FishingIds.IdenticalCast) || s.Gp < FishingIds.IdenticalCastGp) return null;
+        if (LastFish(s) is not { } last || last.ItemId != step.Catch.ItemId) return null;
+        var need = plan.Target.Intuition.FirstOrDefault(r => r.ItemId == last.ItemId);
+        if (need == null) return null;
+        var have = s.CaughtThisStop.TryGetValue(last.ItemId, out var n) ? n : 0;
+        if (have >= need.Count) return null;
+        // Worth 350 GP only when it saves real time: without it the next one takes cycle / p on average.
+        var saved = step.Seconds - step.Cycle;
+        if (saved < IdenticalCastMinSaving) return null;
+        return new Decision(new UseFishingAction(FishingIds.IdenticalCast,
+                $"Identical Cast: {last.Name} {have}/{need.Count} for {plan.Target.Name}'s intuition (saves about {saved:0} s, {step.P:P0} of bites otherwise)"),
+            $"Identical Cast → {last.Name} {have + 1}/{need.Count}");
+    }
+
+    /// <summary>Seconds an Identical Cast on an intuition requirement must save on average to be worth its GP.</summary>
+    private const double IdenticalCastMinSaving = 8;
 
     /// <summary>Share of bites (with the planned bait) a caught fish needs before Surface Slap is worth its 200 GP.</summary>
     private const double SurfaceSlapMinShare = 0.08;

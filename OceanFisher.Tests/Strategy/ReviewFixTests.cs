@@ -363,6 +363,27 @@ public class ReviewFixTests
     }
 
     [Fact]
+    public void Identical_cast_repeats_an_intuition_requirement_still_short()
+    {
+        // Cieldalaes Geode needs three Metallic Boxfish (Ragworm): one landed, so repeat it.
+        var boxfish = Kit.Id("Metallic Boxfish");
+        Snap Geode(int have) => new Snap
+        {
+            Goal = Goal.MissingFish, Main = 245, Spectral = 246, Time = TimeOfDay.Day, CurrentBait = Kit.Ragworm,
+            Last = boxfish, Caught = new() { [boxfish] = have }, CanIdentical = true,
+        }.Spectralize(200);
+        var a = Kit.Engine().NextAction(Geode(1).Build());
+        Assert.Equal(Kit.IdenticalCast, Assert.IsType<UseFishingAction>(a).ActionId);
+        Assert.Contains("Metallic Boxfish 1/3", a.Why);
+        // Not once the requirement is met, not without the GP, and not when the setting is off.
+        Assert.IsNotType<UseFishingAction>(Kit.Engine().NextAction(Geode(3).Build()));
+        var poor = Geode(1);
+        poor.Gp = 300;
+        Assert.IsNotType<UseFishingAction>(Kit.Engine().NextAction(poor.Build()));
+        Assert.IsNotType<UseFishingAction>(Kit.Engine(new StrategySettings { UseIdenticalCast = false }).NextAction(Geode(1).Build()));
+    }
+
+    [Fact]
     public void A_spectral_current_about_to_end_is_not_planned_with_the_whole_stop()
     {
         // Seafaring Toad needs three Beatific Visions then Pill Bug: not in the 10 s a current past its estimate is given.
