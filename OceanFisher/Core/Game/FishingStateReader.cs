@@ -52,6 +52,13 @@ public sealed unsafe class FishingStateReader : IDisposable
     public void Dispose() => hooks.Caught -= OnCaught;
 
     private bool moochRefused;
+    private readonly HashSet<uint> refusedActions = new();
+
+    /// <summary>
+    /// The game keeps refusing this action (e.g. Surface Slap already used on this catch): leave it out of the usable
+    /// actions until the next catch, so the strategy picks something else instead of asking again and again.
+    /// </summary>
+    public void ActionRefused(uint actionId) => refusedActions.Add(actionId);
     private Dictionary<uint, int>? earnedBy;
 
     /// <summary>Neither mooch can be used on the last catch: the strategy should stop planning on one until the next catch.</summary>
@@ -61,6 +68,7 @@ public sealed unsafe class FishingStateReader : IDisposable
     {
         LastCatch = itemId;
         moochRefused = false;
+        refusedActions.Clear();
         DebugLog.Write("Landed {Fish} x{Amount}", fishData.Fish(itemId >= FishingIds.HqOffset ? itemId - FishingIds.HqOffset : itemId)?.Name ?? itemId.ToString(), Math.Max(1, amount));
         // The catch that earned Fisher's Intuition can be reported just after the status shows up: it already
         // counted towards that requirement, so it mustn't count again towards the next one.
@@ -80,6 +88,7 @@ public sealed unsafe class FishingStateReader : IDisposable
         LastCatch = null;
         lastSpectral = null;
         moochRefused = false;
+        refusedActions.Clear();
     }
 
     /// <summary>The snapshot for this frame, or null when not aboard (or the route isn't known).</summary>
@@ -109,6 +118,7 @@ public sealed unsafe class FishingStateReader : IDisposable
         lastSpectral = ocean.Spectral;
 
         float intuitionLeft = 0, identicalLeft = 0;
+        var slapped = false;
         var anglersArt = 0;
         foreach (var s in me.StatusList)
         {
@@ -116,6 +126,7 @@ public sealed unsafe class FishingStateReader : IDisposable
             {
                 case FishingIds.StatusFishersIntuition: intuitionLeft = Math.Max(intuitionLeft, s.RemainingTime); break;
                 case FishingIds.StatusIdenticalCast: identicalLeft = Math.Max(identicalLeft, s.RemainingTime); break;
+                case FishingIds.StatusSurfaceSlap: slapped = true; break;
                 case FishingIds.StatusAnglersArt: anglersArt = Math.Max(anglersArt, s.Param); break;
             }
         }
@@ -150,6 +161,7 @@ public sealed unsafe class FishingStateReader : IDisposable
         {
             IntuitionEarnedBy = earnedBy == null ? null : new Dictionary<uint, int>(earnedBy),
             CanSurfaceSlap = handler != null && handler->CanSurfaceSlapPreviousCatch,
+            SurfaceSlapActive = slapped,
         };
     }
 
@@ -223,6 +235,7 @@ public sealed unsafe class FishingStateReader : IDisposable
         // (the strategy weighs GP and phase; the executor still asks the game before acting).
         foreach (var id in FishingIds.Actions)
         {
+            if (refusedActions.Contains(id)) continue;
             if (gameData.ActionUnlock(id) is { } unlock)
             {
                 if (level < unlock.Level) continue;

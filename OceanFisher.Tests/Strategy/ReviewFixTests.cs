@@ -384,6 +384,33 @@ public class ReviewFixTests
     }
 
     [Fact]
+    public void Surface_slap_is_not_asked_for_again_once_in_effect()
+    {
+        var snap = ShootingStarIntuition();
+        snap.Last = Kit.Id("Tossed Dagger");
+        snap.CanSlap = true;
+        snap.Slapped = true;
+        var a = Kit.Engine().NextAction(snap.Build());
+        Assert.IsNotType<UseFishingAction>(a);
+        Assert.Contains("Shooting Star", a.Why);
+    }
+
+    [Fact]
+    public void A_green_fish_is_still_chased_when_its_intuition_comes_late_in_the_stop()
+    {
+        // Cieldalaes Geode (4 stars, Krill) is logged; its intuition came with 88 s of the stop left (voyage of 2026-12-12).
+        var snap = new Snap
+        {
+            Goal = Goal.MissingFish, Main = 246, Spectral = 247, Time = TimeOfDay.Sunset, CurrentBait = Kit.Ragworm,
+            ZoneLeft = 88, Intuition = true, IntuitionLeft = 55,
+            EarnedBy = new() { [Kit.Id("Metallic Boxfish")] = 3 },
+        };
+        foreach (var f in Kit.Db.FishAt(246).Concat(Kit.Db.FishAt(247))) snap.Logged.Add(f.ItemId);
+        Assert.Contains("Cieldalaes Geode", Kit.Engine().NextAction(snap.Build()).Why);
+        Assert.Contains("Intuition active", Kit.Engine().NextAction(snap.Build()).Why);
+    }
+
+    [Fact]
     public void A_spectral_current_about_to_end_is_not_planned_with_the_whole_stop()
     {
         // Seafaring Toad needs three Beatific Visions then Pill Bug: not in the 10 s a current past its estimate is given.

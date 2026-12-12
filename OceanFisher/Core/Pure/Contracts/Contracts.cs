@@ -137,6 +137,9 @@ public sealed record FishingSnapshot(
 
     /// <summary>Surface Slap can be used on the last catch (the game's flag; GP and level are checked separately).</summary>
     public bool CanSurfaceSlap { get; init; }
+
+    /// <summary>Surface Slap is already in effect (its status is up): don't use it again on the same fish.</summary>
+    public bool SurfaceSlapActive { get; init; }
 }
 
 public enum HookKind { Hook, DoubleHook, TripleHook, PrecisionHookset, PowerfulHookset, LetGo }

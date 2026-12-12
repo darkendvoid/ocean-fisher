@@ -46,7 +46,7 @@ internal sealed class Snap
     public Dictionary<uint, int> Caught = new();
     public Dictionary<uint, int>? EarnedBy;
     public uint? Last;
-    public bool CanMooch, CanMooch2, CanIdentical, IdenticalActive, CanSlap;
+    public bool CanMooch, CanMooch2, CanIdentical, IdenticalActive, CanSlap, Slapped;
     public int Stacks;
     public HashSet<uint> Logged = new();
     public List<Mission> Missions = new();
@@ -75,6 +75,7 @@ internal sealed class Snap
         {
             IntuitionEarnedBy = EarnedBy,
             CanSurfaceSlap = CanSlap,
+            SurfaceSlapActive = Slapped,
         };
     }
 }

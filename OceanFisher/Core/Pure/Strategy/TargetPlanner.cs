@@ -79,14 +79,16 @@ internal sealed class TargetPlanner
     private bool Wanted(FishingSnapshot s, FishInfo f)
     {
         if (f.Legendary) return s.Spectral && st.ChaseBlueFishInPointsMode;
-        if (f.Stars == 4) return !s.Spectral && s.SecondsLeftInZone >= 90;
+        // Starting a chase late isn't worth it; once its intuition is up, the time left is all that matters.
+        if (f.Stars == 4) return !s.Spectral && (s.IntuitionActive || s.SecondsLeftInZone >= 90);
         return false;
     }
 
     private TargetPlan? PlanChase(FishingSnapshot s, EvalContext c, bool uncaughtOnly, ISet<uint>? banned)
     {
+        // A chase given up on (requirements counted as met, no intuition came) is back once its intuition does come.
         var candidates = av.IntuitionFish(c)
-            .Where(f => !(banned?.Contains(f.ItemId) ?? false))
+            .Where(f => !(banned?.Contains(f.ItemId) ?? false) || s.IntuitionActive && c.IntuitionFor(f))
             .Where(f => uncaughtOnly ? !s.IsInFishLog(f.ItemId) : Wanted(s, f))
             .OrderBy(f => s.IsInFishLog(f.ItemId) ? 1 : 0)
             .ThenByDescending(f => f.Points)

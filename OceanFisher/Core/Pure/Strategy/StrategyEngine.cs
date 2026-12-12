@@ -152,7 +152,7 @@ public sealed class StrategyEngine : IFishingStrategy
     private Decision? SurfaceSlap(FishingSnapshot s, EvalContext c, TargetPlan? plan)
     {
         if (!s.IntuitionActive || plan is not { Chase: true, Building: false } || plan.First.IsMooch) return null;
-        if (!s.CanSurfaceSlap || !s.UsableActions.Contains(FishingIds.SurfaceSlap) || s.Gp < FishingIds.SurfaceSlapGp) return null;
+        if (!s.CanSurfaceSlap || s.SurfaceSlapActive || !s.UsableActions.Contains(FishingIds.SurfaceSlap) || s.Gp < FishingIds.SurfaceSlapGp) return null;
         if (LastFish(s) is not { } last || last.ItemId == plan.Target.ItemId) return null;
         // Its share of the bait's bites leaving the intuition fish out (the intuition boost would hide how often it bites).
         var p = ev.P(c with { IntuitionActive = false, IntuitionEarnedBy = null }, plan.First.BaitOrFishId, last);

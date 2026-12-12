@@ -139,6 +139,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private DateTime? resultsSeenAt;
     private DateTime? moochBlockedSince;
     private static readonly TimeSpan MoochGrace = TimeSpan.FromSeconds(1.5);
+    private (uint Id, DateTime Since)? actionBlocked;
     private (int Score, int Total, long Exp)? resultsRead;
     private DateTime lastClose;
     private DateTime? ashoreSince;
@@ -1032,6 +1033,20 @@ public sealed unsafe class VoyageRunner : IDisposable
                     if (result == ExecResult.Unavailable) CastBlocked(now);
                     else if (result == ExecResult.Issued) castBlockedSince = null;
                 }
+                if (action is UseFishingAction ua)
+                {
+                    // An ability the game keeps refusing (already in effect, or not allowed on this catch) must not
+                    // hold up the next cast: after a moment, leave it out until the next catch.
+                    if (result != ExecResult.Unavailable) actionBlocked = null;
+                    else if (actionBlocked?.Id != ua.ActionId) actionBlocked = (ua.ActionId, now);
+                    else if (actionBlocked.Value.Since + MoochGrace < now)
+                    {
+                        actionBlocked = null;
+                        reader.ActionRefused(ua.ActionId);
+                        DebugLog.Write("Action {Action} keeps being refused; going on without it until the next catch", ua.ActionId);
+                    }
+                }
+                else actionBlocked = null;
                 if (action is Mooch)
                 {
                     // Give the catch animation a moment, then cast with a bait instead of waiting out the opportunity.
