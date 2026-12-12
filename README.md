@@ -49,6 +49,10 @@ Set on the **Settings** tab (*Goal*):
   plays for points.
 - **Leveling**: points plus a flat bonus for every fish landed, for the experience.
 
+With Fisher's Intuition up (any goal), only the fish whose requirement earned it is chased: bites that can't be it
+(wrong tug, or outside its bite window) are let go at once, and a common fish that does get landed is Surface Slapped
+(200 GP) so it stops biting for the rest of the window.
+
 The *Double / Triple Hook minimum value* and *Chase blue fish in Points mode* settings apply to Points and Missing from
 fish log; Leveling ignores them (they are greyed out while it is selected). Every setting has a tooltip, also when it is
 greyed out.

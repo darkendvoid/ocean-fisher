@@ -326,6 +326,41 @@ public class ReviewFixTests
         var mizuhiki = Kit.Engine().NextAction(Kugane(new() { [Kit.Id("Silent Shark")] = 2 }).Build());
         Assert.Contains("Mizuhiki", mizuhiki.Why);
     }
+
+    private static Snap ShootingStarIntuition() => new()
+    {
+        Goal = Goal.MissingFish, Main = 243, Spectral = 244, Time = TimeOfDay.Day, CurrentBait = Kit.Ragworm,
+        Intuition = true, IntuitionLeft = 50, EarnedBy = new() { [Kit.Id("Elder Dinichthys")] = 1 },
+    };
+
+    [Fact]
+    public void Intuition_lets_go_of_bites_that_cant_be_the_target()
+    {
+        var engine = Kit.Engine();
+        var snap = ShootingStarIntuition();
+        Assert.Contains("Shooting Star", engine.NextAction(snap.Build()).Why);
+        // A ! at 8 s is Floefish or Tossed Dagger: Shooting Star is a !!! at 20-28 s.
+        Assert.Equal(HookKind.LetGo, engine.OnBite(snap.Build(), Tug.Weak, 8f, Kit.Ragworm).Kind);
+        Assert.Equal(HookKind.LetGo, engine.OnBite(snap.Build(), Tug.Ferocious, 6f, Kit.Ragworm).Kind);
+        Assert.NotEqual(HookKind.LetGo, engine.OnBite(snap.Build(), Tug.Ferocious, 23f, Kit.Ragworm).Kind);
+    }
+
+    [Fact]
+    public void Intuition_surface_slaps_a_common_competitor()
+    {
+        var snap = ShootingStarIntuition();
+        snap.Last = Kit.Id("Tossed Dagger");
+        snap.CanSlap = true;
+        var a = Kit.Engine().NextAction(snap.Build());
+        Assert.Equal(4595u, Assert.IsType<UseFishingAction>(a).ActionId);
+        // Not without the GP, and not without intuition.
+        snap.Gp = 150;
+        Assert.IsNotType<UseFishingAction>(Kit.Engine().NextAction(snap.Build()));
+        snap.Gp = 1000;
+        snap.Intuition = false;
+        snap.EarnedBy = null;
+        Assert.IsNotType<UseFishingAction>(Kit.Engine().NextAction(snap.Build()));
+    }
 }
 
 internal static class RouteScorerTestsAccess

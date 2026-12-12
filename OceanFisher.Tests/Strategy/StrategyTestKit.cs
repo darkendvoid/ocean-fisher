@@ -46,7 +46,7 @@ internal sealed class Snap
     public Dictionary<uint, int> Caught = new();
     public Dictionary<uint, int>? EarnedBy;
     public uint? Last;
-    public bool CanMooch, CanMooch2, CanIdentical, IdenticalActive;
+    public bool CanMooch, CanMooch2, CanIdentical, IdenticalActive, CanSlap;
     public int Stacks;
     public HashSet<uint> Logged = new();
     public List<Mission> Missions = new();
@@ -65,6 +65,7 @@ internal sealed class Snap
         if (Stacks >= 3) usable.Add(Kit.Thaliak);
         if (CanMooch) usable.Add(297);
         if (CanMooch2) usable.Add(268);
+        if (Level >= 71) usable.Add(4595);
         foreach (var id in Inventory.Keys.Where(k => k is 12669 or 6141 or 16911 or 1012669 or 1006141 or 1016911))
             usable.Add(id);
         var logged = Logged;
@@ -73,6 +74,7 @@ internal sealed class Snap
             CanIdentical, IdenticalActive, Stacks, usable, Missions, id => logged.Contains(id))
         {
             IntuitionEarnedBy = EarnedBy,
+            CanSurfaceSlap = CanSlap,
         };
     }
 }

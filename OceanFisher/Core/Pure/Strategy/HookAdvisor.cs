@@ -45,6 +45,13 @@ internal sealed class HookAdvisor
         return strict.Select(x => x with { P = x.P / sum }).OrderByDescending(x => x.P).ToArray();
     }
 
+    /// <summary>Whether a bite could be this fish: its tug, and its bite window with this bait (when the data has one).</summary>
+    private static bool CouldBe(FishInfo f, Tug tug, float t, uint castBait) =>
+        (tug == Tug.Unknown || f.Tug == tug) &&
+        (Availability.Option(f, castBait) is not { Bite: { } window } || window.Contains(t, WindowSlack));
+
+    private static string TabTug(Tug tug) => tug switch { Tug.Weak => "!", Tug.Strong => "!!", Tug.Ferocious => "!!!", _ => "bite" };
+
     public HookDecision Decide(FishingSnapshot s, EvalContext c, Tug tug, float t, uint castBait, TargetPlan? plan)
     {
         var cand = Candidates(s, c, tug, t, castBait);
@@ -52,6 +59,12 @@ internal sealed class HookAdvisor
         var top = cand[0].Fish;
         var likely = (uint?)top.ItemId;
         string Name() => cand.Count > 1 && cand[0].P < 0.9 ? $"{top.Name} likely ({cand[0].P:P0})" : top.Name;
+
+        // Fisher's Intuition is short: a bite that can't be the fish it's for (wrong tug, or outside its bite window) is
+        // let go at once. Hooking it costs several seconds and lands a fish we don't want.
+        if (s.IntuitionActive && plan is { Chase: true, Building: false } && !CouldBe(plan.Target, tug, t, castBait))
+            return new HookDecision(HookKind.LetGo,
+                $"Let go: {Name()} can't be {plan.Target.Name} ({TabTug(tug)} at {t:0} s) and intuition is running", likely);
 
         // The cast was part of a plan: the fish we wanted is a stepping stone or the target, keep it simple.
         if (plan != null && plan.First.BaitOrFishId == castBait &&

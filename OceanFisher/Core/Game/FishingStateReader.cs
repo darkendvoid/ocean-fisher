@@ -139,6 +139,7 @@ public sealed unsafe class FishingStateReader : IDisposable
             IsInFishLog)
         {
             IntuitionEarnedBy = earnedBy == null ? null : new Dictionary<uint, int>(earnedBy),
+            CanSurfaceSlap = handler != null && handler->CanSurfaceSlapPreviousCatch,
         };
     }
 

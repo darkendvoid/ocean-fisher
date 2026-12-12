@@ -103,6 +103,9 @@ public sealed class StrategyEngine : IFishingStrategy
 
         var plan = PlanFor(s, c);
 
+        // 1b. Surface Slap a fish that keeps getting in the way of the intuition fish.
+        if (SurfaceSlap(s, c, plan) is { } slap) return slap;
+
         // 2. Mooch: towards a target, or when mooching beats the best bait.
         if (plan is { First.IsMooch: true } && CanMooch(s))
             return new Decision(MoochAction(s, plan.Why), plan.Text);
@@ -138,6 +141,26 @@ public sealed class StrategyEngine : IFishingStrategy
         }
         return new Decision(CastWith(s, best.Bait, best.Why), best.Plan);
     }
+
+    /// <summary>
+    /// With Fisher's Intuition up and a catch that isn't the target, Surface Slap it when it is a likely bite with the
+    /// bait about to be cast: it then stops biting, and the target's share of bites grows for the rest of the window.
+    /// </summary>
+    private Decision? SurfaceSlap(FishingSnapshot s, EvalContext c, TargetPlan? plan)
+    {
+        if (!s.IntuitionActive || plan is not { Chase: true, Building: false } || plan.First.IsMooch) return null;
+        if (!s.CanSurfaceSlap || !s.UsableActions.Contains(FishingIds.SurfaceSlap) || s.Gp < FishingIds.SurfaceSlapGp) return null;
+        if (LastFish(s) is not { } last || last.ItemId == plan.Target.ItemId) return null;
+        // Its share of the bait's bites leaving the intuition fish out (the intuition boost would hide how often it bites).
+        var p = ev.P(c with { IntuitionActive = false, IntuitionEarnedBy = null }, plan.First.BaitOrFishId, last);
+        if (p < SurfaceSlapMinShare) return null;
+        return new Decision(new UseFishingAction(FishingIds.SurfaceSlap,
+                $"Surface Slap {last.Name} ({p:P0} of bites) while going for {plan.Target.Name}"),
+            $"Surface Slap {last.Name}");
+    }
+
+    /// <summary>Share of bites (with the planned bait) a caught fish needs before Surface Slap is worth its 200 GP.</summary>
+    private const double SurfaceSlapMinShare = 0.08;
 
     private bool CanMooch(FishingSnapshot s) => s.LastCatch != null && !s.IdenticalCastActive && (s.CanMooch || s.CanMooch2);
 

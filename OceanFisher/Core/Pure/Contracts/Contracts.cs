@@ -134,6 +134,9 @@ public sealed record FishingSnapshot(
     /// requirement earned it. Null when unknown (the plugin started with intuition already up).
     /// </summary>
     public IReadOnlyDictionary<uint, int>? IntuitionEarnedBy { get; init; }
+
+    /// <summary>Surface Slap can be used on the last catch (the game's flag; GP and level are checked separately).</summary>
+    public bool CanSurfaceSlap { get; init; }
 }
 
 public enum HookKind { Hook, DoubleHook, TripleHook, PrecisionHookset, PowerfulHookset, LetGo }

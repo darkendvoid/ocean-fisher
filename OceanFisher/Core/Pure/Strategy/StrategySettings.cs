@@ -42,10 +42,12 @@ internal static class FishingIds
     public const uint ThaliaksFavor = 26804;
     public const uint Mooch = 297;
     public const uint MoochII = 268;
+    public const uint SurfaceSlap = 4595;
 
     public const int DoubleHookGp = 400;
     public const int TripleHookGp = 700;
     public const int IdenticalCastGp = 350;
+    public const int SurfaceSlapGp = 200;
     public const int TripleHookLevel = 90;
 
     public const uint HqOffset = 1_000_000;
