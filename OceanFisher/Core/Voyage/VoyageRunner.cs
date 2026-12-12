@@ -140,6 +140,43 @@ public sealed unsafe class VoyageRunner : IDisposable
     private DateTime? moochBlockedSince;
     private static readonly TimeSpan MoochGrace = TimeSpan.FromSeconds(1.5);
     private (uint Id, DateTime Since)? actionBlocked;
+
+    // The game's UseAction call can say no for an ability it then performs anyway (Thaliak's Favor, Surface Slap):
+    // what it did is read back from the character (Angler's Art stacks spent, the ability's status) instead.
+    private (uint Id, string Name, DateTime At, int Stacks)? unconfirmed;
+    private static readonly TimeSpan ConfirmWindow = TimeSpan.FromSeconds(3);
+
+    private static string AbilityName(uint id) => id switch
+    {
+        Core.Game.FishingIds.ThaliaksFavor => "Thaliak's Favor",
+        Core.Game.FishingIds.SurfaceSlap => "Surface Slap",
+        Core.Game.FishingIds.IdenticalCast => "Identical Cast",
+        _ => $"Action {id}",
+    };
+
+    private void CheckUnconfirmed(FishingSnapshot snap, DateTime now)
+    {
+        if (unconfirmed is not { } u) return;
+        var took = u.Id switch
+        {
+            Core.Game.FishingIds.ThaliaksFavor => snap.AnglersArtStacks < u.Stacks,
+            Core.Game.FishingIds.SurfaceSlap => snap.SurfaceSlapActive,
+            Core.Game.FishingIds.IdenticalCast => snap.IdenticalCastActive,
+            _ => false,
+        };
+        if (took)
+        {
+            DebugLog.Write(u.Id == Core.Game.FishingIds.ThaliaksFavor
+                ? "Used {Name} (Angler's Art {Before} -> {After}, GP {Gp}/{MaxGp})"
+                : "Used {Name} (its status is up)", u.Name, u.Stacks, snap.AnglersArtStacks, snap.Gp, snap.MaxGp);
+            unconfirmed = null;
+        }
+        else if (now - u.At > ConfirmWindow)
+        {
+            DebugLog.Write("{Name} did not take effect", u.Name);
+            unconfirmed = null;
+        }
+    }
     private (int Score, int Total, long Exp)? resultsRead;
     private DateTime lastClose;
     private DateTime? ashoreSince;
@@ -987,6 +1024,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         if (snap == null) return;
         snap = snap with { Progress = BuildProgress() };
         Snapshot = snap;
+        CheckUnconfirmed(snap, now);
         if (config.StrategyKey() != strategyKey)
         {
             // A setting changed mid-stop: the engine is cheap to rebuild.
@@ -1026,6 +1064,15 @@ public sealed unsafe class VoyageRunner : IDisposable
                 var action = strategy.NextAction(snap);
                 var result = executor.Execute(action, now);
                 if (result == ExecResult.Issued) DebugLog.Write("{Action}: {Why}", action.GetType().Name, action.Why);
+                else if (result == ExecResult.Failed && action is UseFishingAction refused)
+                {
+                    // Checked against what the character shows over the next moments (see CheckUnconfirmed).
+                    if (unconfirmed?.Id != refused.ActionId)
+                    {
+                        unconfirmed = (refused.ActionId, AbilityName(refused.ActionId), now, snap.AnglersArtStacks);
+                        DebugLog.Write("{Name}: {Why}", AbilityName(refused.ActionId), refused.Why);
+                    }
+                }
                 else if (result is ExecResult.Unavailable or ExecResult.Failed)
                     DebugLog.Throttled($"fish-{action.GetType().Name}-{result}", "{Action} {Result}: {Why}", action.GetType().Name, result, action.Why);
                 if (action is Cast)
