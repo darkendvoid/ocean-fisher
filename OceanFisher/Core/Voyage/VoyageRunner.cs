@@ -679,8 +679,10 @@ public sealed unsafe class VoyageRunner : IDisposable
     private void TickHandOff(DateTime now)
     {
         TakeAutomator();
-        // Automator was paused in the middle of a craft or a node: close its windows first, like Automator does.
-        var blocker = windows.CloseCraftingAndGathering(now) ?? AutomatorBlocker() ?? readiness.Blocker(now);
+        // Automator 1.5.6+ reports "Pausing" while it finishes the gathering node in hand and closes its windows:
+        // closing anything under it then is what left the game stuck in its gathering state. Once it says Paused, close
+        // whatever is still open (an older Automator leaves that to us).
+        var blocker = AutomatorPausing() ?? windows.CloseCraftingAndGathering(now) ?? AutomatorBlocker() ?? readiness.Blocker(now);
         if (blocker == null)
         {
             Enter(VoyagePhase.Gearset, now);
@@ -692,6 +694,14 @@ public sealed unsafe class VoyageRunner : IDisposable
             ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= Voyage.BoardingEndUnix - TripSeconds
             : now - phaseSince > HandOffLimit;
         if (late) Abort($"The character never became free ({blocker}).");
+    }
+
+    /// <summary>Automator is still coming to rest after our pause (finishing a node, closing windows), or null.</summary>
+    private string? AutomatorPausing()
+    {
+        if (!holdsAutomator || automator.State != "Pausing") return null;
+        var status = automatorStatus.Read();
+        return status is { Length: > 0 } s ? $"Automator: {s}" : "Automator is pausing";
     }
 
     /// <summary>Automator holds itself paused while AutoRetainer works the character: that's not ours to take over.</summary>
