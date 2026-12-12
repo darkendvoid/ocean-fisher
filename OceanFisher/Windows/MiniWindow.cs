@@ -13,6 +13,7 @@ namespace OceanFisher.Windows;
 /// <summary>
 /// What the main window minimizes to: a small floating status panel with Start / Stop and Auto-join, and the
 /// voyage under way while one is (stop, timers, plan, points). The title bar button brings the main window back.
+/// Its size is fixed while running: the voyage and the status share one fixed slot.
 /// </summary>
 public sealed class MiniWindow : Window
 {
@@ -66,10 +67,15 @@ public sealed class MiniWindow : Window
         if (busy) ImGui.TextUnformatted(time);
         else ImGui.TextDisabled(time);
 
-        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
-        if (busy && plugin.Ocean.Aboard) VoyageOverlay.DrawVoyage(plugin);
-        else ImGui.TextDisabled(TabKit.StatusLine(plugin));
-        ImGui.PopTextWrapPos();
+        // One fixed slot for the voyage aboard and the status ashore, so boarding doesn't resize the window. The child
+        // pins the height even if a line (the stop's time-of-day icon) comes out a pixel taller than text.
+        var style = ImGui.GetStyle();
+        var slot = VoyageOverlay.FixedLines * ImGui.GetTextLineHeightWithSpacing() - style.ItemSpacing.Y;
+        using (ImRaii.Child("##miniVoyage", new Vector2(0, slot), false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoBackground))
+        {
+            if (busy && plugin.Ocean.Aboard) VoyageOverlay.DrawVoyage(plugin, fixedLines: true);
+            else Widgets.FixedLinesText(TabKit.StatusLine(plugin), VoyageOverlay.FixedLines);
+        }
 
         ImGui.Spacing();
         ControlButtons.Draw(plugin, 32f * ImGuiHelpers.GlobalScale);
@@ -85,11 +91,7 @@ public sealed class MiniWindow : Window
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Auto-join");
         TabKit.Tip("Join voyages by itself, voyage after voyage.\n" + plugin.Scheduler.AutoStatus);
-        if (auto && !busy)
-        {
-            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
-            ImGui.TextDisabled(plugin.Scheduler.AutoStatus);
-            ImGui.PopTextWrapPos();
-        }
+        // What auto-join is waiting for: one line, kept while a voyage runs so the window doesn't change size.
+        if (auto) Widgets.FixedLinesText(busy ? "" : plugin.Scheduler.AutoStatus, 1);
     }
 }

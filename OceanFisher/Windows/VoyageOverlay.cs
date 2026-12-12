@@ -28,8 +28,15 @@ public sealed class VoyageOverlay : Window
 
     public override void Draw() => DrawVoyage(plugin);
 
-    /// <summary>The voyage under way: stop and timers, the plan, GP, points and fish. Shared with the mini window.</summary>
-    public static void DrawVoyage(Plugin plugin)
+    /// <summary>Lines <see cref="DrawVoyage"/> takes with <c>fixedLines</c>: stop, timers, two of plan, points.</summary>
+    public const int FixedLines = 5;
+
+    /// <summary>
+    /// The voyage under way: stop and timers, the plan, GP, points and fish. Shared with the mini window, which passes
+    /// <paramref name="fixedLines"/> so it always takes <see cref="FixedLines"/> lines: the timer line keeps its space
+    /// between stops and the plan gets exactly two lines.
+    /// </summary>
+    public static void DrawVoyage(Plugin plugin, bool fixedLines = false)
     {
         var o = plugin.Ocean;
         var runner = plugin.Runner;
@@ -43,9 +50,16 @@ public sealed class VoyageOverlay : Window
                 if (o.Spectral) text += $"   Spectral: {TabKit.Clock(o.SecondsLeftInSpectral(DateTime.Now))}";
                 ImGui.TextColored(o.Spectral ? Theme.Accent : Theme.TextDim, text);
             }
+            else if (fixedLines) BlankLine();
+        }
+        else if (fixedLines)
+        {
+            Widgets.FixedLinesText(runner.PhaseName, 1, dimmed: false);
+            BlankLine();
         }
         else ImGui.TextUnformatted(runner.PhaseName);
-        if (runner.Plan.Length > 0)
+        if (fixedLines) Widgets.FixedLinesText(runner.Plan, 2, dimmed: false);
+        else if (runner.Plan.Length > 0)
         {
             ImGui.PushTextWrapPos(ImGui.GetFontSize() * 24f);
             ImGui.TextUnformatted(runner.Plan);
@@ -54,4 +68,6 @@ public sealed class VoyageOverlay : Window
         var gp = runner.Snapshot is { } s ? $"GP {s.Gp}/{s.MaxGp}   " : "";
         ImGui.TextColored(Theme.TextDim, $"{gp}Points {stats.Points:N0}   Fish {stats.Catches}");
     }
+
+    private static void BlankLine() => ImGui.Dummy(new Vector2(0, ImGui.GetTextLineHeight()));
 }
