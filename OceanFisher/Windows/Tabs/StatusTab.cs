@@ -41,7 +41,7 @@ internal sealed class StatusTab
     private static void DrawState(VoyageRunner runner)
     {
         var busy = runner.IsBusy;
-        Widgets.StatusDot(runner.Paused ? Theme.Warning : busy ? Theme.Accent : Theme.Idle, busy && !runner.Paused);
+        Widgets.StatusDot(Widgets.StateColor(runner.State), runner.State == RunState.Running);
         ImGui.SameLine();
         if (runner.Paused) ImGui.TextColored(Theme.Warning, $"Paused ({runner.PhaseName})");
         else ImGui.TextUnformatted(runner.PhaseName);

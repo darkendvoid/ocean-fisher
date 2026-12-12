@@ -194,6 +194,9 @@ public sealed unsafe class VoyageRunner : IDisposable
     /// </summary>
     public bool Paused { get; private set; }
 
+    /// <summary>Stopped (idle), Running or Paused, for the state colour in the windows.</summary>
+    public RunState State => !IsBusy ? RunState.Stopped : Paused ? RunState.Paused : RunState.Running;
+
     /// <summary>Pausing is only possible aboard, between boarding and the results: before that a hold could miss the ship.</summary>
     public bool CanPause => phase is >= VoyagePhase.Aboard and <= VoyagePhase.FishZone;
 

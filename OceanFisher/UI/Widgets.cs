@@ -167,6 +167,20 @@ public static class Widgets
         }
     }
 
+    public static Vector4 StateColor(RunState state) => state switch
+    {
+        RunState.Running => Theme.Success,
+        RunState.Paused => Theme.Warning,
+        _ => Theme.Idle,
+    };
+
+    public static string StateLabel(RunState state) => state switch
+    {
+        RunState.Running => "Running",
+        RunState.Paused => "Paused",
+        _ => "Stopped",
+    };
+
     public static Vector4 LevelColor(LogLevel level) => level switch
     {
         LogLevel.Success => Theme.Success,

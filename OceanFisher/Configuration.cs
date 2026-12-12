@@ -83,7 +83,6 @@ public sealed class Configuration : IPluginConfiguration
 
     /// <summary>The main window was minimized to the small floating status window.</summary>
     public bool MainWindowMinimized { get; set; }
-    public bool MainWindowCollapsed { get; set; }
 
     /// <summary>Points and yields observed in play, by fish item id.</summary>
     public Dictionary<uint, LearnedFishEntry> LearnedFish { get; set; } = new();

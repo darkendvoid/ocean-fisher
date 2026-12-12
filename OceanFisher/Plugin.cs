@@ -108,21 +108,20 @@ public sealed class Plugin : IDalamudPlugin
             mainWindow = new MainWindow(this);
             overlay = new VoyageOverlay(this);
             miniWindow = new MiniWindow(this) { IsOpen = Configuration.MainWindowMinimized };
-            if (miniWindow.IsOpen) mainWindow.IsOpen = false;
             windowSystem.AddWindow(mainWindow);
             windowSystem.AddWindow(overlay);
             windowSystem.AddWindow(miniWindow);
 
             var help = new CommandInfo(OnCommand)
             {
-                HelpMessage = "Open Ocean Fisher. Subcommands: go, stop, pause, fish, auto on|off, help.",
+                HelpMessage = "Open or close Ocean Fisher. Subcommands: go, stop, pause, fish, auto on|off, help.",
             };
             CommandManager.AddHandler(CommandName, help);
             CommandManager.AddHandler(CommandAlias, new CommandInfo(OnCommand) { HelpMessage = help.HelpMessage });
 
             PluginInterface.UiBuilder.Draw += windowSystem.Draw;
             PluginInterface.UiBuilder.OpenMainUi += OpenMainWindow;
-            PluginInterface.UiBuilder.OpenConfigUi += OpenMainWindow;
+            PluginInterface.UiBuilder.OpenConfigUi += OpenSettings;
             // The fishing hooks go live last: nothing above can act on a catch before the rest is wired up.
             if (!Hooks.Enable()) Activity.Add(LogLevel.Error, "The fishing hooks couldn't be set up: fishing can't be automated. See /xllog.");
             Framework.Update += OnUpdate;
@@ -136,12 +135,38 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    public void SaveConfig() => Configuration.Save();
+    public void SaveConfig()
+    {
+        saveAt = null;
+        Configuration.Save();
+    }
 
+    /// <summary>
+    /// Saves once the setting has stopped changing for a moment: for number boxes, which change with every key typed.
+    /// </summary>
+    public void SaveConfigSoon() => saveAt = DateTime.UtcNow + SaveDelay;
+
+    private static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(1);
+    private DateTime? saveAt;
+
+    private void SaveWhenQuiet()
+    {
+        if (saveAt is { } at && DateTime.UtcNow >= at) SaveConfig();
+    }
+
+    /// <summary>The installer's Open button: open the main window (bringing it back if minimized) and in front.</summary>
     public void OpenMainWindow()
     {
         if (Configuration.MainWindowMinimized) RestoreMainWindow();
-        else mainWindow.IsOpen = true;
+        mainWindow.IsOpen = true;
+        mainWindow.BringToFront();
+    }
+
+    /// <summary>The installer's Settings button: the main window on its Settings tab.</summary>
+    public void OpenSettings()
+    {
+        if (Configuration.MainWindowMinimized) RestoreMainWindow();
+        mainWindow.OpenSettings();
     }
 
     /// <summary>The command without arguments: open (or bring back from minimized) or close the main window.</summary>
@@ -263,6 +288,7 @@ public sealed class Plugin : IDalamudPlugin
             Scheduler.Update(now);
             if (Runner.IsBusy && Configuration.PreventAfk) antiAfk.Tick(now);
             UpdateOverlay();
+            SaveWhenQuiet();
         }
         catch (Exception ex)
         {
@@ -300,10 +326,11 @@ public sealed class Plugin : IDalamudPlugin
                 if (StartNext(out _)) ChatGui.Print("Starting.", ChatTag);
                 break;
             case "stop":
-                ChatGui.Print(StopVoyage() ? "Stopping." : "No voyage is under way.", ChatTag);
+                if (StopVoyage()) ChatGui.Print("Stopping.", ChatTag);
+                else ChatGui.PrintError("No voyage is under way.", ChatTag);
                 break;
             case "pause":
-                if (!Runner.Paused && !Runner.CanPause) ChatGui.Print("Pausing is only possible aboard a voyage the plugin is fishing.", ChatTag);
+                if (!Runner.Paused && !Runner.CanPause) ChatGui.PrintError("Pausing is only possible aboard a voyage the plugin is fishing.", ChatTag);
                 else ChatGui.Print(Runner.TogglePause() ? "Paused." : "Resumed.", ChatTag);
                 break;
             case "fish":
@@ -325,7 +352,7 @@ public sealed class Plugin : IDalamudPlugin
                               "pause: pause or resume fishing aboard. fish: fish the voyage you boarded by hand. auto on|off: join voyages automatically.", ChatTag);
                 break;
             default:
-                ToggleMainWindow();
+                ChatGui.PrintError($"Unknown option \"{parts[0]}\". Use {CommandName}, or {CommandName} go | stop | pause | fish | auto on|off | help.", ChatTag);
                 break;
         }
     }
@@ -364,7 +391,12 @@ public sealed class Plugin : IDalamudPlugin
         {
             PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
             PluginInterface.UiBuilder.OpenMainUi -= OpenMainWindow;
-            PluginInterface.UiBuilder.OpenConfigUi -= OpenMainWindow;
+            PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
+        });
+        // A change still waiting to be saved isn't lost on unload.
+        Step("settings", () =>
+        {
+            if (saveAt != null) SaveConfig();
         });
         Step("commands", () =>
         {

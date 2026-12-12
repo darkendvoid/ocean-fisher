@@ -53,13 +53,13 @@ public sealed class MiniWindow : Window
     {
         var runner = plugin.Runner;
         var busy = runner.IsBusy;
-        var color = runner.Paused ? Theme.Warning : busy ? Theme.Accent : Theme.Idle;
+        var color = Widgets.StateColor(runner.State);
 
         // State and elapsed time, as in Automator's floating window.
-        Widgets.StatusDot(color, pulse: busy && !runner.Paused);
+        Widgets.StatusDot(color, pulse: runner.State == Core.RunState.Running);
         ImGui.SameLine();
         ImGui.AlignTextToFramePadding();
-        ImGui.TextColored(color, runner.Paused ? "Paused" : runner.PhaseName);
+        ImGui.TextColored(color, TabKit.StateLabel(plugin));
         var time = busy ? Widgets.FormatElapsed(DateTime.Now - runner.Stats.StartedAt) : "00:00:00";
         ImGui.SameLine(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(time).X);
         ImGui.AlignTextToFramePadding();
@@ -68,10 +68,7 @@ public sealed class MiniWindow : Window
 
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
         if (busy && plugin.Ocean.Aboard) VoyageOverlay.DrawVoyage(plugin);
-        else if (busy) ImGui.TextDisabled(runner.Status);
-        else if (plugin.Scheduler.NextPick is { } next)
-            ImGui.TextDisabled($"Next: {next.Route.Name}, boarding {TabKit.Local(next.BoardingStartUnix, "HH:mm")} ({TabKit.Until(next.BoardingStartUnix)})");
-        else ImGui.TextDisabled("No suitable voyage is open or coming up.");
+        else ImGui.TextDisabled(TabKit.StatusLine(plugin));
         ImGui.PopTextWrapPos();
 
         ImGui.Spacing();

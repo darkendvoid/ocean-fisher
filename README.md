@@ -54,8 +54,8 @@ With Fisher's Intuition up (any goal), only the fish whose requirement earned it
 (200 GP) so it stops biting for the rest of the window.
 
 The *Double / Triple Hook minimum value* and *Chase blue fish in Points mode* settings apply to Points and Missing from
-fish log; Leveling ignores them (they are greyed out while it is selected). Every setting has a tooltip, also when it is
-greyed out.
+fish log; Leveling ignores them (they are greyed out while it is selected). Every setting has a (?) explaining it, also
+when it is greyed out. Number boxes are saved a second after you stop typing.
 
 ## The voyage flow
 
@@ -87,7 +87,9 @@ railing it walks back, and says so in the Activity log.
 
 ## Windows
 
-**Main window** (`/oceanfisher`):
+**Main window** (`/oceanfisher`): a header with the state (green while running, amber while paused, grey while idle),
+the run time and the status, or the next voyage while idle, then the tabs. Open, closed or minimized, it comes back the
+way it was left when the plugin loads, without taking keyboard focus.
 
 - **Status**: the phase, **Start** / **Stop**, the **Auto-join** switch, the voyage under way (stop, time left, spectral
   current, points, fish landed, missions with progress, the strategy's current plan) or the next voyage, and the
@@ -100,7 +102,8 @@ railing it walks back, and says so in the Activity log.
 - **Fish**: pick a route (it switches to the voyage's route when one starts, and marks the stop you are at); per stop (normal water and spectral current) every fish with stars, bait, tug, bite window,
   points, whether it is in your fish log, and a **Keep** checkbox (kept fish are never desynthesized; legendary fish are
   always kept and shown locked). Estimated points are dimmed with a `~` (hover: "Estimated — learned in play").
-- **Settings**: every option, grouped, each with a tooltip (below).
+- **Settings**: every option, grouped, each with a (?) explaining it (below). The plugin installer's Settings button
+  opens this tab.
 - **About**: what it does, commands and credits.
 
 **Pause** (aboard only, between boarding and the results): nothing is cast, hooked or walked until Resume, so you can
@@ -111,8 +114,11 @@ timer, the plan, GP and points. Closing it with its X keeps it closed for that v
 
 **Mini window**: the main window's minimize button (title bar) swaps it for a small floating status window: the phase
 and run time, the next voyage, Start / Pause / Stop and Auto-join, and while a voyage is under way its stop, timers, plan, GP and points
-(the overlay stays hidden meanwhile). Its restore button, `/oceanfisher` or the plugin installer bring the full window
-back; it stays minimized across reloads.
+(the overlay stays hidden meanwhile). Its restore button, `/oceanfisher` or the plugin installer's Open and Settings
+buttons bring the full window back; it stays minimized across reloads. Its close button closes it without bringing the
+main window back.
+
+The windows follow the shared [plugin style guide](https://git.lab.coylebox.net/acoyle/plugin-template/src/branch/main/STYLE_GUIDE.md).
 
 ## Settings
 
@@ -140,13 +146,13 @@ back; it stays minimized across reloads.
 
 | Command | What it does |
 | --- | --- |
-| `/oceanfisher` (`/ofish`) | open or close the main window |
+| `/oceanfisher` (`/ofish`) | open or close the main window (brings it back if minimized) |
 | `/oceanfisher go` | start the next voyage now (waits at the dock if boarding hasn't opened); aboard, fishes from there |
 | `/oceanfisher stop` | stop, close the NPC windows and hand everything back |
 | `/oceanfisher pause` | pause or resume the fishing aboard (fish by hand meanwhile) |
 | `/oceanfisher fish` | the on-deck part only, for a voyage you boarded yourself |
 | `/oceanfisher auto on` / `off` | join voyages automatically (no argument toggles) |
-| `/oceanfisher help` | list the commands |
+| `/oceanfisher help` | list the commands (an unknown option says so and lists them too) |
 
 ## IPC for other plugins
 

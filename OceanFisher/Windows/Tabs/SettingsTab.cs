@@ -9,7 +9,10 @@ using OceanFisher.UI;
 
 namespace OceanFisher.Windows.Tabs;
 
-/// <summary>Settings: every option, grouped, each with a tooltip. Saved the moment it changes.</summary>
+/// <summary>
+/// Settings: every option, in groups laid out as cards, each with a (?) explaining it. Saved the moment it changes;
+/// number boxes once they stop changing.
+/// </summary>
 internal sealed class SettingsTab
 {
     private readonly Plugin plugin;
@@ -58,7 +61,7 @@ internal sealed class SettingsTab
                 "How many minutes before boarding opens auto-join starts: the hand-off, the Fisher gearset, the trip to Limsa and bait shopping all take time."))
         {
             C.LeadMinutes = lead;
-            Save();
+            SaveSoon();
         }
     }
 
@@ -88,7 +91,7 @@ internal sealed class SettingsTab
             if (Int("Special bait stock", ref target, 0, 999, "Buy each special bait up to this many."))
             {
                 C.SpecialBaitTarget = target;
-                Save();
+                SaveSoon();
             }
         }
     }
@@ -112,14 +115,14 @@ internal sealed class SettingsTab
                     "A Triple Hook is only used when the expected points of the bite (points x fish yielded) reach this value." + levelingNote))
             {
                 C.TripleHookMinValue = triple;
-                Save();
+                SaveSoon();
             }
             var dbl = C.DoubleHookMinValue;
             if (Int("Double Hook minimum value", ref dbl, 0, 5000,
                     "A Double Hook is only used when the expected points of the bite reach this value." + levelingNote))
             {
                 C.DoubleHookMinValue = dbl;
-                Save();
+                SaveSoon();
             }
         }
     }
@@ -134,11 +137,11 @@ internal sealed class SettingsTab
                 "How long the end-of-voyage results window stays up before Ocean Fisher closes it and carries on (0 closes it at once)."))
         {
             C.ResultsSeconds = results;
-            Save();
+            SaveSoon();
         }
         ImGui.Spacing();
         ImGui.TextDisabled("Never desynthesize");
-        TabKit.Tip("Fish to keep. Tick \"Keep\" on a fish in the Fish tab to add it; remove it here or there. Legendary fish are always kept.");
+        Widgets.HelpMarker("Fish to keep. Tick \"Keep\" on a fish in the Fish tab to add it; remove it here or there. Legendary fish are always kept.");
         if (C.KeepItemIds.Count == 0)
         {
             ImGui.TextDisabled("Nothing on the keep list. Tick Keep on a fish in the Fish tab.");
@@ -165,11 +168,11 @@ internal sealed class SettingsTab
                                                  "inactivity timer at zero so you don't get the 5-minute AFK warning or get removed for inactivity.",
             C.PreventAfk, v => C.PreventAfk = v);
         Toggle("Show the voyage overlay", "A small window while aboard: the stop, spectral timer, the plan, GP and points.", C.ShowOverlay, v => C.ShowOverlay = v);
-        Toggle("Debug logging", "Write extra detail (every decision, phase changes, problems talking to other plugins) to the Dalamud log (/xllog), marked [Debug]. " +
+        Toggle("Debug Logging", "Write extra detail (every decision, phase changes, problems talking to other plugins) to the Dalamud log (/xllog), marked [Debug]. " +
                                  "Turn it on when reporting a problem and send dalamud.log.", C.DebugLogging, v => C.DebugLogging = v);
         ImGui.Spacing();
         ImGui.TextUnformatted($"Learned fish: {C.LearnedFish.Count}");
-        TabKit.Tip("Points and Double / Triple Hook yields observed in play for fish the data has no numbers for (the Thavnairian coast). " +
+        Widgets.HelpMarker("Points and Double / Triple Hook yields observed in play for fish the data has no numbers for (the Thavnairian coast). " +
                    "They replace the estimates and are kept between sessions.");
         using (ImRaii.Disabled(C.LearnedFish.Count == 0))
         {
@@ -187,25 +190,24 @@ internal sealed class SettingsTab
 
     private void Save() => plugin.SaveConfig();
 
+    private void SaveSoon() => plugin.SaveConfigSoon();
+
     private void Toggle(string label, string tip, bool value, Action<bool> set)
     {
         var v = value;
-        if (Widgets.ToggleSwitch($"##{label}", ref v))
+        if (ImGui.Checkbox(label, ref v))
         {
             set(v);
             Save();
         }
-        TabKit.Tip(tip);
-        ImGui.SameLine();
-        ImGui.TextUnformatted(label);
-        TabKit.Tip(tip);
+        Widgets.HelpMarker(tip);
     }
 
     private static bool Combo(string label, ref int value, string[] options, string tip)
     {
         var changed = false;
         ImGui.TextUnformatted(label);
-        TabKit.Tip(tip);
+        Widgets.HelpMarker(tip);
         ImGui.SetNextItemWidth(-1f);
         using (var combo = ImRaii.Combo($"##{label}", options[Math.Clamp(value, 0, options.Length - 1)]))
         {
@@ -219,7 +221,6 @@ internal sealed class SettingsTab
                 }
             }
         }
-        TabKit.Tip(tip);
         return changed;
     }
 
@@ -228,7 +229,7 @@ internal sealed class SettingsTab
         ImGui.SetNextItemWidth(110f * ImGuiHelpers.GlobalScale);
         var v = value;
         var edited = ImGui.InputInt($"{label}##{label}", ref v, 0);
-        TabKit.Tip(tip);
+        Widgets.HelpMarker(tip);
         if (!edited) return false;
         v = Math.Clamp(v, min, max);
         if (v == value) return false;
@@ -242,7 +243,7 @@ internal sealed class SettingsTab
         if (Int($"{name} stock", ref v, 0, 999, $"Buy {name} up to this many before each voyage (0 = don't buy it)."))
         {
             set(v);
-            Save();
+            SaveSoon();
         }
     }
 }

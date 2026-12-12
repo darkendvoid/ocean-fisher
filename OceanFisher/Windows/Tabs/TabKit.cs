@@ -21,6 +21,20 @@ internal static class TabKit
         ImGui.PopTextWrapPos();
     }
 
+    /// <summary>
+    /// The status line for the header and the mini window: what the run is doing, or while idle the next voyage.
+    /// </summary>
+    public static string StatusLine(Plugin plugin)
+    {
+        if (plugin.Runner.IsBusy) return plugin.Runner.Status;
+        if (plugin.Scheduler.NextPick is { } next)
+            return $"Next: {next.Route.Name}, boarding {Local(next.BoardingStartUnix, "HH:mm")} ({Until(next.BoardingStartUnix)})";
+        return "No suitable voyage is open or coming up.";
+    }
+
+    /// <summary>The state label: the phase while a voyage is under way ("Paused" while paused).</summary>
+    public static string StateLabel(Plugin plugin) => plugin.Runner.Paused ? "Paused" : plugin.Runner.PhaseName;
+
     public static string TimeName(TimeOfDay t) => t switch
     {
         TimeOfDay.Day => "Day",
