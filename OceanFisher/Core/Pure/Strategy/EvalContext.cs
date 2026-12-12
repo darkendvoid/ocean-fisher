@@ -48,6 +48,6 @@ internal sealed record EvalContext(
         s.Missions,
         s.IsInFishLog,
         s.Progress,
-        s.Spectral && s.SecondsLeftInSpectral > 0 ? s.SecondsLeftInSpectral : s.SecondsLeftInZone,
+        s.Spectral ? s.SecondsLeftInSpectral : s.SecondsLeftInZone,
         IntuitionEarnedBy: s.IntuitionActive ? s.IntuitionEarnedBy : null);
 }

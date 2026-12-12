@@ -304,7 +304,11 @@ public sealed unsafe class FishingExecutor : IDisposable
         var mooch = manager->GetActionStatus(ActionType.Action, FishingIds.Mooch);
         if (mooch == 0) return UseAction(FishingIds.Mooch, now, "Mooch", cast: true, moochFish: lastCaughtItem);
         var mooch2 = manager->GetActionStatus(ActionType.Action, FishingIds.MoochII);
-        if (mooch2 == 0) return UseAction(FishingIds.MoochII, now, "Mooch II", cast: true, moochFish: lastCaughtItem);
+        if (mooch2 == 0)
+        {
+            DebugLog.Write("Mooch refused (status {Status}); using Mooch II", mooch);
+            return UseAction(FishingIds.MoochII, now, "Mooch II", cast: true, moochFish: lastCaughtItem);
+        }
         var h = FishingStateReader.Handler();
         LastMoochRefusal = h == null
             ? $"Mooch status {mooch}, Mooch II status {mooch2}, no fishing handler"

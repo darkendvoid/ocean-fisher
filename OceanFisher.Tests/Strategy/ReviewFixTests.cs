@@ -361,6 +361,22 @@ public class ReviewFixTests
         snap.EarnedBy = null;
         Assert.IsNotType<UseFishingAction>(Kit.Engine().NextAction(snap.Build()));
     }
+
+    [Fact]
+    public void A_spectral_current_about_to_end_is_not_planned_with_the_whole_stop()
+    {
+        // Seafaring Toad needs three Beatific Visions then Pill Bug: not in the 10 s a current past its estimate is given.
+        var snap = new Snap { Goal = Goal.MissingFish, Main = 248, Spectral = 249, Time = TimeOfDay.Day, ZoneLeft = 230 }
+            .Spectralize(10).With(2587, 20);
+        var toad = Kit.Id("Seafaring Toad");
+        void LogAllBut(Snap x) { foreach (var f in Kit.Db.FishAt(249).Concat(Kit.Db.FishAt(248))) if (f.ItemId != toad) x.Logged.Add(f.ItemId); }
+        LogAllBut(snap);
+        Assert.DoesNotContain("Seafaring Toad", Kit.Engine().NextAction(snap.Build()).Why);
+        var early = new Snap { Goal = Goal.MissingFish, Main = 248, Spectral = 249, Time = TimeOfDay.Day, ZoneLeft = 230 }
+            .Spectralize(200).With(2587, 20);
+        LogAllBut(early);
+        Assert.Contains("Seafaring Toad", Kit.Engine().NextAction(early.Build()).Why);
+    }
 }
 
 internal static class RouteScorerTestsAccess

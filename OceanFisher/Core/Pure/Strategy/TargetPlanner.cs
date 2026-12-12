@@ -96,7 +96,7 @@ internal sealed class TargetPlanner
         if (s.IntuitionActive) candidates = candidates.Where(c.IntuitionFor).ToArray();
         if (candidates.Length == 0) return null;
 
-        var budget = s.Spectral && s.SecondsLeftInSpectral > 0 ? s.SecondsLeftInSpectral : s.SecondsLeftInZone;
+        var budget = s.Spectral ? s.SecondsLeftInSpectral : s.SecondsLeftInZone;
         var active = c.WithIntuition();
 
         foreach (var f in candidates)

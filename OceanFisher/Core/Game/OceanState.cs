@@ -74,14 +74,22 @@ public sealed unsafe class OceanState
         }
     }
 
-    /// <summary>Estimated seconds left of the spectral current (0 when none): about 120 s from its start, capped at the zone's end.</summary>
+    /// <summary>
+    /// Estimated seconds left of the spectral current (0 when none): about 120 s from its start, capped at the zone's
+    /// end. A current can run longer than that (time carried over from an earlier stop): once the estimate has run out
+    /// while the current is still on, it's taken to be about to end, never as over (which read as "no current" and
+    /// let a chase plan with the whole stop's time).
+    /// </summary>
     public float SecondsLeftInSpectral(DateTime now)
     {
         if (!Spectral || SpectralStart is not { } start) return 0;
         // Seen mid-current: it could be nearly over, so assume at most a minute is left.
         var left = SpectralStartKnown ? SpectralSeconds - (float)(now - start).TotalSeconds : Math.Min(60f, SpectralSeconds - (float)(now - start).TotalSeconds);
-        return Math.Max(0f, Math.Min(left, SecondsLeftInZone));
+        return Math.Max(Math.Min(SpectralOverrunSeconds, SecondsLeftInZone), Math.Min(left, SecondsLeftInZone));
     }
+
+    /// <summary>What is assumed left of a spectral current that has outlasted its estimate.</summary>
+    private const float SpectralOverrunSeconds = 10f;
 
     /// <summary>The route the voyage is on, from the game tables.</summary>
     public RouteInfo? Route => gameData.Route(RouteId);

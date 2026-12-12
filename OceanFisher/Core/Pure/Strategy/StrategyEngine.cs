@@ -73,7 +73,7 @@ public sealed class StrategyEngine : IFishingStrategy
     public string Describe(FishingSnapshot s)
     {
         var d = Decide(s);
-        var left = s.Spectral && s.SecondsLeftInSpectral > 0 ? s.SecondsLeftInSpectral : s.SecondsLeftInZone;
+        var left = s.Spectral ? s.SecondsLeftInSpectral : s.SecondsLeftInZone;
         var t = TimeSpan.FromSeconds(Math.Max(0, Math.Round(left)));
         return $"{(s.Spectral ? "Spectral" : "Normal")} · {d.Plan} · {(int)t.TotalMinutes}:{t.Seconds:00} left";
     }
