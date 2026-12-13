@@ -1280,7 +1280,9 @@ public sealed unsafe class VoyageRunner : IDisposable
         {
             try
             {
-                if (automator.TryResume()) Info("Resumed Automator.");
+                // Stopped by hand while we held it (from its window, say): leave it stopped, that was the user's call.
+                if (automator.State == "Idle") Info("Automator was stopped during the voyage, so it stays stopped.");
+                else if (automator.TryResume()) Info("Resumed Automator.");
                 else Warn("Couldn't resume Automator; resume it yourself.");
             }
             catch (Exception ex)
