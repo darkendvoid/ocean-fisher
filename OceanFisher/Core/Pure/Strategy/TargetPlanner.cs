@@ -147,7 +147,7 @@ internal sealed class TargetPlanner
 
             return new TargetPlan(f, true, needs.Count > 0, first, total,
                 needs.Count > 0 ? $"Chase {f.Name}: {string.Join(", ", needs)} ({Via(first)})" : $"Chase {f.Name} ({Via(first)})",
-                $"Chasing {kind} {f.Name}: needs {string.Join(", ", needs)}; about {total:0} s of fishing, {budget:0} s left");
+                $"Chasing {kind} {f.Name}: {(needs.Count > 0 ? "needs " + string.Join(", ", needs) : "intuition earned, waiting for it")}; about {total:0} s of fishing, {budget:0} s left");
         }
         return null;
     }

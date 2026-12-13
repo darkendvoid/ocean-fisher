@@ -17,13 +17,8 @@ public sealed record LearnedPoints(uint ItemId, int Points, int Landed);
 /// </summary>
 public sealed unsafe class OceanState
 {
-    /// <summary>How long a spectral current lasts, about, unless the zone ends first.</summary>
-    public const float SpectralSeconds = 120f;
-
     private readonly LuminaGameData gameData;
-    private bool wasSpectral;
-    private bool observedInactive;
-    private int lastZone = -1;
+    private readonly SpectralClock clock = new();
 
     public OceanState(LuminaGameData gameData) => this.gameData = gameData;
 
@@ -54,15 +49,6 @@ public sealed unsafe class OceanState
 
     public uint WeatherId => Ocean is var o && o != null ? o->WeatherId : 0;
 
-    /// <summary>When we saw the current spectral current begin (null when none).</summary>
-    public DateTime? SpectralStart { get; private set; }
-
-    /// <summary>
-    /// True when we saw the current begin (inactive, then active, in this zone). False when it was already on when
-    /// we first looked (plugin loaded or started mid-current): its start, and so its end, are only a guess.
-    /// </summary>
-    public bool SpectralStartKnown { get; private set; }
-
     /// <summary>Seconds left in this zone: the director's time left minus its time offset, never negative.</summary>
     public float SecondsLeftInZone
     {
@@ -75,21 +61,10 @@ public sealed unsafe class OceanState
     }
 
     /// <summary>
-    /// Estimated seconds left of the spectral current (0 when none): about 120 s from its start, capped at the zone's
-    /// end. A current can run longer than that (time carried over from an earlier stop): once the estimate has run out
-    /// while the current is still on, it's taken to be about to end, never as over (which read as "no current" and
-    /// let a chase plan with the whole stop's time).
+    /// Estimated seconds left of the spectral current (0 when none): 2 minutes from its start, 3 when the stop before
+    /// had none or carried time over, and never past the stop's last 30 s (see <see cref="SpectralClock"/>).
     /// </summary>
-    public float SecondsLeftInSpectral(DateTime now)
-    {
-        if (!Spectral || SpectralStart is not { } start) return 0;
-        // Seen mid-current: it could be nearly over, so assume at most a minute is left.
-        var left = SpectralStartKnown ? SpectralSeconds - (float)(now - start).TotalSeconds : Math.Min(60f, SpectralSeconds - (float)(now - start).TotalSeconds);
-        return Math.Max(Math.Min(SpectralOverrunSeconds, SecondsLeftInZone), Math.Min(left, SecondsLeftInZone));
-    }
-
-    /// <summary>What is assumed left of a spectral current that has outlasted its estimate.</summary>
-    private const float SpectralOverrunSeconds = 10f;
+    public float SecondsLeftInSpectral(DateTime now) => clock.SecondsLeft(now, Spectral, SecondsLeftInZone);
 
     /// <summary>The route the voyage is on, from the game tables.</summary>
     public RouteInfo? Route => gameData.Route(RouteId);
@@ -105,41 +80,17 @@ public sealed unsafe class OceanState
         }
     }
 
-    /// <summary>Tracks the spectral current's start and resets it when the zone changes.</summary>
+    /// <summary>Tracks the spectral current's start and expected length across the voyage's stops.</summary>
     public void Update(DateTime now)
     {
         var o = Ocean;
         if (o == null)
         {
-            wasSpectral = false;
-            observedInactive = false;
-            SpectralStartKnown = false;
-            SpectralStart = null;
-            lastZone = -1;
+            clock.Ashore();
             return;
         }
-        var zone = (int)o->CurrentZone;
-        if (zone != lastZone)
-        {
-            lastZone = zone;
-            wasSpectral = false;
-            observedInactive = false;
-            SpectralStartKnown = false;
-            SpectralStart = null;
-        }
-        var spectral = o->SpectralCurrentActive;
-        if (spectral && !wasSpectral)
-        {
-            SpectralStart = now;
-            SpectralStartKnown = observedInactive;
-        }
-        else if (!spectral)
-        {
-            SpectralStart = null;
-            SpectralStartKnown = false;
-            observedInactive = true;
-        }
-        wasSpectral = spectral;
+        clock.Update(now, (int)o->CurrentZone, o->SpectralCurrentActive, SecondsLeftInZone);
+        if (clock.Event is { } e) DebugLog.Write("{Event}", e);
     }
 
     /// <summary>The voyage's three missions (those the game gave us in English text we understand).</summary>
