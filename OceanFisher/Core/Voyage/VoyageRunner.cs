@@ -19,6 +19,7 @@ public enum VoyagePhase
     HandOff,
     Gearset,
     TravelToDock,
+    Repair,
     BuyBait,
     WalkToDryskthota,
     WaitForBoarding,
@@ -311,6 +312,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     {
         VoyagePhase.HandOff => "Hand-off",
         VoyagePhase.TravelToDock => "Travel to Limsa",
+        VoyagePhase.Repair => "Repairing gear",
         VoyagePhase.BuyBait => "Buying bait",
         VoyagePhase.WalkToDryskthota => "Walk to Dryskthota",
         VoyagePhase.WaitForBoarding => "Waiting for boarding",
@@ -529,7 +531,11 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             case VoyagePhase.TravelToDock:
-                if (RunEnded(now, fatal: true)) Enter(VoyagePhase.BuyBait, now);
+                if (RunEnded(now, fatal: true)) Enter(VoyagePhase.Repair, now);
+                break;
+
+            case VoyagePhase.Repair:
+                if (RunEnded(now, fatal: false)) Enter(VoyagePhase.BuyBait, now);
                 break;
 
             case VoyagePhase.BuyBait:
@@ -619,6 +625,12 @@ public sealed unsafe class VoyageRunner : IDisposable
 
             case VoyagePhase.TravelToDock:
                 Begin(new TravelRun(lifestream, vnavmesh, readiness, clientState, condition, objects, data, TravelTarget.LimsaDock, Add), now);
+                break;
+
+            case VoyagePhase.Repair:
+                if (!config.RepairGear) { Enter(VoyagePhase.BuyBait, now); return; }
+                Begin(new RepairRun(RepairPlanner.DefaultThreshold, MerchantId, "the bait merchant", RegisterRun.DryskthotaPosition,
+                    ui, screens, vnavmesh, objects, data, Add), now);
                 break;
 
             case VoyagePhase.BuyBait:

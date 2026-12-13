@@ -45,6 +45,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool PauseAutomator { get; set; } = true;
     public bool DisableAutoHook { get; set; } = true;
     public bool SwitchGearset { get; set; } = true;
+    /// <summary>Before a voyage, Repair All when any equipped item is below <see cref="Core.Pure.RepairPlanner.DefaultThreshold"/>%.</summary>
+    public bool RepairGear { get; set; } = true;
     public bool RestoreGearset { get; set; } = true;
 
     // Bait (target stock per ocean bait)

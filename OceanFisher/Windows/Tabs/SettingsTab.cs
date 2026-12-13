@@ -76,6 +76,9 @@ internal sealed class SettingsTab
             C.SwitchGearset, v => C.SwitchGearset = v);
         using (ImRaii.Disabled(!C.SwitchGearset))
             Toggle("Restore the gearset afterwards", "Put the gearset you were wearing back after the voyage.", C.RestoreGearset, v => C.RestoreGearset = v);
+        Toggle("Repair gear", $"Once in Limsa, Repair All when any equipped item is below {Core.Pure.RepairPlanner.DefaultThreshold}%: self-repair with Dark Matter, " +
+                              "or at the bait merchant when there isn't enough Dark Matter (or a crafter is too low); the log says which and why.",
+            C.RepairGear, v => C.RepairGear = v);
     }
 
     private void DrawBait()

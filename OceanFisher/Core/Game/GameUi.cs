@@ -55,9 +55,11 @@ public sealed unsafe class GameUi
     }
 
     /// <summary>Clicks a button component of the addon by its node id, if it's enabled.</summary>
-    public static bool ClickButton(AtkUnitBase* addon, uint nodeId)
+    public static bool ClickButton(AtkUnitBase* addon, uint nodeId) => ClickButton(addon, addon->GetComponentButtonById(nodeId));
+
+    /// <summary>Clicks a button component of the addon, if it's there and enabled.</summary>
+    public static bool ClickButton(AtkUnitBase* addon, AtkComponentButton* button)
     {
-        var button = addon->GetComponentButtonById(nodeId);
         if (button == null || !button->IsEnabled) return false;
         var node = button->AtkComponentBase.OwnerNode;
         if (node == null) return false;

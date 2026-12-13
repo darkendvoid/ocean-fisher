@@ -143,7 +143,7 @@ public sealed unsafe class NpcScreens
             GameUi.Fire(addon, 1);
             return Acted(now, "answering No");
         }
-        foreach (var name in (string[])["Shop", "ItemSearchResult", "ItemSearch"])
+        foreach (var name in (string[])["Shop", "ItemSearchResult", "ItemSearch", "Repair"])
         {
             addon = ui.Ready(name);
             if (addon == null) continue;

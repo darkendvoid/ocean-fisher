@@ -77,6 +77,8 @@ when it is greyed out. Number boxes are saved a second after you stop typing.
    Automator* off and Automator running, it won't start (both would drive the character).
 2. **Gearset**: switches to the Fisher gearset (remembering the one you wore).
 3. **Travel**: teleports to Limsa Lominsa and takes the aethernet to the shard nearest Dryskthota.
+   **Repair**: if any equipped item is below 25%, Repair All: self-repair with Dark Matter when your crafters and
+   Dark Matter cover it, otherwise at the bait merchant (a mender); the log says why it went to the merchant.
 4. **Bait**: tops up Ragworm, Krill and Plump Worm at the bait merchant, and the special baits the route's chases need
    at Syneyhil in the Fishermen's Guild.
 5. **Registration**: waits for boarding to open, talks to Dryskthota, registers for the route, and accepts the duty
@@ -140,6 +142,7 @@ main window back.
 | Hand-off | Pause Automator | pause it for the voyage (also when you fish a voyage you boarded) and resume it after; re-paused if something resumes it |
 | | Switch AutoHook off | off while fishing, back on after (only if it was on) |
 | | Switch to the Fisher gearset / Restore the gearset afterwards | |
+| | Repair gear | Repair All below 25% (Dark Matter, else the bait merchant) |
 | Bait | Ragworm / Krill / Plump Worm stock | buy up to this many before each voyage (default 99) |
 | | Buy special baits, Special bait stock | Syneyhil's baits for the route's chases (default 20 each) |
 | Actions | Double Hook, Triple Hook, Identical Cast, Makeshift Bait, Thaliak's Favor, Cordials | which GP actions it may use |
