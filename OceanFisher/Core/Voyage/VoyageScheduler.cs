@@ -9,14 +9,19 @@ using OceanFisher.Core.Pure;
 
 namespace OceanFisher.Core.Voyages;
 
-/// <summary>One voyage in the schedule with what it is worth to the current goal.</summary>
+/// <summary>
+/// One voyage in the schedule with what it is worth to the current goal. For the Missing-fish goal, a voyage with
+/// nothing missing is scored for <paramref name="Fallback"/> instead (points, or experience below the level cap).
+/// </summary>
 public sealed record VoyageOption(
-    Voyage Voyage, bool Eligible, double Score, int Uncaught, IReadOnlyList<string> BlueFish, bool Picked, string? Note);
+    Voyage Voyage, bool Eligible, double Score, int Uncaught, IReadOnlyList<string> BlueFish, bool Picked, string? Note,
+    Goal? Fallback = null);
 
 /// <summary>
 /// Chooses voyages from the game's schedule and (with Auto-join on) starts the runner at the right time: LeadMinutes
 /// before boarding opens. The Auto line takes the better-scoring line of each slot (RouteScorer); a line whose
-/// quest isn't done is skipped, and so, for the Missing-fish goal, is a voyage with nothing left to catch.
+/// quest isn't done is skipped. For the Missing-fish goal a voyage with fish left to catch comes first; when no voyage
+/// of the slot has any, the slot is still taken, picked for points (or experience below the level cap).
 /// </summary>
 public sealed class VoyageScheduler
 {
@@ -53,6 +58,9 @@ public sealed class VoyageScheduler
     private DateTime retryAt;
     private bool lifestreamLoaded, vnavmeshLoaded;
 
+    /// <summary>Fisher's level (0 when unknown): below the cap, the Missing goal falls back on experience, not points.</summary>
+    public Func<int> FisherLevel { get; set; } = () => 0;
+
     public VoyageScheduler(Configuration config, LuminaGameData gameData, FishDatabase fishData, FishingStateReader reader,
         VoyageRunner runner, FishingHooks hooks, ICondition condition, IObjectTable objects, Func<StrategySettings> settingsFactory,
         Func<string, bool> pluginLoaded, ActivityLog activity)
@@ -78,6 +86,9 @@ public sealed class VoyageScheduler
 
     /// <summary>The voyage Start / Auto-join would take, as of the last check (cached; free to read every frame).</summary>
     public Voyage? NextPick { get; private set; }
+
+    /// <summary>Set when <see cref="NextPick"/> has no missing fish and was picked for this goal instead.</summary>
+    public Goal? NextPickFallback { get; private set; }
 
     /// <summary>Lifestream / vnavmesh loaded, as of the last check (the plugin list is not enumerated per frame).</summary>
     public bool IsLoaded(string internalName) => internalName switch
@@ -113,7 +124,7 @@ public sealed class VoyageScheduler
     {
         var slot = VoyageSchedule.SlotAt(now);
         var open = now >= VoyageSchedule.BoardingStart(slot) + 900 ? 1 : 0;
-        return $"{slot}|{open}|{slots}|{config.Goal}|{config.Line}|{config.StrategyKey()}|{config.AutoJoin}|{runner.LastAttemptedBoarding}|{failedSlot}|" +
+        return $"{slot}|{open}|{slots}|{config.Goal}|{GoalFallback.When(FisherLevel())}|{config.Line}|{config.StrategyKey()}|{config.AutoJoin}|{runner.LastAttemptedBoarding}|{failedSlot}|" +
                $"{config.BuySpecialBaits}|{config.SpecialBaitTarget}|{config.RagwormTarget}|{config.KrillTarget}|{config.PlumpWormTarget}|{runner.LastStats?.StartedAt.Ticks}";
     }
 
@@ -130,6 +141,7 @@ public sealed class VoyageScheduler
     private List<VoyageOption> Build(long now)
     {
         var settings = settingsFactory();
+        var fallback = GoalFallback.When(FisherLevel());
         var voyages = VoyageSchedule.Upcoming(now, slots * 2, true, true, gameData.Routes, gameData.RouteTable);
         var options = new List<VoyageOption>();
         foreach (var v in voyages)
@@ -142,7 +154,13 @@ public sealed class VoyageScheduler
             string? note = null;
             if (!eligible) note = "Quest not done";
             else if (!LineAllowed(v)) note = "Line not selected";
-            options.Add(new VoyageOption(v, eligible, score, uncaught, BlueFishOn(v), false, note));
+            Goal? fellBack = null;
+            if (eligible && config.Goal == Goal.MissingFish && uncaught == 0)
+            {
+                fellBack = fallback;
+                score = RouteScorer.Score(fallback, v, fishData, reader.IsInFishLog, QuestDone, HasBait, settings);
+            }
+            options.Add(new VoyageOption(v, eligible, score, uncaught, BlueFishOn(v), false, note, fellBack));
         }
         return options;
     }
@@ -156,6 +174,7 @@ public sealed class VoyageScheduler
             list.Add(pick != null && o.Voyage == pick.Voyage ? o with { Picked = true } : o);
         view = list;
         NextPick = pick?.Voyage;
+        NextPickFallback = pick?.Fallback;
     }
 
     private bool OpenEnough(Voyage v, long now, long minWindowLeft, bool skipAttempted)
@@ -176,16 +195,20 @@ public sealed class VoyageScheduler
         _ => true,
     };
 
-    private bool Usable(VoyageOption o)
-        => o.Eligible && LineAllowed(o.Voyage) && (config.Goal != Goal.MissingFish || o.Uncaught > 0);
+    private bool Usable(VoyageOption o) => o.Eligible && LineAllowed(o.Voyage);
 
-    /// <summary>The best usable voyage of the earliest slot that has one.</summary>
+    /// <summary>
+    /// The best usable voyage of the earliest slot that has one. Missing-fish goal: a voyage with fish left to catch
+    /// first (most of them); with none in the slot, the best for the fallback goal, so the round isn't skipped.
+    /// </summary>
     private VoyageOption? ChooseBest(IEnumerable<VoyageOption> options)
     {
         foreach (var slot in options.GroupBy(o => o.Voyage.BoardingStartUnix).OrderBy(g => g.Key))
         {
             var usable = slot.Where(Usable).ToList();
             if (usable.Count == 0) continue;
+            if (config.Goal == Goal.MissingFish && usable.Any(o => o.Uncaught > 0))
+                usable = usable.Where(o => o.Uncaught > 0).ToList();
             return usable.OrderByDescending(o => o.Score).First();
         }
         return null;
@@ -256,14 +279,15 @@ public sealed class VoyageScheduler
         var voyage = NextPick;
         if (voyage == null)
         {
-            AutoStatus = config.Goal == Goal.MissingFish ? "No upcoming voyage has fish left to catch" : "No suitable voyage soon";
+            AutoStatus = "No suitable voyage soon";
             return;
         }
         var start = voyage.BoardingStartUnix - config.LeadMinutes * 60L;
         var local = DateTimeOffset.FromUnixTimeSeconds(voyage.BoardingStartUnix).ToLocalTime();
         if (unix < start)
         {
-            AutoStatus = $"Next: {voyage.Route.Name} at {local:HH:mm}, leaving in {FormatWait(start - unix)}";
+            var forWhat = NextPickFallback is { } g ? $" (no missing fish: for {GoalFallback.Name(g)})" : "";
+            AutoStatus = $"Next: {voyage.Route.Name} at {local:HH:mm}{forWhat}, leaving in {FormatWait(start - unix)}";
             return;
         }
         var blocked = CurrentBlocker;

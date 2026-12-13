@@ -41,7 +41,8 @@ internal sealed class SettingsTab
         var goal = (int)C.Goal;
         if (Combo("Goal", ref goal, ["Points", "Missing from fish log", "Leveling"],
                 "Points: the highest score per voyage (also plans for the end-of-voyage bonuses).\n" +
-                "Missing from fish log: chases ocean fish you haven't caught yet, then plays for points.\n" +
+                "Missing from fish log: chases ocean fish you haven't caught yet. Where nothing is missing (a whole voyage, or a stop) it " +
+                "plays for points, or for experience while Fisher is below level 100.\n" +
                 "Leveling: points plus a flat bonus for every fish landed, for the experience; it ignores the Double / Triple Hook " +
                 "minimum values and the blue-fish chase setting."))
         {

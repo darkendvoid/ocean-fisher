@@ -34,16 +34,7 @@ public static class RouteScorer
         var has = hasBait ?? DefaultHasBait;
         var av = new Availability(data);
 
-        if (goal == Goal.MissingFish)
-        {
-            var missing = new HashSet<uint>();
-            foreach (var stop in voyage.Route.Stops)
-                foreach (var spot in new[] { stop.MainSpotId, stop.SpectralSpotId })
-                    foreach (var f in av.AtSpot(spot))
-                        if (Availability.TimeOk(f, stop.Time) && !isCaught(f.ItemId) && Reachable(data, f, has, new HashSet<uint>(), 0))
-                            missing.Add(f.ItemId);
-            return missing.Count;
-        }
+        if (goal == Goal.MissingFish) return MissingOn(voyage.Route.Stops, data, isCaught, has);
 
         var ev = new BaitEvaluator(data, av, st);
         double score = 0;
@@ -62,6 +53,23 @@ public static class RouteScorer
         // Expected end-of-voyage multiplier (mantas, shrimp, spectral catches, 4-star, 5-star).
         var multiplier = BonusPlanner.RouteMultiplier(stats, st.ChaseBlueFishInPointsMode);
         return (score + blue.Count * BlueFishBonus) * multiplier;
+    }
+
+    /// <summary>
+    /// Number of fish missing from the log that can be caught at these stops (time of day matched, blue fish included,
+    /// and reachable with the baits <paramref name="hasBait"/> allows, mooches and intuition requirements followed).
+    /// </summary>
+    public static int MissingOn(IEnumerable<StopInfo> stops, IFishData data, Func<uint, bool> isCaught, Func<uint, bool>? hasBait = null)
+    {
+        var has = hasBait ?? DefaultHasBait;
+        var av = new Availability(data);
+        var missing = new HashSet<uint>();
+        foreach (var stop in stops)
+            foreach (var spot in new[] { stop.MainSpotId, stop.SpectralSpotId })
+                foreach (var f in av.AtSpot(spot))
+                    if (Availability.TimeOk(f, stop.Time) && !isCaught(f.ItemId) && Reachable(data, f, has, new HashSet<uint>(), 0))
+                        missing.Add(f.ItemId);
+        return missing.Count;
     }
 
     /// <summary>Points of the best bait in the bag for this stop and current type over its duration; feeds <paramref name="stats"/>.</summary>

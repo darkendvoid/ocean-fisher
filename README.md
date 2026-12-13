@@ -46,8 +46,9 @@ Set on the **Settings** tab (*Goal*):
   end-of-voyage bonus multipliers (missions, individual catch counts, spectral catches, rare catches) from how the
   voyage is going so far.
 - **Missing from fish log**: chases the ocean fish you haven't caught yet: bait changes, mooch chains and Fisher's
-  Intuition chains included. Voyages with nothing left to catch are skipped; once everything on a stop is caught it
-  plays for points.
+  Intuition chains included. Auto-join prefers a voyage with fish left to catch. When neither voyage of a round has
+  any, it still joins the better one for points (for experience while Fisher is below level 100), and a stop with
+  nothing missing is fished the same way.
 - **Leveling**: points plus a flat bonus for every fish landed, for the experience.
 
 With Fisher's Intuition up (any goal), only the fish whose requirement earned it is chased: bites that can't be it

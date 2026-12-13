@@ -51,6 +51,31 @@ public class RouteScorerTests
     }
 
     [Fact]
+    public void Missing_count_per_stop_matches_the_route_score()
+    {
+        foreach (var route in Game().Routes.Values.Where(r => r.PrerequisiteQuest == 0))
+        {
+            bool Caught(uint id) => id % 3 == 0;
+            Assert.Equal(RouteScorer.Score(Goal.MissingFish, V(route), Kit.Db, Caught),
+                RouteScorer.MissingOn(route.Stops, Kit.Db, Caught));
+            Assert.All(route.Stops, s => Assert.Equal(0, RouteScorer.MissingOn(new[] { s }, Kit.Db, _ => true)));
+        }
+    }
+
+    [Theory]
+    [InlineData(100, Goal.Points)]
+    [InlineData(99, Goal.Leveling)]
+    [InlineData(60, Goal.Leveling)]
+    [InlineData(0, Goal.Points)]   // level unknown: treated as the cap
+    public void Missing_goal_with_nothing_missing_falls_back_on_points_at_the_cap_and_experience_below(int level, Goal expected)
+    {
+        Assert.Equal(expected, GoalFallback.For(Goal.MissingFish, 0, level));
+        Assert.Equal(Goal.MissingFish, GoalFallback.For(Goal.MissingFish, 2, level));
+        Assert.Equal(Goal.Points, GoalFallback.For(Goal.Points, 0, level));
+        Assert.Equal(Goal.Leveling, GoalFallback.For(Goal.Leveling, 0, level));
+    }
+
+    [Fact]
     public void Points_score_is_positive_and_blue_fish_add_a_bonus()
     {
         var game = Game();

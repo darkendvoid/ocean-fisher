@@ -19,6 +19,24 @@ public sealed class Plugin : IDalamudPlugin
     private const string CommandName = "/oceanfisher";
     private const string CommandAlias = "/ofish";
     private const string ChatTag = "Ocean Fisher";
+    private const uint FisherClassJob = 18;
+    private static Lumina.Excel.Sheets.ClassJob? fisherJob;
+
+    /// <summary>Fisher's level, or 0 when it can't be read (not logged in).</summary>
+    private static int FisherLevel()
+    {
+        try
+        {
+            if (!PlayerState.IsLoaded) return 0;
+            fisherJob ??= DataManager.GetExcelSheet<Lumina.Excel.Sheets.ClassJob>().GetRowOrDefault(FisherClassJob);
+            return fisherJob is { } job ? PlayerState.GetClassJobLevel(job) : 0;
+        }
+        catch (Exception ex)
+        {
+            Log.Verbose("Reading the Fisher level failed: {Message}", ex.Message);
+            return 0;
+        }
+    }
 
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
@@ -30,6 +48,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
     [PluginService] internal static IGameInteropProvider GameInterop { get; private set; } = null!;
+    [PluginService] internal static IPlayerState PlayerState { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
     public Configuration Configuration { get; }
@@ -104,6 +123,8 @@ public sealed class Plugin : IDalamudPlugin
             ipc = new OceanFisherIpc(PluginInterface, Framework, Log, () => Runner.IsBusy, () => Runner.PhaseName,
                 () => Scheduler.NextVoyageUnix(), () => StartNext(out _), StopVoyage);
             Runner.StateChanged += ipc.NotifyStateChanged;
+            Runner.FisherLevel = FisherLevel;
+            Scheduler.FisherLevel = FisherLevel;
 
             mainWindow = new MainWindow(this);
             overlay = new VoyageOverlay(this);

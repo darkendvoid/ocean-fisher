@@ -56,6 +56,7 @@ internal sealed class VoyagesTab
             ImGui.TableNextColumn();
             Text(v.Route.Name, dim);
             if (o.Note != null) ImGui.TextColored(Theme.Warning, o.Note);
+            else if (o.Fallback is { } fb) ImGui.TextColored(Theme.TextDim, $"No missing fish: scored for {Core.Pure.GoalFallback.Name(fb)}");
 
             ImGui.TableNextColumn();
             foreach (var stop in v.Route.Stops) TabKit.TimeIconText(stop.Time, stop.Name);

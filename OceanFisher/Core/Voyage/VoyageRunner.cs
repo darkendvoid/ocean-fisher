@@ -134,6 +134,13 @@ public sealed unsafe class VoyageRunner : IDisposable
     private bool switchedGearset;
     private int previousGearset = -1;
     private int zoneAtEntry = -1;
+    // The goal the fishing plays for: the chosen one, but the Missing goal at a stop with nothing missing falls back on
+    // points (experience below the level cap). Re-checked every few seconds, since a catch can take the last one.
+    private Goal fishingGoal;
+    private DateTime nextGoalCheck;
+
+    /// <summary>Fisher's level (0 when unknown): below the cap, the Missing goal falls back on experience, not points.</summary>
+    public Func<int> FisherLevel { get; set; } = () => 0;
     private DateTime? fishingSeen;
     private bool resultsClosed;
     private DateTime? resultsSeenAt;
@@ -654,6 +661,8 @@ public sealed unsafe class VoyageRunner : IDisposable
                 castBlockedSince = null;
                 zoneAtEntry = ocean.Zone;
                 nextFishTick = DateTime.MinValue;
+                fishingGoal = config.Goal;
+                nextGoalCheck = DateTime.MinValue;
                 if (lastZoneLogged != zoneAtEntry)
                 {
                     lastZoneLogged = zoneAtEntry;
@@ -856,12 +865,13 @@ public sealed unsafe class VoyageRunner : IDisposable
         var unbuyable = new HashSet<uint>();
         foreach (var stop in route.Stops)
         {
+            var stopGoal = GoalFor(new[] { stop });   // what the fishing will play for there
             foreach (var spot in new[] { stop.MainSpotId, stop.SpectralSpotId })
             {
                 foreach (var f in fishData.FishAt(spot))
                 {
                     if (!Availability.TimeOk(f, stop.Time)) continue;
-                    if (config.Goal == Goal.MissingFish && reader.IsInFishLog(f.ItemId) && !f.Legendary && !f.NeedsIntuition) continue;
+                    if (stopGoal == Goal.MissingFish && reader.IsInFishLog(f.ItemId) && !f.Legendary && !f.NeedsIntuition) continue;
                     var hasOcean = f.Baits.Any(b => BaitPolicy.IsOcean(b.BaitId));
                     if (hasOcean && !f.Legendary && !f.NeedsIntuition) continue;
                     foreach (var b in f.Baits)
@@ -1009,6 +1019,24 @@ public sealed unsafe class VoyageRunner : IDisposable
 
     // ---------------------------------------------------------------------------------------------------- fishing
 
+    private bool HasBait(uint id) => BaitPolicy.WillHave(config, id);
+
+    /// <summary>The chosen goal, or what the Missing goal falls back on when these stops have nothing missing.</summary>
+    private Goal GoalFor(IEnumerable<StopInfo> stops) =>
+        config.Goal != Goal.MissingFish ? config.Goal
+            : GoalFallback.For(config.Goal, RouteScorer.MissingOn(stops, fishData, reader.IsInFishLog, HasBait), FisherLevel());
+
+    private void UpdateFishingGoal(DateTime now)
+    {
+        if (now < nextGoalCheck) return;
+        nextGoalCheck = now + TimeSpan.FromSeconds(5);
+        var goal = ocean.Stop is { } stop ? GoalFor(new[] { stop }) : config.Goal;
+        if (goal == fishingGoal) return;
+        fishingGoal = goal;
+        if (goal == config.Goal) DebugLog.Write("A missing fish can be caught here again: back to the Missing goal");
+        else Info($"Nothing here is missing from your fish log: fishing for {GoalFallback.Name(goal)} instead.");
+    }
+
     private void TickFish(DateTime now)
     {
         if (!ocean.Aboard) { ZoneEnded(); Enter(VoyagePhase.WaitAshore, now); return; }
@@ -1028,7 +1056,8 @@ public sealed unsafe class VoyageRunner : IDisposable
 
         executor.Update(now);
         UpdateStats();
-        var snap = reader.Read(config.Goal, now);
+        UpdateFishingGoal(now);
+        var snap = reader.Read(fishingGoal, now);
         if (snap == null) return;
         snap = snap with { Progress = BuildProgress() };
         Snapshot = snap;
