@@ -18,6 +18,16 @@ public static class FishingIds
     /// <summary>HQ items are the item id plus this.</summary>
     public const uint HqOffset = 1_000_000;
 
+    /// <summary>The name of a fishing ability for the log ("Action 1234" for one without a name here).</summary>
+    public static string AbilityName(uint id) => id switch
+    {
+        ThaliaksFavor => "Thaliak's Favor",
+        SurfaceSlap => "Surface Slap",
+        IdenticalCast => "Identical Cast",
+        MakeshiftBait => "Makeshift Bait",
+        _ => $"Action {id}",
+    };
+
     public static readonly uint[] Actions =
     [
         Cast, Hook, DoubleHook, TripleHook, Mooch, MoochII, IdenticalCast, ThaliaksFavor, Rest, Quit, PrecisionHookset,

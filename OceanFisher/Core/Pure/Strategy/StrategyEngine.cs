@@ -104,7 +104,7 @@ public sealed class StrategyEngine : IFishingStrategy
                 "Identical Cast → " + (LastFish(s)?.Name ?? "last catch"));
 
         var plan = PlanFor(s, c);
-        if (plan != null) keepStacks = MoochPlanner.KeepStacks(s, st, plan.Path);
+        if (plan != null) keepStacks = MoochPlanner.KeepStacks(s, st, plan);
 
         // 1b. Surface Slap a fish that keeps getting in the way of the intuition fish.
         if (SurfaceSlap(s, c, plan) is { } slap) return slap;
@@ -206,7 +206,7 @@ public sealed class StrategyEngine : IFishingStrategy
         if (s.MakeshiftBaitActive || !MoochPlanner.MakeshiftUsable(s, st)) return null;
         if (plan != null)
         {
-            if (!MoochPlanner.PlanNeedsMakeshift(s, plan.Path)) return null;
+            if (!MoochPlanner.PlanWantsMakeshift(s, plan)) return null;
             var source = plan.First.Catch;
             var why = MoochPlanner.MoochIIReady(s)
                 ? $"{plan.Path.Steps.Count(x => x.IsMooch)} mooches ahead, Mooch II covers one"

@@ -154,14 +154,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private (uint Id, string Name, DateTime At, int Stacks, int Gp)? unconfirmed;
     private static readonly TimeSpan ConfirmWindow = TimeSpan.FromSeconds(3);
 
-    private static string AbilityName(uint id) => id switch
-    {
-        Core.Game.FishingIds.ThaliaksFavor => "Thaliak's Favor",
-        Core.Game.FishingIds.SurfaceSlap => "Surface Slap",
-        Core.Game.FishingIds.IdenticalCast => "Identical Cast",
-        Core.Game.FishingIds.MakeshiftBait => "Makeshift Bait",
-        _ => $"Action {id}",
-    };
+    private static string AbilityName(uint id) => Core.Game.FishingIds.AbilityName(id);
 
     private void CheckUnconfirmed(FishingSnapshot snap, DateTime now)
     {

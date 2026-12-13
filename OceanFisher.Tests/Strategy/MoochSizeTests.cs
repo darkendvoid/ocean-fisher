@@ -27,6 +27,32 @@ public class MoochSizeTests
     }
 
     [Fact]
+    public void No_makeshift_bait_for_a_chase_too_short_of_time_to_last_until_the_fish_to_mooch_bites()
+    {
+        // Close to the chase's time limit it is still planned, but dropped before a Ghoul Barracuda is likely to bite:
+        // Makeshift Bait then goes to waste (2026-12-13, 00:04). Somewhere between "plenty" and "no chase" lies a band
+        // where the chase is on but Makeshift Bait is held back.
+        var held = 0;
+        for (var left = 300f; left >= 60; left -= 5)
+        {
+            var chasing = Kit.Engine().NextAction(new Snap
+            {
+                Main = 239, Spectral = 240, ZoneLeft = left, Gp = 1000, MaxGp = 1000, Stacks = 5, MoochIIReady = false, MakeshiftActive = true,
+            }.Build());
+            var a = Kit.Engine().NextAction(new Snap
+            {
+                Main = 239, Spectral = 240, ZoneLeft = left, Gp = 1000, MaxGp = 1000, Stacks = 5, MoochIIReady = false,
+            }.Build());
+            var makeshift = a is UseFishingAction { ActionId: Kit.Makeshift };
+            if (!chasing.Why.Contains("Little Leviathan")) Assert.False(makeshift, $"{left} s: {a.Why}");
+            else if (!makeshift) held++;
+        }
+        Assert.True(held > 0, "Makeshift Bait was used at every time left the chase was planned for");
+        // About one Ghoul Barracuda's expected time (a minute) of slack is needed, not more.
+        Assert.InRange(held * 5, 30, 120);
+    }
+
+    [Fact]
     public void No_makeshift_bait_when_mooch_ii_covers_the_one_mooch_or_it_is_already_up()
     {
         var s = Leviathan();

@@ -51,13 +51,34 @@ internal static class MoochPlanner
     }
 
     /// <summary>
-    /// Angler's Art Thaliak's Favor must leave for Makeshift Bait: 5 while a plan needs it, unless Mooch II is only
-    /// short of GP for a single mooch (Thaliak's Favor's 150 GP then pays for Mooch II, the cheaper way).
+    /// The plan is expected to land its first catch (the fish to mooch) before it is given up: a chase is dropped once
+    /// it no longer fits the time left with <see cref="TargetPlanner.SafetyFactor"/>'s margin, and an intuition chase
+    /// when the intuition ends. Makeshift Bait spent on a plan dropped a few casts later is wasted (2026-12-13: used
+    /// with 19 s of slack for a Ghoul Barracuda expected in about a minute, chase dropped 28 s later).
     /// </summary>
-    public static int KeepStacks(FishingSnapshot s, StrategySettings st, CatchPath path)
+    public static bool PlanOutlastsFirstCatch(FishingSnapshot s, TargetPlan plan)
+    {
+        var first = plan.First.Seconds;
+        if (s.IntuitionActive) return s.IntuitionSecondsLeft >= first;
+        var budget = s.Spectral ? s.SecondsLeftInSpectral : s.SecondsLeftInZone;
+        return budget - plan.TotalSeconds * TargetPlanner.SafetyFactor >= first;
+    }
+
+    /// <summary>The plan wants Makeshift Bait now: its next catch is to be mooched, and the plan lasts until then.</summary>
+    public static bool PlanWantsMakeshift(FishingSnapshot s, TargetPlan plan) =>
+        PlanNeedsMakeshift(s, plan.Path) && PlanOutlastsFirstCatch(s, plan);
+
+    /// <summary>
+    /// Angler's Art Thaliak's Favor must leave for Makeshift Bait: 5 while a plan needs it, unless Mooch II is only
+    /// short of GP for a single mooch (Thaliak's Favor's 150 GP then pays for Mooch II, the cheaper way). Whether the
+    /// plan will last isn't asked here: short of stacks it is planned as slower than it will be once Makeshift Bait is
+    /// up, and holding Thaliak's Favor back costs little.
+    /// </summary>
+    public static int KeepStacks(FishingSnapshot s, StrategySettings st, TargetPlan plan)
     {
         if (!st.UseMakeshiftBait || !s.UsableActions.Contains(FishingIds.MakeshiftBait) || s.MakeshiftBaitActive) return 0;
-        if (!PlanNeedsMakeshift(s, path)) return 0;
+        if (!PlanNeedsMakeshift(s, plan.Path)) return 0;
+        var path = plan.Path;
         var onlyGp = s.UsableActions.Contains(FishingIds.MoochII) && path.Steps.Count(x => x.IsMooch) < 2;
         return onlyGp ? 0 : FishingIds.MakeshiftBaitStacks;
     }

@@ -196,7 +196,7 @@ public sealed unsafe class FishingExecutor : IDisposable
             case Mooch:
                 return Gate("mooch", now, () => UseMooch(now));
             case UseFishingAction ua:
-                return Gate($"action{ua.ActionId}", now, () => UseAction(ua.ActionId, now, $"Action {ua.ActionId}", cast: false, moochFish: 0));
+                return Gate($"action{ua.ActionId}", now, () => UseAction(ua.ActionId, now, FishingIds.AbilityName(ua.ActionId), cast: false, moochFish: 0));
             case UseItem ui:
                 return Gate($"item{ui.ItemId}", now, () => UseItem(ui.ItemId, now));
             case ReelIn:
