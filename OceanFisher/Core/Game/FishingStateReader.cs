@@ -125,7 +125,8 @@ public sealed unsafe class FishingStateReader : IDisposable
             switch (s.StatusId)
             {
                 case FishingIds.StatusFishersIntuition: intuitionLeft = Math.Max(intuitionLeft, s.RemainingTime); break;
-                case FishingIds.StatusIdenticalCast: identicalLeft = Math.Max(identicalLeft, s.RemainingTime); break;
+                // Presence is what counts: the status may carry no timer while it waits for the next cast.
+                case FishingIds.StatusIdenticalCast: identicalLeft = Math.Max(identicalLeft, Math.Max(s.RemainingTime, 0.1f)); break;
                 case FishingIds.StatusSurfaceSlap: slapped = true; break;
                 case FishingIds.StatusAnglersArt: anglersArt = Math.Max(anglersArt, s.Param); break;
             }

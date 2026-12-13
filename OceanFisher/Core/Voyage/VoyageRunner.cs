@@ -143,7 +143,7 @@ public sealed unsafe class VoyageRunner : IDisposable
 
     // The game's UseAction call can say no for an ability it then performs anyway (Thaliak's Favor, Surface Slap):
     // what it did is read back from the character (Angler's Art stacks spent, the ability's status) instead.
-    private (uint Id, string Name, DateTime At, int Stacks)? unconfirmed;
+    private (uint Id, string Name, DateTime At, int Stacks, int Gp)? unconfirmed;
     private static readonly TimeSpan ConfirmWindow = TimeSpan.FromSeconds(3);
 
     private static string AbilityName(uint id) => id switch
@@ -157,18 +157,25 @@ public sealed unsafe class VoyageRunner : IDisposable
     private void CheckUnconfirmed(FishingSnapshot snap, DateTime now)
     {
         if (unconfirmed is not { } u) return;
+        var thaliak = u.Id == Core.Game.FishingIds.ThaliaksFavor;
         var took = u.Id switch
         {
             Core.Game.FishingIds.ThaliaksFavor => snap.AnglersArtStacks < u.Stacks,
-            Core.Game.FishingIds.SurfaceSlap => snap.SurfaceSlapActive,
-            Core.Game.FishingIds.IdenticalCast => snap.IdenticalCastActive,
+            // The GP spent shows it too: Identical Cast went off on 2026-12-12 with no status seen (1032 -> 690 GP).
+            Core.Game.FishingIds.SurfaceSlap => snap.SurfaceSlapActive || snap.Gp <= u.Gp - 150,
+            Core.Game.FishingIds.IdenticalCast => snap.IdenticalCastActive || snap.Gp <= u.Gp - 300,
             _ => false,
         };
         if (took)
         {
-            DebugLog.Write(u.Id == Core.Game.FishingIds.ThaliaksFavor
-                ? "Used {Name} (Angler's Art {Before} -> {After}, GP {Gp}/{MaxGp})"
-                : "Used {Name} (its status is up)", u.Name, u.Stacks, snap.AnglersArtStacks, snap.Gp, snap.MaxGp);
+            if (thaliak)
+                DebugLog.Write("Used {Name} (Angler's Art {Before} -> {After}, GP {Gp}/{MaxGp})", u.Name, u.Stacks, snap.AnglersArtStacks, snap.Gp, snap.MaxGp);
+            else
+            {
+                DebugLog.Write("Used {Name} (GP {Before} -> {After})", u.Name, u.Gp, snap.Gp);
+                // Neither can be used twice on one catch: stop asking for it, so the next cast goes out at once.
+                reader.ActionRefused(u.Id);
+            }
             unconfirmed = null;
         }
         else if (now - u.At > ConfirmWindow)
@@ -1070,7 +1077,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                     // Checked against what the character shows over the next moments (see CheckUnconfirmed).
                     if (unconfirmed?.Id != refused.ActionId)
                     {
-                        unconfirmed = (refused.ActionId, AbilityName(refused.ActionId), now, snap.AnglersArtStacks);
+                        unconfirmed = (refused.ActionId, AbilityName(refused.ActionId), now, snap.AnglersArtStacks, snap.Gp);
                         DebugLog.Write("{Why} (the game's answer was no: checking it took effect)", refused.Why);
                     }
                 }
