@@ -36,7 +36,7 @@ internal sealed class Snap
     public bool InSpectral;
     public uint Weather = 1;
     public float ZoneLeft = 300, SpectralLeft;
-    public int Gp = 1000, MaxGp = 1000, Level = 100;
+    public int Gp = 950, MaxGp = 1000, Level = 100;   // not full: Chum goes on before casts at full GP
     public Dictionary<uint, int> Inventory = new()
     {
         [Kit.Ragworm] = 50, [Kit.Krill] = 50, [Kit.Plump] = 50, [Kit.Lure] = 10, [Kit.Glowworm] = 10,
@@ -52,7 +52,7 @@ internal sealed class Snap
     public bool MoochIIReady = true;
     public bool MakeshiftActive;
     public bool? LastLarge;
-    public bool LastUnderMakeshift, SpectralDone;
+    public bool LastUnderMakeshift, SpectralDone, ChumActive, PrizeActive;
     public int Stacks;
     public HashSet<uint> Logged = new();
     public List<Mission> Missions = new();
@@ -73,6 +73,8 @@ internal sealed class Snap
         if (Level >= 63 && MoochIIReady) usable.Add(Kit.MoochII);
         if (Level >= 48) usable.Add(Kit.Makeshift);
         if (Level >= 71) usable.Add(4595);
+        if (Level >= 5) usable.Add(4104);      // Chum
+        if (Level >= 81) usable.Add(26806);    // Prize Catch
         foreach (var id in Inventory.Keys.Where(k => k is 12669 or 6141 or 16911 or 1012669 or 1006141 or 1016911))
             usable.Add(id);
         var logged = Logged;
@@ -87,6 +89,8 @@ internal sealed class Snap
             LastCatchLarge = LastLarge,
             LastCatchUnderMakeshift = LastUnderMakeshift,
             SpectralDoneThisStop = SpectralDone,
+            ChumActive = ChumActive,
+            PrizeCatchActive = PrizeActive,
         };
     }
 }

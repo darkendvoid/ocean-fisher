@@ -154,6 +154,12 @@ public sealed record FishingSnapshot(
 
     /// <summary>This stop already had its spectral current (one at most per stop), and it is over.</summary>
     public bool SpectralDoneThisStop { get; init; }
+
+    /// <summary>Chum is up: the next fish bites 40% sooner. It cancels the chance to mooch the last catch.</summary>
+    public bool ChumActive { get; init; }
+
+    /// <summary>Prize Catch is up: the next fish hooked is large-sized (so Mooch takes it). It ends when a fish is hooked.</summary>
+    public bool PrizeCatchActive { get; init; }
 }
 
 public enum HookKind { Hook, DoubleHook, TripleHook, PrecisionHookset, PowerfulHookset, LetGo }

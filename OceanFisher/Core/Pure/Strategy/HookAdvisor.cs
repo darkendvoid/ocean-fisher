@@ -91,6 +91,14 @@ internal sealed class HookAdvisor
                 step.Catch.ItemId);
         }
 
+        // Prize Catch is up for the fish the plan means to mooch, and it ends on the next fish hooked: a bite that can't
+        // be that fish (nor the target, nor a missing one) is let go, so it is still up for the right one.
+        if (s.PrizeCatchActive && plan is { Path.Steps.Count: >= 2 } && !plan.First.IsMooch && plan.Path.Steps[1].IsMooch &&
+            plan.First.BaitOrFishId == castBait && !CouldBe(plan.First.Catch, tug, t, castBait) && !CouldBe(plan.Target, tug, t, castBait) &&
+            !(s.Goal == Goal.MissingFish && cand.Any(x => !s.IsInFishLog(x.Fish.ItemId))))
+            return new HookDecision(HookKind.LetGo,
+                $"Let go: {Name()} can't be {plan.First.Catch.Name} ({TabTug(tug)} at {t:0} s); Prize Catch is kept for it", likely);
+
         var allCaught = cand.All(x => s.IsInFishLog(x.Fish.ItemId));
         if (s.Goal == Goal.MissingFish && allCaught && plan is { Chase: true } && plan.Target.Tug != tug)
         {

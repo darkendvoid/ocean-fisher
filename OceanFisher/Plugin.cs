@@ -244,6 +244,8 @@ public sealed class Plugin : IDalamudPlugin
         UseTripleHook = Configuration.UseTripleHook,
         UseIdenticalCast = Configuration.UseIdenticalCast,
         UseMakeshiftBait = Configuration.UseMakeshiftBait,
+        UsePrizeCatch = Configuration.UsePrizeCatch,
+        UseChum = Configuration.UseChum,
         UseThaliaksFavor = Configuration.UseThaliaksFavor,
         UseCordials = Configuration.UseCordials,
         ChaseBlueFishInPointsMode = Configuration.ChaseBlueFishInPointsMode,

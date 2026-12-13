@@ -132,6 +132,7 @@ public sealed unsafe class FishingStateReader : IDisposable
         float intuitionLeft = 0, identicalLeft = 0;
         var slapped = false;
         var makeshift = false;
+        bool chum = false, prize = false;
         var anglersArt = 0;
         foreach (var s in me.StatusList)
         {
@@ -142,6 +143,8 @@ public sealed unsafe class FishingStateReader : IDisposable
                 case FishingIds.StatusIdenticalCast: identicalLeft = Math.Max(identicalLeft, Math.Max(s.RemainingTime, 0.1f)); break;
                 case FishingIds.StatusSurfaceSlap: slapped = true; break;
                 case FishingIds.StatusMakeshiftBait: makeshift = true; break;
+                case FishingIds.StatusChum: chum = true; break;
+                case FishingIds.StatusPrizeCatch: prize = true; break;
                 case FishingIds.StatusAnglersArt: anglersArt = Math.Max(anglersArt, s.Param); break;
             }
         }
@@ -182,6 +185,8 @@ public sealed unsafe class FishingStateReader : IDisposable
             LastCatchLarge = LastCatchLarge,
             LastCatchUnderMakeshift = lastCatchUnderMakeshift,
             SpectralDoneThisStop = ocean.SpectralDoneThisStop,
+            ChumActive = chum,
+            PrizeCatchActive = prize,
         };
     }
 

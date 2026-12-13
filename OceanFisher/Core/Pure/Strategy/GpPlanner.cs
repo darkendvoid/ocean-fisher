@@ -27,6 +27,10 @@ internal static class GpPlanner
         st.UseTripleHook && (s.Spectral || s.IdenticalCastActive) && s.Gp >= FishingIds.TripleHookGp &&
         s.UsableActions.Contains(FishingIds.TripleHook);
 
+    /// <summary>Chum can be used now (enabled, unlocked) with the GP for it and <paramref name="keepGp"/> left over.</summary>
+    public static bool ChumUsable(FishingSnapshot s, StrategySettings st, int keepGp) =>
+        st.UseChum && s.UsableActions.Contains(FishingIds.Chum) && s.Gp >= FishingIds.ChumGp + keepGp;
+
     public static bool CanDoubleHook(FishingSnapshot s, StrategySettings st) =>
         st.UseDoubleHook && s.Gp >= FishingIds.DoubleHookGp && s.Gp - FishingIds.DoubleHookGp >= Reserve(s, st) &&
         s.UsableActions.Contains(FishingIds.DoubleHook);

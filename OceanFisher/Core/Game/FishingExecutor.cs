@@ -92,6 +92,15 @@ public sealed unsafe class FishingExecutor : IDisposable
     /// <summary>The cast went out while a spectral current was on.</summary>
     public bool CastInSpectral { get; private set; }
 
+    /// <summary>The cast went out with Chum up: its fish bites 40% sooner (set by the runner, which reads the status).</summary>
+    public bool CastUnderChum { get; set; }
+
+    /// <summary>
+    /// Seconds since the cast on the clock the bite windows are given in: under Chum a fish bites after 0.6 of its
+    /// usual time, so the time is divided by that to compare it with the usual windows.
+    /// </summary>
+    public float BiteClock(DateTime now) => SecondsSinceCast(now) / (CastUnderChum ? Pure.FishingIds.ChumBiteFactor : 1f);
+
     /// <summary>When the line last settled in the water (null when it is not).</summary>
     public DateTime? LineInWaterAt { get; private set; }
 
@@ -166,6 +175,7 @@ public sealed unsafe class FishingExecutor : IDisposable
     {
         CastAt = now;
         CastInSpectral = ocean.Spectral;
+        CastUnderChum = false;
         var mooch = h != null && (h->CurrentCastBaitFlags & FishingBaitFlags.Mooch) != 0;
         CastBaitOrMoochFish = mooch && lastCaughtItem != 0 ? lastCaughtItem : CurrentBait();
         DebugLog.Write("Adopted a cast made elsewhere ({Bait})", CastBaitOrMoochFish);

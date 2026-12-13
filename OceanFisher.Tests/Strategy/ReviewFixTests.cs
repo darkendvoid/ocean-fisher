@@ -363,7 +363,7 @@ public class ReviewFixTests
         // Not without the GP, and not without intuition.
         snap.Gp = 150;
         Assert.IsNotType<UseFishingAction>(Kit.Engine().NextAction(snap.Build()));
-        snap.Gp = 1000;
+        snap.Gp = 950;
         snap.Intuition = false;
         snap.EarnedBy = null;
         Assert.IsNotType<UseFishingAction>(Kit.Engine().NextAction(snap.Build()));
@@ -398,7 +398,7 @@ public class ReviewFixTests
         snap.CanSlap = true;
         snap.Slapped = true;
         var a = Kit.Engine().NextAction(snap.Build());
-        Assert.IsNotType<UseFishingAction>(a);
+        Assert.NotEqual(4595u, (a as UseFishingAction)?.ActionId);   // Chum may go on first: intuition is running
         Assert.Contains("Shooting Star", a.Why);
     }
 

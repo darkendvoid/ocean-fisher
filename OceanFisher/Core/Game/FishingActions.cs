@@ -25,6 +25,8 @@ public static class FishingIds
         SurfaceSlap => "Surface Slap",
         IdenticalCast => "Identical Cast",
         MakeshiftBait => "Makeshift Bait",
+        Chum => "Chum",
+        PrizeCatch => "Prize Catch",
         _ => $"Action {id}",
     };
 

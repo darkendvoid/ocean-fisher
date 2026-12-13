@@ -108,6 +108,14 @@ internal sealed class SettingsTab
         Toggle("Makeshift Bait", "Mooch only takes large-sized fish and Mooch II (average-sized) has a 3-minute recast. Before casting for a fish to mooch " +
                "in an intuition or missing-fish chase, use Makeshift Bait (5 Angler's Art) when an average-sized catch couldn't be mooched otherwise; " +
                "Thaliak's Favor then leaves 5 stacks for it. In plain points play, only with 8 or more stacks.", C.UseMakeshiftBait, v => C.UseMakeshiftBait = v);
+        Toggle("Prize Catch", "When a chase's fish to mooch couldn't be mooched if it came out average-sized (Mooch II recharging) and Makeshift Bait is " +
+               "short of Angler's Art, use Prize Catch (200 GP) before the cast: the next fish hooked is large-sized, so Mooch takes it. Other bites are " +
+               "let go while it is up. GP kept for a spectral current's Triple Hook is left alone, except for a fish missing from the fish log.",
+               C.UsePrizeCatch, v => C.UsePrizeCatch = v);
+        Toggle("Chum", "Use Chum (100 GP: the next fish bites 40% sooner) before a cast for a fish whose intuition is running, keeping 200 GP for Surface Slap, " +
+               "and before any cast when GP is full and would otherwise go to waste (the Triple Hook reserve is kept). Bites on a cast under Chum are " +
+               "timed against bite windows shortened to match. Chum cancels the chance to mooch the last catch, so it is only used before casting fresh bait.",
+               C.UseChum, v => C.UseChum = v);
         Toggle("Thaliak's Favor", "Use Thaliak's Favor to get GP back once Angler's Art has stacked up.", C.UseThaliaksFavor, v => C.UseThaliaksFavor = v);
         Toggle("Cordials", "Drink Hi-Cordials, Cordials and Watered Cordials from the bags when GP runs low.", C.UseCordials, v => C.UseCordials = v);
         var leveling = C.Goal == Goal.Leveling;

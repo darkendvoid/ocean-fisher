@@ -182,10 +182,10 @@ public class StrategyEngineTests
     [Fact]
     public void Identical_cast_not_used_for_cheap_fish_or_late_in_the_current()
     {
-        var snap = new Snap { Time = TimeOfDay.Day, Gp = 1500, MaxGp = 1500, CurrentBait = Kit.Ragworm, Last = Kit.Id("Heavenskey"), CanIdentical = true }
+        var snap = new Snap { Time = TimeOfDay.Day, Gp = 1400, MaxGp = 1500, CurrentBait = Kit.Ragworm, Last = Kit.Id("Heavenskey"), CanIdentical = true }
             .Spectralize(100);
         Assert.IsNotType<UseFishingAction>(Kit.Engine().NextAction(snap.Build()));
-        var late = new Snap { Time = TimeOfDay.Sunset, Gp = 1500, MaxGp = 1500, CurrentBait = Kit.Plump, Last = Kit.Id("Funnel Shark"), CanIdentical = true }
+        var late = new Snap { Time = TimeOfDay.Sunset, Gp = 1400, MaxGp = 1500, CurrentBait = Kit.Plump, Last = Kit.Id("Funnel Shark"), CanIdentical = true }
             .Spectralize(10);
         Assert.IsNotType<UseFishingAction>(Kit.Engine().NextAction(late.Build()));
     }
@@ -280,6 +280,9 @@ public class StrategyEngineTests
         Assert.Equal(Kit.Glowworm, BaitOf(c));
         Assert.Contains("Sothis", c.Why);
         snap.CurrentBait = Kit.Glowworm;
+        // Chum first (the intuition is short), then the cast.
+        Assert.Equal(4104u, Assert.IsType<UseFishingAction>(engine.NextAction(snap.Build())).ActionId);
+        snap.ChumActive = true;
         Assert.IsType<Cast>(engine.NextAction(snap.Build()));
     }
 

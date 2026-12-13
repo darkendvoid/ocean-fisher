@@ -167,6 +167,8 @@ public sealed unsafe class VoyageRunner : IDisposable
             // The GP spent shows it too: Identical Cast went off on 2026-12-12 with no status seen (1032 -> 690 GP).
             Core.Game.FishingIds.SurfaceSlap => snap.SurfaceSlapActive || snap.Gp <= u.Gp - 150,
             Core.Game.FishingIds.IdenticalCast => snap.IdenticalCastActive || snap.Gp <= u.Gp - 300,
+            Core.Game.FishingIds.Chum => snap.ChumActive || snap.Gp <= u.Gp - 80,
+            Core.Game.FishingIds.PrizeCatch => snap.PrizeCatchActive || snap.Gp <= u.Gp - 160,
             _ => false,
         };
         if (took)
@@ -177,14 +179,18 @@ public sealed unsafe class VoyageRunner : IDisposable
             {
                 DebugLog.Write("Used {Name} (GP {Before} -> {After})", u.Name, u.Gp, snap.Gp);
                 // Neither can be used twice on one catch: stop asking for it, so the next cast goes out at once.
-                reader.ActionRefused(u.Id);
+                // (Chum and Prize Catch show their status, which keeps them from being asked for again.)
+                if (u.Id is Core.Game.FishingIds.SurfaceSlap or Core.Game.FishingIds.IdenticalCast) reader.ActionRefused(u.Id);
             }
             unconfirmed = null;
         }
         else if (now - u.At > ConfirmWindow)
         {
-            DebugLog.Write("{Name} did not take effect (game status {Status}, GP {Gp}, Identical Cast flag {Ic}, Surface Slap flag {Slap})",
+            DebugLog.Write("{Name} did not take effect (game status {Status}, GP {Gp}, Identical Cast flag {Ic}, Surface Slap flag {Slap}); " +
+                           "going on without it until the next catch",
                 u.Name, executor.ActionStatus(u.Id), snap.Gp, snap.CanIdenticalCast, snap.CanSurfaceSlap);
+            // Asked for again it would be refused again, and the cast would wait on it for good.
+            reader.ActionRefused(u.Id);
             unconfirmed = null;
         }
     }
@@ -1087,16 +1093,17 @@ public sealed unsafe class VoyageRunner : IDisposable
         {
             case FishingPhase.Bite:
             {
-                var decision = strategy.OnBite(snap, hooks.LastTug, executor.SecondsSinceCast(now), executor.CastBaitOrMoochFish);
+                var decision = strategy.OnBite(snap, hooks.LastTug, executor.BiteClock(now), executor.CastBaitOrMoochFish);
                 if (executor.Execute(decision, now) == ExecResult.Issued)
                 {
                     learner.NoteHook(decision.Kind);
-                    DebugLog.Write("{Tug} bite: {Kind} ({Why})", hooks.LastTug, decision.Kind, decision.Why);
+                    DebugLog.Write("{Tug} bite: {Kind} ({Why}){Chum}", hooks.LastTug, decision.Kind, decision.Why,
+                        executor.CastUnderChum ? $" [Chum: bit after {executor.SecondsSinceCast(now):0.0} s]" : "");
                 }
                 break;
             }
             case FishingPhase.LineInWater:
-                if (strategy.ShouldReelIn(snap, executor.SecondsSinceCast(now), executor.CastBaitOrMoochFish, executor.CastInSpectral))
+                if (strategy.ShouldReelIn(snap, executor.BiteClock(now), executor.CastBaitOrMoochFish, executor.CastInSpectral))
                 {
                     if (executor.Execute(new ReelIn("Reeling in early"), now) == ExecResult.Issued)
                         DebugLog.Write("Reeled in early after {Seconds:0.0} s", executor.SecondsSinceCast(now));
@@ -1109,6 +1116,8 @@ public sealed unsafe class VoyageRunner : IDisposable
                 var result = executor.Execute(action, now);
                 if (result == ExecResult.Issued)
                 {
+                    // Chum works on the cast made while it is up (a mooch can't be: Chum cancels it).
+                    if (action is Cast or Mooch) executor.CastUnderChum = action is Cast && snap.ChumActive;
                     strategy.Issued(action);
                     DebugLog.Write("{Action}: {Why}", action.GetType().Name, action.Why);
                 }

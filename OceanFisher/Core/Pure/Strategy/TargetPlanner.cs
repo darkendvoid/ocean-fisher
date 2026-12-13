@@ -47,7 +47,8 @@ internal sealed class TargetPlanner
     /// </summary>
     /// <param name="lineOut">The line is already in the water, cast with this bait or fish: when that cast is a step
     /// of <paramref name="p"/>, only the steps after it are still to come (its own catch is to be landed first).</param>
-    public static bool IntuitionLasts(FishingSnapshot s, CatchPath p, uint? lineOut = null)
+    /// <param name="chum">A fresh cast will go out under Chum: its first fish bites 40% sooner.</param>
+    public static bool IntuitionLasts(FishingSnapshot s, CatchPath p, uint? lineOut = null, bool chum = false)
     {
         var left = Math.Min(s.IntuitionSecondsLeft, s.Spectral ? s.SecondsLeftInSpectral : s.SecondsLeftInZone);
         var from = 0;
@@ -66,9 +67,18 @@ internal sealed class TargetPlanner
             }
         }
         var lead = landing + p.Steps.Skip(from).Take(Math.Max(0, p.Steps.Count - 1 - from)).Sum(x => x.Cycle);
-        var need = lead + EarliestBite(p) + CastSeconds;
+        var earliest = EarliestBite(p);
+        if (chum && lineOut == null && !p.First.IsMooch)
+        {
+            if (p.Steps.Count == 1) earliest *= FishingIds.ChumBiteFactor;
+            else lead -= (1 - FishingIds.ChumBiteFactor) * (Availability.Option(p.First.Catch, p.First.BaitOrFishId)?.Bite?.Mid ?? 0);
+        }
+        var need = lead + earliest + CastSeconds;
         return left >= (lineOut == null ? Math.Max(MinIntuitionSeconds, need) : need);
     }
+
+    /// <summary>The next cast for an intuition fish will be under Chum: it is up, or the engine will use it (see StrategyEngine.Chum).</summary>
+    private bool ChumAhead(FishingSnapshot s) => s.ChumActive || GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp);
 
     /// <summary>About how long after the cast is started the line is in and the bite timer runs.</summary>
     private const double CastSeconds = 1;
@@ -180,7 +190,7 @@ internal sealed class TargetPlanner
 
             if (s.IntuitionActive)
             {
-                if (!IntuitionLasts(s, targetPath, lineOut)) continue;
+                if (!IntuitionLasts(s, targetPath, lineOut, ChumAhead(s))) continue;
                 return new TargetPlan(f, true, false, targetPath, targetPath.Seconds,
                     $"Chase {f.Name} ({Via(targetPath)})",
                     $"Intuition active: going for {kind} {f.Name} {Via(targetPath)}");
@@ -245,7 +255,7 @@ internal sealed class TargetPlanner
             var p = paths.Find(s, c, f);
             if (p == null) continue;
             // Its intuition is all but over: a cast now can't land it (Sabaton, 12:00 voyage of 2026-12-13).
-            if (f.NeedsIntuition && !IntuitionLasts(s, p, lineOut)) continue;
+            if (f.NeedsIntuition && !IntuitionLasts(s, p, lineOut, ChumAhead(s))) continue;
             if (best != null && p.Seconds >= best.TotalSeconds) continue;
             best = new TargetPlan(f, false, false, p, p.Seconds,
                 $"Missing {f.Name} ({Via(p)})",

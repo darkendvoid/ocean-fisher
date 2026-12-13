@@ -141,13 +141,16 @@ public sealed class StrategyEngine : IFishingStrategy
         // 3. Identical Cast on a high-value spectral catch.
         if (plan == null && IdenticalCast(s) is { } ic) return ic;
 
-        // 3b. Makeshift Bait before casting for a fish to mooch, so an average-sized catch can be mooched too.
+        // 3b. Makeshift Bait (or Prize Catch) before casting for a fish to mooch, so an average-sized catch can be mooched too.
         if (MakeshiftBait(s, c, plan, best) is { } makeshift) return makeshift;
 
         // 4. Chase / missing target: cast with the bait the plan wants.
         if (plan != null && !plan.First.IsMooch)
+        {
+            if (Chum(s, plan, plan.First.BaitOrFishId) is { } chum) return chum;
             return new Decision(CastWith(s, plan.First.BaitOrFishId, plan.Why), plan.Text,
                 plan.Chase && !plan.Building && !s.IntuitionActive ? plan.Target.ItemId : null);
+        }
 
         // 7. Best EV bait.
         if (best == null)
@@ -156,8 +159,38 @@ public sealed class StrategyEngine : IFishingStrategy
             return new Decision(new WaitAction(any ? "Out of bait" : "No fish can bite right now with the baits in the bag"),
                 "out of bait");
         }
+        if (Chum(s, null, best.Bait) is { } spare) return spare;   // not the plan's cast: only for GP that would go to waste
         return new Decision(CastWith(s, best.Bait, best.Why), best.Plan);
     }
+
+    /// <summary>
+    /// Chum (100 GP) just before a cast of fresh bait: the next fish bites 40% sooner. It cancels the chance to mooch
+    /// the last catch, so only here, where fresh bait is cast anyway; and only with that bait already on, so the cast
+    /// follows at once.
+    /// - With intuition up for the plan's target: more tries before it ends (Surface Slap's GP is kept).
+    /// - GP full: what it would regenerate is lost otherwise (the Triple Hook reserve is kept).
+    /// Bite windows are scaled to match for a cast made under it, so bites are still told apart.
+    /// </summary>
+    private Decision? Chum(FishingSnapshot s, TargetPlan? plan, uint bait)
+    {
+        if (s.CurrentBait != bait || s.ChumActive || !GpPlanner.ChumUsable(s, st, 0)) return null;
+        if (ChumForIntuition(s, plan) && GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp))
+            return new Decision(new UseFishingAction(FishingIds.Chum,
+                    $"Chum: {plan!.Target.Name}'s intuition has {s.IntuitionSecondsLeft:0} s left, the next fish bites 40% sooner"),
+                $"Chum → {plan.Target.Name}");
+        var keep = Math.Max(GpPlanner.Reserve(s, st), s.Spectral ? FishingIds.TripleHookGp : 0);
+        if (s.Gp >= s.MaxGp - ChumFullMargin && GpPlanner.ChumUsable(s, st, keep))
+            return new Decision(new UseFishingAction(FishingIds.Chum, $"Chum: GP is full ({s.Gp}/{s.MaxGp}), the next fish bites 40% sooner"),
+                "Chum (GP full)");
+        return null;
+    }
+
+    /// <summary>Intuition is up for the plan's target (a chase under way, or a missing fish that needs it).</summary>
+    private static bool ChumForIntuition(FishingSnapshot s, TargetPlan? plan) =>
+        s.IntuitionActive && plan != null && plan.Target.NeedsIntuition && !(plan.Chase && plan.Building);
+
+    /// <summary>GP this close to the maximum counts as full for Chum.</summary>
+    private const int ChumFullMargin = 10;
 
     /// <summary>
     /// With Fisher's Intuition up and a catch that isn't the target, Surface Slap it when it is a likely bite with the
@@ -213,7 +246,7 @@ public sealed class StrategyEngine : IFishingStrategy
     /// </summary>
     private Decision? MakeshiftBait(FishingSnapshot s, EvalContext c, TargetPlan? plan, BaitChoice? best)
     {
-        if (s.MakeshiftBaitActive || !MoochPlanner.MakeshiftUsable(s, st)) return null;
+        if (s.MakeshiftBaitActive) return null;
         if (plan != null)
         {
             if (!MoochPlanner.PlanWantsMakeshift(s, plan)) return null;
@@ -221,11 +254,21 @@ public sealed class StrategyEngine : IFishingStrategy
             var why = MoochPlanner.MoochIIReady(s)
                 ? $"{plan.Path.Steps.Count(x => x.IsMooch)} mooches ahead, Mooch II covers one"
                 : s.UsableActions.Contains(FishingIds.MoochII) ? $"Mooch II needs {FishingIds.MoochIIGp} GP" : "Mooch II is recharging";
-            return new Decision(new UseFishingAction(FishingIds.MakeshiftBait,
-                    $"Makeshift Bait: {source.Name} is to be mooched for {plan.Target.Name} and an average-sized one couldn't be ({why})"),
-                $"Makeshift Bait → {TargetPlanner.Via(plan.Path)}");
+            if (MoochPlanner.MakeshiftUsable(s, st))
+                return new Decision(new UseFishingAction(FishingIds.MakeshiftBait,
+                        $"Makeshift Bait: {source.Name} is to be mooched for {plan.Target.Name} and an average-sized one couldn't be ({why})"),
+                    $"Makeshift Bait → {TargetPlanner.Via(plan.Path)}");
+            // Short of Angler's Art (a stack comes only with a large-sized catch): Prize Catch makes the catch large.
+            // A missing fish is worth the GP a Triple Hook would otherwise keep.
+            var keep = s.Goal == Goal.MissingFish && !s.IsInFishLog(plan.Target.ItemId) ? 0 : GpPlanner.Reserve(s, st);
+            if (MoochPlanner.PrizeCatchUsable(s, st, keep))
+                return new Decision(new UseFishingAction(FishingIds.PrizeCatch,
+                        $"Prize Catch: {source.Name} is to be mooched for {plan.Target.Name} and an average-sized one couldn't be " +
+                        $"({why}, {s.AnglersArtStacks} Angler's Art)"),
+                    $"Prize Catch → {TargetPlanner.Via(plan.Path)}");
+            return null;
         }
-        if (best == null) return null;
+        if (!MoochPlanner.MakeshiftUsable(s, st) || best == null) return null;
         // Spare: 8 or more, so a Thaliak's Favor is still left. Fewer are worth more as GP later: a stack comes only with
         // a large-sized catch, and Thaliak's spends them as soon as GP has room, so they pile up only while GP is full.
         if (s.AnglersArtStacks < FishingIds.MakeshiftBaitStacks + 3) return null;

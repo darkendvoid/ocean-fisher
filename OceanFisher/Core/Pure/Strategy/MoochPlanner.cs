@@ -41,18 +41,28 @@ internal static class MoochPlanner
         s.AnglersArtStacks >= FishingIds.MakeshiftBaitStacks;
 
     /// <summary>
-    /// Chance that a fish caught in order to mooch it can then be mooched: certain with Makeshift Bait up or to hand
-    /// (plans use it), or with Mooch II ready; otherwise only a large-sized catch will do.
+    /// Prize Catch can be used now (enabled, unlocked, off recast) with the GP for it and <paramref name="keepGp"/> left
+    /// over. It makes the next fish hooked large-sized, so plain Mooch takes it.
+    /// </summary>
+    public static bool PrizeCatchUsable(FishingSnapshot s, StrategySettings st, int keepGp = 0) =>
+        st.UsePrizeCatch && s.UsableActions.Contains(FishingIds.PrizeCatch) && s.Gp >= FishingIds.PrizeCatchGp + keepGp;
+
+    /// <summary>
+    /// Chance that a fish caught in order to mooch it can then be mooched: certain with Makeshift Bait or Prize Catch
+    /// up or to hand (plans use them), or with Mooch II ready; otherwise only a large-sized catch will do.
     /// </summary>
     public static double MoochableChance(FishingSnapshot s, StrategySettings st) =>
-        s.MakeshiftBaitActive || MakeshiftUsable(s, st) || MoochIIReady(s) ? 1 : LargeChance;
+        s.MakeshiftBaitActive || s.PrizeCatchActive || MakeshiftUsable(s, st) || MoochIIReady(s) ||
+        PrizeCatchUsable(s, st, GpPlanner.Reserve(s, st)) ? 1 : LargeChance;
 
     /// <summary>
     /// A plan whose next cast catches a fish to mooch, where an average-sized catch couldn't be mooched without
-    /// Makeshift Bait: Mooch II isn't ready, or the chain has more mooches than its one use per 3 minutes covers.
+    /// Makeshift Bait (or Prize Catch): Mooch II isn't ready, or the chain has more mooches than its one use per
+    /// 3 minutes covers. Not with Prize Catch already up: the catch will be large-sized.
     /// </summary>
     public static bool PlanNeedsMakeshift(FishingSnapshot s, CatchPath path)
     {
+        if (s.PrizeCatchActive) return false;
         if (path.Steps.Count < 2 || path.First.IsMooch || !path.Steps[1].IsMooch) return false;
         var mooches = path.Steps.Count(x => x.IsMooch);
         return !MoochIIReady(s) || mooches >= 2;

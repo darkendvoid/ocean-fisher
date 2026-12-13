@@ -62,7 +62,14 @@ average-sized ones. Before casting for a fish a chase means to mooch (Ghoul Barr
 Bait (5 Angler's Art) goes up when an average-sized catch couldn't be mooched otherwise: Mooch II is recharging, or the
 chain has two mooches. Thaliak's Favor leaves those 5 stacks alone meanwhile, unless Mooch II is only short of GP
 (Thaliak's Favor then restores the 150 GP that pays for it). Angler's Art comes one stack per large-sized fish landed. In plain points play Makeshift Bait is used only with 8 or more stacks, before a bait that often brings a fish
-worth mooching. Plans count a mooch with neither to hand as working only about half the time.
+worth mooching. Short of Angler's Art, Prize Catch (200 GP) does the same job: the next fish hooked comes out
+large-sized, and other bites are let go while it is up. Plans count a mooch with none of these to hand as working only
+about half the time.
+
+Chum (100 GP) makes the next fish bite 40% sooner. It goes on before a cast for a fish whose intuition is running (more
+tries before it ends, with 200 GP kept for Surface Slap), and before any cast when GP is full and would otherwise go to
+waste. Bites on a cast under Chum are timed against bite windows shortened to match, so they are still told apart.
+Prize Catch and Chum each have a toggle in the settings.
 
 The *Double / Triple Hook minimum value* and *Chase blue fish in Points mode* settings apply to Points and Missing from
 fish log; Leveling ignores them (they are greyed out while it is selected). Every setting has a (?) explaining it, also

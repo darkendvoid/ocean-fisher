@@ -10,6 +10,10 @@ public sealed record StrategySettings
     public bool UseTripleHook { get; init; } = true;
     public bool UseIdenticalCast { get; init; } = true;
     public bool UseMakeshiftBait { get; init; } = true;
+    /// <summary>Prize Catch (200 GP: the next fish is large-sized, so Mooch takes it) when a plan's fish to mooch couldn't be otherwise.</summary>
+    public bool UsePrizeCatch { get; init; } = true;
+    /// <summary>Chum (100 GP: the next fish bites 40% sooner) in an intuition chase, and when GP is full.</summary>
+    public bool UseChum { get; init; } = true;
     public bool UseThaliaksFavor { get; init; } = true;
     public bool UseCordials { get; init; } = true;
     public bool ChaseBlueFishInPointsMode { get; init; } = true;
@@ -52,6 +56,12 @@ internal static class FishingIds
     public const int SurfaceSlapGp = 200;
     public const int MoochIIGp = 100;
     public const int MakeshiftBaitStacks = 5;
+    public const uint Chum = 4104;
+    public const uint PrizeCatch = 26806;
+    public const int ChumGp = 100;
+    public const int PrizeCatchGp = 200;
+    /// <summary>Chum shortens the time before the next fish bites by 40% (wiki): its bite windows are 0.6 of the usual.</summary>
+    public const float ChumBiteFactor = 0.6f;
     public const int TripleHookLevel = 90;
 
     public const uint HqOffset = 1_000_000;

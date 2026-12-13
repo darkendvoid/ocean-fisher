@@ -95,8 +95,12 @@ public class ReviewFiveTests
             CurrentBait = Kit.Krill, ZoneLeft = 300, Intuition = true, IntuitionLeft = left,
             EarnedBy = new() { [Kit.Id("Crimson Monkfish")] = 2 },
         };
-        Assert.DoesNotContain("Sabaton", Kit.Engine().NextAction(Make(12).Build()).Why);
-        Assert.Contains("Sabaton", Kit.Engine().NextAction(Make(16).Build()).Why);
+        var noChum = Kit.Engine(new StrategySettings { UseChum = false });
+        Assert.DoesNotContain("Sabaton", noChum.NextAction(Make(12).Build()).Why);
+        Assert.Contains("Sabaton", noChum.NextAction(Make(16).Build()).Why);
+        // Under Chum it bites at 0.6 of that (8.4-11.4 s): 12 s is enough, 8 s isn't.
+        Assert.Contains("Chum: Sabaton", Kit.Engine().NextAction(Make(12).Build()).Why);
+        Assert.DoesNotContain("Sabaton", Kit.Engine().NextAction(Make(8).Build()).Why);
     }
 
     [Fact]
@@ -138,7 +142,7 @@ public class ReviewFiveTests
         {
             var snap = new Snap
             {
-                Goal = Goal.MissingFish, Main = 290, Spectral = 291, Time = TimeOfDay.Sunset, Gp = 1000, ZoneLeft = 300,
+                Goal = Goal.MissingFish, Main = 290, Spectral = 291, Time = TimeOfDay.Sunset, Gp = 990, MaxGp = 1100, ZoneLeft = 300,
                 CurrentBait = Kit.Plump,
             }.Spectralize(150).With(27590, 20);
             foreach (var f in Kit.Db.FishAt(291).Concat(Kit.Db.FishAt(290))) if (f.ItemId != claw.ItemId) snap.Logged.Add(f.ItemId);
