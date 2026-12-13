@@ -19,7 +19,8 @@ public class ReviewFiveTests
         Assert.Equal(18, seconds, 1);
         // A long (or unknown) intuition: as many casts as it takes.
         var bareface = Kit.Db.AllFish.First(f => f.Name == "Bareface");     // 60 s intuition
-        Assert.Equal(1 - System.Math.Pow(0.4, 4), TargetPlanner.IntuitionTry(path, bareface, 1).Chance, 3);   // 4 casts of 18 s
+        // Its bite (9 s+ on Pill Bug) must come before the 60 s end: 3 casts of 18 s.
+        Assert.Equal(1 - System.Math.Pow(0.4, 3), TargetPlanner.IntuitionTry(path, bareface, 1).Chance, 3);
     }
 
     [Fact]
@@ -67,6 +68,37 @@ public class ReviewFiveTests
         }.Spectralize(100);
         Assert.DoesNotContain("Glass Dragon", Kit.Engine().NextAction(Make(6).Build()).Why);
         Assert.Contains("Glass Dragon", Kit.Engine().NextAction(Make(40).Build()).Why);
+    }
+
+    [Fact]
+    public void A_cast_is_made_only_if_the_fish_can_bite_before_its_intuition_ends()
+    {
+        // Sabaton bites at 14-19 s on Krill: when its intuition ends the fish swims away, line out or not.
+        var sabaton = Kit.Db.AllFish.First(f => f.Name == "Sabaton");
+        Snap Make(float left) => new()
+        {
+            Goal = Goal.MissingFish, Main = sabaton.FishingSpotId, Spectral = sabaton.FishingSpotId + 1, Time = TimeOfDay.Night,
+            CurrentBait = Kit.Krill, ZoneLeft = 300, Intuition = true, IntuitionLeft = left,
+            EarnedBy = new() { [Kit.Id("Crimson Monkfish")] = 2 },
+        };
+        Assert.DoesNotContain("Sabaton", Kit.Engine().NextAction(Make(12).Build()).Why);
+        Assert.Contains("Sabaton", Kit.Engine().NextAction(Make(16).Build()).Why);
+    }
+
+    [Fact]
+    public void A_bite_on_the_targets_own_cast_is_hooked_however_little_intuition_is_left()
+    {
+        var snap = new Snap
+        {
+            Goal = Goal.Points, Main = 288, Spectral = 289, Time = TimeOfDay.Night, CurrentBait = Kit.Krill,
+            Intuition = true, IntuitionLeft = 1, EarnedBy = new() { [Kit.Id("Shoshitsuki")] = 2 },
+        }.Spectralize(100);
+        var dragon = Kit.Db.AllFish.First(f => f.Name == "Glass Dragon");
+        var koban = Kit.Id("Snapping Koban");
+        var w = dragon.Mooches.First(o => o.BaitId == koban).Bite;
+        var hook = Kit.Engine().OnBite(snap.Build(), dragon.Tug, w == null ? 10f : (float)w.Min + 0.5f, koban);
+        Assert.Equal(HookKind.Hook, hook.Kind);
+        Assert.Contains("Glass Dragon", hook.Why);
     }
 
     // ------------------------------------------------------------------ GP reserve once the stop's current is over

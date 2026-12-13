@@ -39,11 +39,39 @@ internal sealed class TargetPlanner
     public const float MinIntuitionSeconds = 4;
 
     /// <summary>
-    /// Whether the intuition left can still take <paramref name="p"/>: its last cast (the target's) must start while
-    /// it is up, after one cast for each step before it (a mooch chain: the fish to mooch first).
+    /// Whether the intuition left can still take <paramref name="p"/>. The fish must bite while it is up (when it ends
+    /// the game says the fish swims away, so a line already out can't catch it): one cast for each step before the
+    /// target's (a mooch chain: the fish to mooch first), then the earliest the target bites, plus a second to cast.
     /// </summary>
-    public static bool IntuitionLasts(FishingSnapshot s, CatchPath p) =>
-        s.IntuitionSecondsLeft >= MinIntuitionSeconds + p.Steps.Take(p.Steps.Count - 1).Sum(x => x.Cycle);
+    /// <param name="lineOut">The line is already in the water, cast with this bait or fish: when that cast is a step
+    /// of <paramref name="p"/>, only the steps after it are still to come (its own catch is to be landed first).</param>
+    public static bool IntuitionLasts(FishingSnapshot s, CatchPath p, uint? lineOut = null)
+    {
+        var from = 0;
+        var landing = 0.0;
+        if (lineOut is { } cast)
+        {
+            var i = -1;
+            for (var k = p.Steps.Count - 1; k >= 0; k--)
+                if (p.Steps[k].BaitOrFishId == cast) { i = k; break; }
+            if (i == p.Steps.Count - 1) return s.IntuitionSecondsLeft > 0;   // the target's own cast: it's up to the bite
+            if (i >= 0)
+            {
+                from = i + 1;
+                var step = p.Steps[i];
+                landing = Math.Max(0, step.Cycle - (Availability.Option(step.Catch, step.BaitOrFishId)?.Bite?.Min ?? 0));
+            }
+        }
+        var lead = landing + p.Steps.Skip(from).Take(Math.Max(0, p.Steps.Count - 1 - from)).Sum(x => x.Cycle);
+        var need = lead + EarliestBite(p) + CastSeconds;
+        return s.IntuitionSecondsLeft >= (lineOut == null ? Math.Max(MinIntuitionSeconds, need) : need);
+    }
+
+    /// <summary>About how long after the cast is started the line is in and the bite timer runs.</summary>
+    private const double CastSeconds = 1;
+
+    /// <summary>The earliest the target bites on its own cast (0 when the data has no window).</summary>
+    private static double EarliestBite(CatchPath p) => Availability.Option(p.Last.Catch, p.Last.BaitOrFishId)?.Bite?.Min ?? 0;
 
     /// <summary>
     /// One intuition's try at its fish: the chance it lands it, and the expected seconds spent fishing in it. A short
@@ -64,19 +92,23 @@ internal sealed class TargetPlanner
         if (cycle <= 0 || double.IsInfinity(target.Seconds)) return (0, double.PositiveInfinity);
         var p = Math.Clamp(cycle / target.Seconds, 1e-6, 1);
         if (intuitionSeconds <= 0) return (1, target.Seconds);
-        var tries = Math.Max(1, Math.Ceiling(intuitionSeconds / cycle));
+        // Casts that can still get a bite in before the intuition ends (the first always can: it starts with it).
+        var window = intuitionSeconds - EarliestBite(target) - CastSeconds;
+        var tries = Math.Max(1, Math.Floor(Math.Max(0, window) / cycle) + 1);
         var chance = 1 - Math.Pow(1 - p, tries);
         // Casts until it bites, at most the tries that fit: E[min(N, tries)] = chance / p.
         return (chance, cycle * chance / p);
     }
 
     /// <param name="banned">Chase targets given up on (requirements met, but intuition never came).</param>
-    public TargetPlan? Plan(FishingSnapshot s, EvalContext c, ISet<uint>? banned = null)
+    /// <param name="lineOut">The bait or fish the line in the water was cast with (at a bite, or deciding whether to
+    /// reel in): a chase under intuition is then judged from that cast, not from a new one.</param>
+    public TargetPlan? Plan(FishingSnapshot s, EvalContext c, ISet<uint>? banned = null, uint? lineOut = null)
     {
         if (s.Goal == Goal.Leveling) return null;
-        if (s.Goal != Goal.MissingFish) return PlanChase(s, c, false, banned);
+        if (s.Goal != Goal.MissingFish) return PlanChase(s, c, false, banned, lineOut);
         // Missing fish first (uncaught intuition fish, then any uncaught fish); with nothing missing: like Points.
-        return PlanChase(s, c, true, banned) ?? PlanMissing(s, c) ?? PlanChase(s, c, false, banned);
+        return PlanChase(s, c, true, banned, lineOut) ?? PlanMissing(s, c, lineOut) ?? PlanChase(s, c, false, banned, lineOut);
     }
 
     private BaitEval? BestEval(FishingSnapshot s, EvalContext c)
@@ -119,7 +151,7 @@ internal sealed class TargetPlanner
         return false;
     }
 
-    private TargetPlan? PlanChase(FishingSnapshot s, EvalContext c, bool uncaughtOnly, ISet<uint>? banned)
+    private TargetPlan? PlanChase(FishingSnapshot s, EvalContext c, bool uncaughtOnly, ISet<uint>? banned, uint? lineOut)
     {
         // A chase given up on (requirements counted as met, no intuition came) is back once its intuition does come.
         var candidates = av.IntuitionFish(c)
@@ -145,7 +177,7 @@ internal sealed class TargetPlanner
 
             if (s.IntuitionActive)
             {
-                if (!IntuitionLasts(s, targetPath)) continue;
+                if (!IntuitionLasts(s, targetPath, lineOut)) continue;
                 return new TargetPlan(f, true, false, targetPath, targetPath.Seconds,
                     $"Chase {f.Name} ({Via(targetPath)})",
                     $"Intuition active: going for {kind} {f.Name} {Via(targetPath)}");
@@ -201,7 +233,7 @@ internal sealed class TargetPlanner
         return null;
     }
 
-    private TargetPlan? PlanMissing(FishingSnapshot s, EvalContext c)
+    private TargetPlan? PlanMissing(FishingSnapshot s, EvalContext c, uint? lineOut)
     {
         TargetPlan? best = null;
         foreach (var f in av.Available(c))
@@ -210,7 +242,7 @@ internal sealed class TargetPlanner
             var p = paths.Find(s, c, f);
             if (p == null) continue;
             // Its intuition is all but over: a cast now can't land it (Sabaton, 12:00 voyage of 2026-12-13).
-            if (f.NeedsIntuition && !IntuitionLasts(s, p)) continue;
+            if (f.NeedsIntuition && !IntuitionLasts(s, p, lineOut)) continue;
             if (best != null && p.Seconds >= best.TotalSeconds) continue;
             best = new TargetPlan(f, false, false, p, p.Seconds,
                 $"Missing {f.Name} ({Via(p)})",

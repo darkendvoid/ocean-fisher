@@ -117,7 +117,7 @@ internal sealed class HookAdvisor
     private static bool LastOneNeeded(FishingSnapshot s, FishInfo target, FishInfo need) =>
         target.Intuition.Any(r => r.ItemId == need.ItemId && r.Count - s.CaughtThisStop.GetValueOrDefault(r.ItemId) == 1);
 
-    /// <summary>For the log, on an intuition fish's bite: how long its intuition has left (whether a bite counts after it ends is unknown).</summary>
+    /// <summary>For the log, on an intuition fish's bite: how long its intuition has left (it must bite before it ends).</summary>
     private static string IntuitionNote(FishingSnapshot s, FishInfo f) =>
         !f.NeedsIntuition ? "" : s.IntuitionActive ? $" (intuition {s.IntuitionSecondsLeft:0} s left)" : " (intuition over)";
 

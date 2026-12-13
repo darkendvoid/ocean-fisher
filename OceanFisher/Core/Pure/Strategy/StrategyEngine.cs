@@ -39,10 +39,10 @@ public sealed class StrategyEngine : IFishingStrategy
     private readonly HashSet<uint> banned = new();
     private const int StallCasts = 2;
 
-    private TargetPlan? PlanFor(FishingSnapshot s, EvalContext c)
+    private TargetPlan? PlanFor(FishingSnapshot s, EvalContext c, uint? lineOut = null)
     {
-        if (bannedKey != (s.Stop.Index, c.SpotId)) return targets.Plan(s, c);
-        return targets.Plan(s, c, banned);
+        if (bannedKey != (s.Stop.Index, c.SpotId)) return targets.Plan(s, c, null, lineOut);
+        return targets.Plan(s, c, banned, lineOut);
     }
 
     public FishingAction NextAction(FishingSnapshot s)
@@ -311,8 +311,9 @@ public sealed class StrategyEngine : IFishingStrategy
     public HookDecision OnBite(FishingSnapshot s, Tug tug, float secondsSinceCast, uint castBaitOrMoochFish)
     {
         var c = EvalContext.From(s, st);
-        var plan = s.IdenticalCastActive ? null : PlanFor(s, c);
-        return hooks.Decide(s, c, tug, secondsSinceCast, FishingIds.Norm(castBaitOrMoochFish), plan);
+        var cast = FishingIds.Norm(castBaitOrMoochFish);
+        var plan = s.IdenticalCastActive ? null : PlanFor(s, c, cast);
+        return hooks.Decide(s, c, tug, secondsSinceCast, cast, plan);
     }
 
     // ------------------------------------------------------------------------------------------------ ShouldReelIn
@@ -328,7 +329,7 @@ public sealed class StrategyEngine : IFishingStrategy
         var wanted = new List<FishInfo>();
         if (s.Goal == Goal.MissingFish)
             wanted.AddRange(av.Available(c).Where(f => !s.IsInFishLog(f.ItemId)));
-        var plan = PlanFor(s, c);
+        var plan = PlanFor(s, c, bait);
         if (s.IntuitionActive && plan is { Chase: true }) wanted.Add(plan.Target);
         var options = wanted.Select(f => Availability.Option(f, bait)).Where(o => o != null).ToList();
         // The cast belongs to the plan: the step's own fish (an intuition requirement or a mooch source, possibly
