@@ -35,6 +35,9 @@ internal sealed class TargetPlanner
     /// <summary>A chase must fit in the time left with this much margin (expected times are only averages).</summary>
     public const double SafetyFactor = 1.2;
 
+    /// <summary>Intuition with less than this left is too late to cast for its fish.</summary>
+    public const float MinIntuitionSeconds = 4;
+
     /// <param name="banned">Chase targets given up on (requirements met, but intuition never came).</param>
     public TargetPlan? Plan(FishingSnapshot s, EvalContext c, ISet<uint>? banned = null)
     {
@@ -110,7 +113,7 @@ internal sealed class TargetPlanner
 
             if (s.IntuitionActive)
             {
-                if (s.IntuitionSecondsLeft < 4) continue;
+                if (s.IntuitionSecondsLeft < MinIntuitionSeconds) continue;
                 return new TargetPlan(f, true, false, targetPath, targetPath.Seconds,
                     $"Chase {f.Name} ({Via(targetPath)})",
                     $"Intuition active: going for {kind} {f.Name} {Via(targetPath)}");
@@ -158,6 +161,8 @@ internal sealed class TargetPlanner
         foreach (var f in av.Available(c))
         {
             if (s.IsInFishLog(f.ItemId)) continue;
+            // Its intuition is all but over: a cast now can't land it (Sabaton, 12:00 voyage of 2026-12-13).
+            if (f.NeedsIntuition && s.IntuitionSecondsLeft < MinIntuitionSeconds) continue;
             var p = paths.Find(s, c, f);
             if (p == null) continue;
             if (best != null && p.Seconds >= best.TotalSeconds) continue;

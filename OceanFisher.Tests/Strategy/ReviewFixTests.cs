@@ -411,6 +411,21 @@ public class ReviewFixTests
     }
 
     [Fact]
+    public void A_missing_intuition_fish_is_not_cast_for_in_the_last_seconds_of_its_intuition()
+    {
+        // Sabaton (missing; 2 Crimson Monkfish, Krill, bites at 14-19 s) with 3 s of its intuition left (12:00 voyage of 2026-12-13).
+        var sabaton = Kit.Db.AllFish.First(f => f.Name == "Sabaton");
+        Snap Make(float left) => new()
+        {
+            Goal = Goal.MissingFish, Main = sabaton.FishingSpotId, Spectral = sabaton.FishingSpotId + 1, Time = TimeOfDay.Night,
+            CurrentBait = Kit.Krill, ZoneLeft = 300, Intuition = true, IntuitionLeft = left,
+            EarnedBy = new() { [Kit.Id("Crimson Monkfish")] = 2 },
+        };
+        Assert.DoesNotContain("Sabaton", Kit.Engine().NextAction(Make(3).Build()).Why);
+        Assert.Contains("Sabaton", Kit.Engine().NextAction(Make(30).Build()).Why);
+    }
+
+    [Fact]
     public void A_spectral_current_about_to_end_is_not_planned_with_the_whole_stop()
     {
         // Seafaring Toad needs three Beatific Visions then Pill Bug: not in the 10 s a current past its estimate is given.
