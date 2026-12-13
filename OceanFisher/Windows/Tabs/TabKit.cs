@@ -27,9 +27,12 @@ internal static class TabKit
     public static string StatusLine(Plugin plugin)
     {
         if (plugin.Runner.IsBusy) return plugin.Runner.Status;
-        if (plugin.Scheduler.NextPick is { } next)
-            return $"Next: {next.Route.Name}, boarding {Local(next.BoardingStartUnix, "HH:mm")} ({Until(next.BoardingStartUnix)})";
-        return "No suitable voyage is open or coming up.";
+        var scheduler = plugin.Scheduler;
+        if (scheduler.NextPick is not { } next) return "No suitable voyage is open or coming up.";
+        var forWhat = scheduler.NextPickFallback is { } g ? $", for {Core.Pure.GoalFallback.Name(g)} (nothing missing)" : "";
+        var line = $"Next: {next.Route.Name}, boarding {Local(next.BoardingStartUnix, "HH:mm")} ({Until(next.BoardingStartUnix)}){forWhat}";
+        // Auto-join's own word (when it sets off, or what it's waiting for) goes on the next line.
+        return plugin.Configuration.AutoJoin && scheduler.AutoDetail is { } detail ? line + "\n" + detail : line;
     }
 
     /// <summary>The state label: the phase while a voyage is under way ("Paused" while paused).</summary>

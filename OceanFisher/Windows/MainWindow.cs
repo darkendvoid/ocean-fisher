@@ -126,7 +126,7 @@ public sealed class MainWindow : Window
         ImGui.AlignTextToFramePadding();
         ImGui.TextColored(color, TabKit.StateLabel(plugin));
         ImGui.SameLine();
-        var status = TabKit.StatusLine(plugin);
+        var status = TabKit.StatusLine(plugin).Replace("\n", " · ");
         var text = runner.IsBusy ? $"· {Widgets.FormatElapsed(DateTime.Now - runner.Stats.StartedAt)} · {status}" : $"· {status}";
         ImGui.TextDisabled(Widgets.Ellipsize(text, ImGui.GetContentRegionAvail().X));
     }

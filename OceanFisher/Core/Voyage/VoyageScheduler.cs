@@ -81,6 +81,12 @@ public sealed class VoyageScheduler
     /// <summary>What auto-join is doing or waiting for, for the Status tab.</summary>
     public string AutoStatus { get; private set; } = "";
 
+    /// <summary>
+    /// What auto-join adds to the status line under "Next: ..." ("Auto-join sets off in 1h 7m", "Waiting to join ...:
+    /// ..."), or null when it adds nothing (off, a voyage under way, no voyage to join).
+    /// </summary>
+    public string? AutoDetail { get; private set; }
+
     /// <summary>Why a voyage can't start right now (null when it can), as of the last once-a-second check.</summary>
     public string? CurrentBlocker { get; private set; }
 
@@ -266,6 +272,7 @@ public sealed class VoyageScheduler
             Refresh(unix);
         }
 
+        AutoDetail = null;
         if (!config.AutoJoin)
         {
             AutoStatus = "Auto-join is off";
@@ -288,17 +295,20 @@ public sealed class VoyageScheduler
         {
             var forWhat = NextPickFallback is { } g ? $" (no missing fish: for {GoalFallback.Name(g)})" : "";
             AutoStatus = $"Next: {voyage.Route.Name} at {local:HH:mm}{forWhat}, leaving in {FormatWait(start - unix)}";
+            AutoDetail = $"Auto-join sets off in {FormatWait(start - unix)}.";
             return;
         }
         var blocked = CurrentBlocker;
         if (blocked != null)
         {
             AutoStatus = $"Waiting to join {voyage.Route.Name}: {blocked}";
+            AutoDetail = $"Auto-join is waiting: {blocked}.";
             return;
         }
         if (voyage.BoardingStartUnix == autoSlot && now < retryAt)
         {
             AutoStatus = $"Trying {voyage.Route.Name} again in {FormatWait((long)Math.Ceiling((retryAt - now).TotalSeconds))}";
+            AutoDetail = AutoStatus + ".";
             return;
         }
         AutoStatus = $"Joining {voyage.Route.Name}";
@@ -318,6 +328,7 @@ public sealed class VoyageScheduler
             failedSlot = voyage.BoardingStartUnix;
             activity.Add(LogLevel.Warning, $"Auto-join couldn't start {voyage.Route.Name}: {error}");
             AutoStatus = error;
+            AutoDetail = $"Auto-join couldn't start it: {error}";
             Refresh(unix);
         }
     }

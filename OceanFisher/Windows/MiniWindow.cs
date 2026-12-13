@@ -11,7 +11,7 @@ using OceanFisher.Windows.Tabs;
 namespace OceanFisher.Windows;
 
 /// <summary>
-/// What the main window minimizes to: a small floating status panel with Start / Stop and Auto-join, and the
+/// What the main window minimizes to: a small floating status panel with Auto-join and Start / Stop, and the
 /// voyage under way while one is (stop, timers, plan, points). The title bar button brings the main window back.
 /// Its size is fixed while running: the voyage and the status share one fixed slot.
 /// </summary>
@@ -78,9 +78,7 @@ public sealed class MiniWindow : Window
         }
 
         ImGui.Spacing();
-        ControlButtons.Draw(plugin, 32f * ImGuiHelpers.GlobalScale);
-
-        // Auto-join on its own line: the switch, its label and what it's waiting for.
+        // Auto-join above the buttons; what it's waiting for is part of the status above.
         var auto = plugin.Configuration.AutoJoin;
         if (Widgets.ToggleSwitch("##miniAutojoin", ref auto))
         {
@@ -91,7 +89,7 @@ public sealed class MiniWindow : Window
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Auto-join");
         TabKit.Tip("Join voyages by itself, voyage after voyage.\n" + plugin.Scheduler.AutoStatus);
-        // What auto-join is waiting for: one line, kept while a voyage runs so the window doesn't change size.
-        if (auto) Widgets.FixedLinesText(busy ? "" : plugin.Scheduler.AutoStatus, 1);
+
+        ControlButtons.Draw(plugin, 32f * ImGuiHelpers.GlobalScale);
     }
 }
