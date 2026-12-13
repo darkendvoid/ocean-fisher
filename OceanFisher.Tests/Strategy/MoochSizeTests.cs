@@ -164,4 +164,22 @@ public class MoochSizeTests
         var off = Kit.Engine(st with { UseMakeshiftBait = false }).NextAction(S(10).Build());
         Assert.False(off is UseFishingAction { ActionId: Kit.Makeshift }, off.Why);
     }
+
+    [Fact]
+    public void Makeshift_bait_for_a_missing_fish_to_mooch_in_a_current_shorter_than_its_expected_catch_time()
+    {
+        // Roguesaurus (missing, spectral, mooched off Hi-aetherlouse): ~128 s per catch, 118 s of current (14:00 voyage
+        // of 2026-12-13). The plan stays while the current lasts, so Makeshift Bait is worth it with Mooch II recharging.
+        var rogue = Kit.Db.AllFish.First(f => f.Name == "Roguesaurus");
+        Snap Make(float left)
+        {
+            var snap = new Snap { Goal = Goal.MissingFish, Main = rogue.FishingSpotId - 1, Spectral = rogue.FishingSpotId, Time = TimeOfDay.Sunset,
+                Stacks = 5, MoochIIReady = false, CurrentBait = Kit.Ragworm, ZoneLeft = 380 }.Spectralize(left);
+            foreach (var f in Kit.Db.FishAt(rogue.FishingSpotId).Concat(Kit.Db.FishAt(rogue.FishingSpotId - 1)))
+                if (f.ItemId != rogue.ItemId) snap.Logged.Add(f.ItemId);
+            return snap;
+        }
+        Assert.Contains("Makeshift Bait", Kit.Engine().NextAction(Make(118).Build()).Why);
+        Assert.DoesNotContain("Makeshift Bait", Kit.Engine().NextAction(Make(12).Build()).Why);   // too late for even one try
+    }
 }
