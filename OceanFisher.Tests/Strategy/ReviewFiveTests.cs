@@ -71,6 +71,20 @@ public class ReviewFiveTests
     }
 
     [Fact]
+    public void A_fish_of_the_current_is_not_cast_for_when_the_current_ends_before_it_can_bite()
+    {
+        // Glass Dragon (Krill > Snapping Koban > mooch) cast for with 2 s of current left and 40 s of intuition
+        // (16:00 voyage of 2026-12-13): it lives only in the current, so the current must last for it too.
+        Snap Make(float current) => new Snap
+        {
+            Goal = Goal.Points, Main = 288, Spectral = 289, Time = TimeOfDay.Night, CurrentBait = Kit.Krill,
+            Intuition = true, IntuitionLeft = 40, EarnedBy = new() { [Kit.Id("Shoshitsuki")] = 2 },
+        }.Spectralize(current);
+        Assert.DoesNotContain("Glass Dragon", Kit.Engine().NextAction(Make(3).Build()).Why);
+        Assert.Contains("Glass Dragon", Kit.Engine().NextAction(Make(40).Build()).Why);
+    }
+
+    [Fact]
     public void A_cast_is_made_only_if_the_fish_can_bite_before_its_intuition_ends()
     {
         // Sabaton bites at 14-19 s on Krill: when its intuition ends the fish swims away, line out or not.

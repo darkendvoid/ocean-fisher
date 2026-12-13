@@ -42,11 +42,14 @@ internal sealed class TargetPlanner
     /// Whether the intuition left can still take <paramref name="p"/>. The fish must bite while it is up (when it ends
     /// the game says the fish swims away, so a line already out can't catch it): one cast for each step before the
     /// target's (a mooch chain: the fish to mooch first), then the earliest the target bites, plus a second to cast.
+    /// The water must last as well: the current for a fish of the current, the stop otherwise (Glass Dragon cast for
+    /// through a mooch with 2 s of current left, 16:00 voyage of 2026-12-13).
     /// </summary>
     /// <param name="lineOut">The line is already in the water, cast with this bait or fish: when that cast is a step
     /// of <paramref name="p"/>, only the steps after it are still to come (its own catch is to be landed first).</param>
     public static bool IntuitionLasts(FishingSnapshot s, CatchPath p, uint? lineOut = null)
     {
+        var left = Math.Min(s.IntuitionSecondsLeft, s.Spectral ? s.SecondsLeftInSpectral : s.SecondsLeftInZone);
         var from = 0;
         var landing = 0.0;
         if (lineOut is { } cast)
@@ -54,7 +57,7 @@ internal sealed class TargetPlanner
             var i = -1;
             for (var k = p.Steps.Count - 1; k >= 0; k--)
                 if (p.Steps[k].BaitOrFishId == cast) { i = k; break; }
-            if (i == p.Steps.Count - 1) return s.IntuitionSecondsLeft > 0;   // the target's own cast: it's up to the bite
+            if (i == p.Steps.Count - 1) return left > 0;   // the target's own cast: it's up to the bite
             if (i >= 0)
             {
                 from = i + 1;
@@ -64,7 +67,7 @@ internal sealed class TargetPlanner
         }
         var lead = landing + p.Steps.Skip(from).Take(Math.Max(0, p.Steps.Count - 1 - from)).Sum(x => x.Cycle);
         var need = lead + EarliestBite(p) + CastSeconds;
-        return s.IntuitionSecondsLeft >= (lineOut == null ? Math.Max(MinIntuitionSeconds, need) : need);
+        return left >= (lineOut == null ? Math.Max(MinIntuitionSeconds, need) : need);
     }
 
     /// <summary>About how long after the cast is started the line is in and the bite timer runs.</summary>
