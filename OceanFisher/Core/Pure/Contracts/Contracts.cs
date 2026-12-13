@@ -148,6 +148,12 @@ public sealed record FishingSnapshot(
 
     /// <summary>The last catch was large-sized (Mooch takes it; an average one needs Mooch II or Makeshift Bait). Null = unknown.</summary>
     public bool? LastCatchLarge { get; init; }
+
+    /// <summary>Makeshift Bait may have been up when the last catch's cast started (it was seen up since the catch before).</summary>
+    public bool LastCatchUnderMakeshift { get; init; }
+
+    /// <summary>This stop already had its spectral current (one at most per stop), and it is over.</summary>
+    public bool SpectralDoneThisStop { get; init; }
 }
 
 public enum HookKind { Hook, DoubleHook, TripleHook, PrecisionHookset, PowerfulHookset, LetGo }

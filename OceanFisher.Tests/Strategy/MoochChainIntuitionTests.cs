@@ -39,7 +39,7 @@ public class MoochChainIntuitionTests
     {
         // Akupara: Captain's Pen just mooched; a !! at 3.5 s is the Cieldalaes Roosterfish to mooch next.
         var snap = Up(334, TimeOfDay.Sunset, "Cieldalaes Roosterfish", 2, "Captain's Pen");
-        snap.IntuitionLeft = 12;
+        snap.IntuitionLeft = 30;
         var hook = Kit.Engine().OnBite(snap.Build(), Tug.Strong, 3.5f, Kit.Id("Captain's Pen"));
         Assert.Equal(HookKind.Hook, hook.Kind);
     }

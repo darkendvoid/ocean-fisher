@@ -25,7 +25,14 @@ internal static class MoochPlanner
     /// does (average-sized) and is ready. The game's Mooch II flag ignores its recast, so that is checked here.
     /// </summary>
     public static bool CanMoochLast(FishingSnapshot s) =>
-        s.LastCatch != null && !s.IdenticalCastActive && (s.CanMooch || s.CanMooch2 && MoochIIReady(s));
+        s.LastCatch != null && !s.IdenticalCastActive && (MoochTakesLast(s) || s.CanMooch2 && MoochIIReady(s));
+
+    /// <summary>
+    /// Plain Mooch will take the last catch: the game's flag, unless the catch is known to be average-sized and its
+    /// cast can't have been under Makeshift Bait (the flag was once seen set for a catch Mooch then refused).
+    /// </summary>
+    public static bool MoochTakesLast(FishingSnapshot s) =>
+        s.CanMooch && (s.LastCatchLarge != false || s.LastCatchUnderMakeshift);
 
     /// <summary>Makeshift Bait can be used now (enabled, unlocked, 5 stacks).</summary>
     public static bool MakeshiftUsable(FishingSnapshot s, StrategySettings st) =>

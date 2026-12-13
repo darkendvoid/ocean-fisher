@@ -80,8 +80,16 @@ internal sealed class HookAdvisor
         var step = plan?.Path.Steps.FirstOrDefault(x => x.BaitOrFishId == castBait &&
                                                         cand.Any(y => y.Fish.ItemId == x.Catch.ItemId && y.P >= 0.3));
         if (plan != null && step != null)
-            return new HookDecision(HookKind.Hook, $"Hook: {step.Catch.Name} is the next step of the plan ({plan.Text})",
+        {
+            // The last fish an intuition needs, in a spectral current: a Triple (or Double) Hook lands it just the same,
+            // with the rest as points. Only the last one, so the requirement is met however the game counts the extras.
+            if (plan is { Chase: true, Building: true } && LastOneNeeded(s, plan.Target, step.Catch) &&
+                s.Gp >= FishingIds.TripleHookGp + KeepForChaseGp &&
+                MultiHook(s, c, cand, castBait, Name(), likely) is { } multi)
+                return multi with { Why = $"{multi.Why}; {step.Catch.Name} is the last {plan.Target.Name} needs" };
+            return new HookDecision(HookKind.Hook, $"Hook: {step.Catch.Name} is the next step of the plan ({plan.Text}){IntuitionNote(s, step.Catch)}",
                 step.Catch.ItemId);
+        }
 
         var allCaught = cand.All(x => s.IsInFishLog(x.Fish.ItemId));
         if (s.Goal == Goal.MissingFish && allCaught && plan is { Chase: true } && plan.Target.Tug != tug)
@@ -94,9 +102,34 @@ internal sealed class HookAdvisor
         if (s.Goal == Goal.MissingFish && !s.IsInFishLog(top.ItemId))
             return new HookDecision(HookKind.Hook, $"Hook: {Name()} is missing from the fish log", likely);
 
-        bool Capable(FishInfo f) => !f.Legendary && !f.NeedsIntuition;
-        double Per(FishInfo f) => f.Points + (s.Goal == Goal.Leveling ? st.LevelingValuePerFish : 0);
+        if (MultiHook(s, c, cand, castBait, Name(), likely) is { } hook) return hook;
 
+        var why = top.Legendary ? $"Hook: {Name()} is legendary, one fish only{IntuitionNote(s, top)}"
+            : top.NeedsIntuition ? $"Hook: {Name()} is an intuition fish, one fish only{IntuitionNote(s, top)}"
+            : $"Hook: {Name()}";
+        return new HookDecision(HookKind.Hook, why, likely);
+    }
+
+    /// <summary>GP left after a Triple Hook on a requirement fish, for the chase that follows (Mooch II, Surface Slap).</summary>
+    private const int KeepForChaseGp = FishingIds.SurfaceSlapGp;
+
+    /// <summary>The fish just bitten would be the last <paramref name="need"/> that <paramref name="target"/>'s intuition still needs.</summary>
+    private static bool LastOneNeeded(FishingSnapshot s, FishInfo target, FishInfo need) =>
+        target.Intuition.Any(r => r.ItemId == need.ItemId && r.Count - s.CaughtThisStop.GetValueOrDefault(r.ItemId) == 1);
+
+    /// <summary>For the log, on an intuition fish's bite: how long its intuition has left (whether a bite counts after it ends is unknown).</summary>
+    private static string IntuitionNote(FishingSnapshot s, FishInfo f) =>
+        !f.NeedsIntuition ? "" : s.IntuitionActive ? $" (intuition {s.IntuitionSecondsLeft:0} s left)" : " (intuition over)";
+
+    private static bool Capable(FishInfo f) => !f.Legendary && !f.NeedsIntuition;
+
+    private double Per(FishingSnapshot s, FishInfo f) => f.Points + (s.Goal == Goal.Leveling ? st.LevelingValuePerFish : 0);
+
+    /// <summary>Triple Hook (spectral current or Identical Cast, 700 GP, high enough expected value), else Double Hook; null for a plain hook.</summary>
+    private HookDecision? MultiHook(FishingSnapshot s, EvalContext c, IReadOnlyList<FishProb> cand, uint castBait, string name, uint? likely)
+    {
+        var top = cand[0].Fish;
+        double Per(FishInfo f) => this.Per(s, f);
         // Triple Hook: spectral current (or Identical Cast), 700 GP, high enough expected value.
         if (c.CanTripleHook && Capable(top) && top.TripleHookYield > 1)
         {
@@ -106,10 +139,10 @@ internal sealed class HookAdvisor
             if (s.Goal == Goal.Leveling ? share >= 0.5 : exp >= st.TripleHookMinValue || unknownShare >= 0.5)
                 return new HookDecision(HookKind.TripleHook,
                     s.Goal == Goal.Leveling
-                        ? $"Triple Hook: {Name()} (x{top.TripleHookYield} catches for leveling)"
+                        ? $"Triple Hook: {name} (x{top.TripleHookYield} catches for leveling)"
                         : exp >= st.TripleHookMinValue
-                            ? $"Triple Hook: {Name()} ({top.Points}x{top.TripleHookYield} = {top.Points * top.TripleHookYield}, expected {exp:0} >= {st.TripleHookMinValue})"
-                            : $"Triple Hook: {Name()} (x{top.TripleHookYield}; points not known yet for {unknownShare:P0} of this bite, so it may be worth more than the estimate of {exp:0})",
+                            ? $"Triple Hook: {name} ({top.Points}x{top.TripleHookYield} = {top.Points * top.TripleHookYield}, expected {exp:0} >= {st.TripleHookMinValue})"
+                            : $"Triple Hook: {name} (x{top.TripleHookYield}; points not known yet for {unknownShare:P0} of this bite, so it may be worth more than the estimate of {exp:0})",
                     likely);
         }
 
@@ -120,13 +153,9 @@ internal sealed class HookAdvisor
             if ((s.Goal == Goal.Leveling ? share >= 0.5 : exp >= st.DoubleHookMinValue) &&
                 !KeepForTripleHook(s, c, castBait, exp - cand.Sum(x => x.P * Per(x.Fish)), Per, Capable))
                 return new HookDecision(HookKind.DoubleHook,
-                    $"Double Hook: {Name()} ({top.Points}x{top.DoubleHookYield}, expected {exp:0})", likely);
+                    $"Double Hook: {name} ({top.Points}x{top.DoubleHookYield}, expected {exp:0})", likely);
         }
-
-        var why = top.Legendary ? $"Hook: {Name()} is legendary, one fish only"
-            : top.NeedsIntuition ? $"Hook: {Name()} is an intuition fish, one fish only"
-            : $"Hook: {Name()}";
-        return new HookDecision(HookKind.Hook, why, likely);
+        return null;
     }
 
     /// <summary>

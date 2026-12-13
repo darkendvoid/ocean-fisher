@@ -38,6 +38,38 @@ internal sealed class TargetPlanner
     /// <summary>Intuition with less than this left is too late to cast for its fish.</summary>
     public const float MinIntuitionSeconds = 4;
 
+    /// <summary>
+    /// Whether the intuition left can still take <paramref name="p"/>: its last cast (the target's) must start while
+    /// it is up, after one cast for each step before it (a mooch chain: the fish to mooch first).
+    /// </summary>
+    public static bool IntuitionLasts(FishingSnapshot s, CatchPath p) =>
+        s.IntuitionSecondsLeft >= MinIntuitionSeconds + p.Steps.Take(p.Steps.Count - 1).Sum(x => x.Cycle);
+
+    /// <summary>
+    /// One intuition's try at its fish: the chance it lands it, and the expected seconds spent fishing in it. A short
+    /// intuition (15 s in a spectral current) leaves time for one or two casts, so the fish may not bite in it; an
+    /// unknown length (0) is taken as long enough for as many casts as the fish needs.
+    /// </summary>
+    /// <param name="target">The target's path with intuition up.</param>
+    /// <param name="f">The target.</param>
+    /// <param name="moochable">Chance a fish caught to mooch can be mooched (its size, Mooch II, Makeshift Bait).</param>
+    public static (double Chance, double Seconds) IntuitionTry(CatchPath target, FishInfo f, double moochable)
+    {
+        // The last catch of the requirement is the fish to mooch (Akupara: the second Cieldalaes Roosterfish gives
+        // the intuition and is mooched at once): the try is that one mooch.
+        if (target.Steps.Count >= 2 && target.Last.IsMooch && f.Intuition.Any(r => r.ItemId == target.Last.BaitOrFishId))
+            return (Math.Clamp(moochable * target.Last.P, 0, 1), target.Last.Cycle);
+        var intuitionSeconds = f.IntuitionSeconds;
+        var cycle = target.CycleSeconds;
+        if (cycle <= 0 || double.IsInfinity(target.Seconds)) return (0, double.PositiveInfinity);
+        var p = Math.Clamp(cycle / target.Seconds, 1e-6, 1);
+        if (intuitionSeconds <= 0) return (1, target.Seconds);
+        var tries = Math.Max(1, Math.Ceiling(intuitionSeconds / cycle));
+        var chance = 1 - Math.Pow(1 - p, tries);
+        // Casts until it bites, at most the tries that fit: E[min(N, tries)] = chance / p.
+        return (chance, cycle * chance / p);
+    }
+
     /// <param name="banned">Chase targets given up on (requirements met, but intuition never came).</param>
     public TargetPlan? Plan(FishingSnapshot s, EvalContext c, ISet<uint>? banned = null)
     {
@@ -113,15 +145,19 @@ internal sealed class TargetPlanner
 
             if (s.IntuitionActive)
             {
-                if (s.IntuitionSecondsLeft < MinIntuitionSeconds) continue;
+                if (!IntuitionLasts(s, targetPath)) continue;
                 return new TargetPlan(f, true, false, targetPath, targetPath.Seconds,
                     $"Chase {f.Name} ({Via(targetPath)})",
                     $"Intuition active: going for {kind} {f.Name} {Via(targetPath)}");
             }
 
             var exclude = f.Baits.Select(b => b.BaitId).Where(b => !FishingIds.IsOceanBait(b)).ToHashSet();
-            // Expected time: every catch costs cycle / p of its path (bite odds included), plus the target's own cast.
-            var total = targetPath.Seconds;
+            // Expected time: every catch costs cycle / p of its path (bite odds included), then the intuition's try at
+            // the target. A try that misses means earning the intuition again from the start (the counts start over).
+            var (tryChance, trySeconds) = IntuitionTry(targetPath, f, MoochPlanner.MoochableChance(s, st));
+            if (tryChance <= 0) continue;
+            var requirements = 0.0;      // what is still needed
+            var allRequirements = 0.0;   // all of it, for another try
             var requirementValue = 0.0;
             CatchPath? first = null;
             var needs = new List<string>();
@@ -129,28 +165,38 @@ internal sealed class TargetPlanner
             foreach (var r in f.Intuition)
             {
                 var have = s.CaughtThisStop.TryGetValue(r.ItemId, out var n) ? n : 0;
-                var remaining = r.Count - have;
-                if (remaining <= 0) continue;
+                var remaining = Math.Max(0, r.Count - have);
                 var rf = data.Fish(r.ItemId);
                 var rp = rf == null ? null : paths.Find(s, c, rf, exclude) ?? paths.Find(s, c, rf);
                 if (rp == null) { ok = false; break; }
-                total += remaining * rp.Seconds;
+                allRequirements += r.Count * rp.Seconds;
+                if (remaining == 0) continue;
+                requirements += remaining * rp.Seconds;
                 requirementValue += remaining * ev.Value(c, rf!, 1);
                 first ??= rp;
                 needs.Add($"{rf!.Name} {have}/{r.Count}");
             }
-            if (!ok || total * SafetyFactor > budget) continue;
-            // Points mode in a spectral current: the chase gives up Triple Hooks, so it must be worth more.
-            if (ok && s.Spectral && s.Goal != Goal.MissingFish && !uncaughtOnly)
+            if (!ok) continue;
+            // This try must fit; further tries only add to the odds when time is left for them.
+            var total = requirements + trySeconds;
+            if (total * SafetyFactor > budget) continue;
+            var retry = allRequirements + trySeconds;
+            var tries = 1 + (retry > 0 ? Math.Floor(Math.Max(0, budget / SafetyFactor - total) / retry) : 0);
+            var landChance = 1 - Math.Pow(1 - tryChance, tries);
+            var expected = tryChance >= 1 ? total : total + (1 - tryChance) / tryChance * retry;
+            // Points mode in a spectral current: the chase gives up Triple Hooks, so it must be worth more, counting
+            // the chance it doesn't land the fish in the time there is.
+            if (s.Spectral && s.Goal != Goal.MissingFish && !uncaughtOnly)
             {
-                var chaseValue = ev.Value(c.WithIntuition(), f, 1) + requirementValue;
-                if (chaseValue < ForgoneValue(s, c, total, budget)) continue;
+                var chaseValue = landChance * ev.Value(c.WithIntuition(), f, 1) + requirementValue;
+                if (chaseValue < ForgoneValue(s, c, Math.Min(expected, budget), budget)) continue;
             }
             if (first == null) first = targetPath;   // requirements met, intuition not (yet) reported: just fish for it
 
+            var odds = tryChance < 0.95 ? $", {tryChance:P0} it bites in one intuition" : "";
             return new TargetPlan(f, true, needs.Count > 0, first, total,
                 needs.Count > 0 ? $"Chase {f.Name}: {string.Join(", ", needs)} ({Via(first)})" : $"Chase {f.Name} ({Via(first)})",
-                $"Chasing {kind} {f.Name}: {(needs.Count > 0 ? "needs " + string.Join(", ", needs) : "intuition earned, waiting for it")}; about {total:0} s of fishing, {budget:0} s left");
+                $"Chasing {kind} {f.Name}: {(needs.Count > 0 ? "needs " + string.Join(", ", needs) : "intuition earned, waiting for it")}; about {total:0} s of fishing{odds}, {budget:0} s left");
         }
         return null;
     }
@@ -161,10 +207,10 @@ internal sealed class TargetPlanner
         foreach (var f in av.Available(c))
         {
             if (s.IsInFishLog(f.ItemId)) continue;
-            // Its intuition is all but over: a cast now can't land it (Sabaton, 12:00 voyage of 2026-12-13).
-            if (f.NeedsIntuition && s.IntuitionSecondsLeft < MinIntuitionSeconds) continue;
             var p = paths.Find(s, c, f);
             if (p == null) continue;
+            // Its intuition is all but over: a cast now can't land it (Sabaton, 12:00 voyage of 2026-12-13).
+            if (f.NeedsIntuition && !IntuitionLasts(s, p)) continue;
             if (best != null && p.Seconds >= best.TotalSeconds) continue;
             best = new TargetPlan(f, false, false, p, p.Seconds,
                 $"Missing {f.Name} ({Via(p)})",

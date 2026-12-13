@@ -51,6 +51,8 @@ internal sealed class Snap
     /// <summary>Mooch II unlocked and off its 3-minute recast (the game's CanMooch2 flag ignores the recast).</summary>
     public bool MoochIIReady = true;
     public bool MakeshiftActive;
+    public bool? LastLarge;
+    public bool LastUnderMakeshift, SpectralDone;
     public int Stacks;
     public HashSet<uint> Logged = new();
     public List<Mission> Missions = new();
@@ -82,6 +84,9 @@ internal sealed class Snap
             CanSurfaceSlap = CanSlap,
             SurfaceSlapActive = Slapped,
             MakeshiftBaitActive = MakeshiftActive,
+            LastCatchLarge = LastLarge,
+            LastCatchUnderMakeshift = LastUnderMakeshift,
+            SpectralDoneThisStop = SpectralDone,
         };
     }
 }

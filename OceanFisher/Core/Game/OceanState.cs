@@ -66,6 +66,9 @@ public sealed unsafe class OceanState
     /// </summary>
     public float SecondsLeftInSpectral(DateTime now) => clock.SecondsLeft(now, Spectral, SecondsLeftInZone);
 
+    /// <summary>This stop's spectral current has come and gone (a stop gets one at most).</summary>
+    public bool SpectralDoneThisStop => clock.ZoneHadCurrent && !Spectral;
+
     /// <summary>The route the voyage is on, from the game tables.</summary>
     public RouteInfo? Route => gameData.Route(RouteId);
 

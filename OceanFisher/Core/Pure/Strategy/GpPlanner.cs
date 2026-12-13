@@ -12,11 +12,12 @@ internal static class GpPlanner
 
     /// <summary>
     /// GP that must stay untouched when not in a spectral current so that a Triple Hook is affordable once one
-    /// starts. Zero in a spectral current, when Triple Hook is off, or when under 60 s are left (no current can follow).
+    /// starts. Zero in a spectral current, when Triple Hook is off, when under 60 s are left, or when the stop has had
+    /// its current (one at most per stop): no current can follow.
     /// </summary>
     public static int Reserve(FishingSnapshot s, StrategySettings st)
     {
-        if (s.Spectral || s.IdenticalCastActive) return 0;
+        if (s.Spectral || s.IdenticalCastActive || s.SpectralDoneThisStop) return 0;
         if (!TripleHookExpected(s, st)) return 0;
         if (s.SecondsLeftInZone < 60) return 0;
         return FishingIds.TripleHookGp;

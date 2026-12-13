@@ -63,6 +63,8 @@ public sealed unsafe class FishingStateReader : IDisposable
     /// </summary>
     public void ActionRefused(uint actionId) => refusedActions.Add(actionId);
     private Dictionary<uint, int>? earnedBy;
+    private bool makeshiftSinceCatch;
+    private bool lastCatchUnderMakeshift;
 
     /// <summary>Neither mooch can be used on the last catch: the strategy should stop planning on one until the next catch.</summary>
     public void MoochRefused() => moochRefused = true;
@@ -71,6 +73,9 @@ public sealed unsafe class FishingStateReader : IDisposable
     {
         LastCatch = itemId;
         LastCatchLarge = isLarge;
+        // Makeshift Bait counts for casts started under it: seen up at any time since the catch before, it may have.
+        lastCatchUnderMakeshift = makeshiftSinceCatch;
+        makeshiftSinceCatch = false;
         moochRefused = false;
         refusedActions.Clear();
         DebugLog.Write("Landed {Fish} x{Amount}{Size}", fishData.Fish(itemId >= FishingIds.HqOffset ? itemId - FishingIds.HqOffset : itemId)?.Name ?? itemId.ToString(),
@@ -92,6 +97,7 @@ public sealed unsafe class FishingStateReader : IDisposable
         earnedBy = null;
         LastCatch = null;
         LastCatchLarge = null;
+        lastCatchUnderMakeshift = false;
         lastSpectral = null;
         moochRefused = false;
         refusedActions.Clear();
@@ -139,6 +145,7 @@ public sealed unsafe class FishingStateReader : IDisposable
                 case FishingIds.StatusAnglersArt: anglersArt = Math.Max(anglersArt, s.Param); break;
             }
         }
+        if (makeshift) makeshiftSinceCatch = true;
         var intuitive = intuitionLeft > 0;
         if (intuitive && !wasIntuitive)
         {
@@ -173,6 +180,8 @@ public sealed unsafe class FishingStateReader : IDisposable
             SurfaceSlapActive = slapped,
             MakeshiftBaitActive = makeshift,
             LastCatchLarge = LastCatchLarge,
+            LastCatchUnderMakeshift = lastCatchUnderMakeshift,
+            SpectralDoneThisStop = ocean.SpectralDoneThisStop,
         };
     }
 

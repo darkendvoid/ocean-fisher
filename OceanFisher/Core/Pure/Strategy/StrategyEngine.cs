@@ -258,7 +258,8 @@ public sealed class StrategyEngine : IFishingStrategy
     private static bool CanMooch(FishingSnapshot s) => MoochPlanner.CanMoochLast(s);
 
     private static FishingAction MoochAction(FishingSnapshot s, string why) =>
-        new Mooch(!s.CanMooch && s.CanMooch2, why + (!s.CanMooch && s.CanMooch2 ? " (average-sized: Mooch II)" : ""));
+        new Mooch(!MoochPlanner.MoochTakesLast(s) && s.CanMooch2,
+            why + (!MoochPlanner.MoochTakesLast(s) && s.CanMooch2 ? " (average-sized: Mooch II)" : ""));
 
     private FishInfo? LastFish(FishingSnapshot s) => s.LastCatch is { } l ? data.Fish(FishingIds.Norm(l)) : null;
 
