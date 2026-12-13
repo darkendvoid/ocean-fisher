@@ -7,10 +7,11 @@ public static class FishingIds
 {
     public const uint Cast = 289, Hook = 296, DoubleHook = 269, TripleHook = 27523, Mooch = 297, MoochII = 268,
         IdenticalCast = 4596, ThaliaksFavor = 26804, Rest = 37047, Quit = 299, PrecisionHookset = 4179,
-        PowerfulHookset = 4103, PatienceII = 4106, Chum = 4104, PrizeCatch = 26806, SurfaceSlap = 4595;
+        PowerfulHookset = 4103, PatienceII = 4106, Chum = 4104, PrizeCatch = 26806, SurfaceSlap = 4595,
+        MakeshiftBait = 26805;
 
     public const uint StatusFishersIntuition = 568, StatusIdenticalCast = 1804, StatusSurfaceSlap = 1803,
-        StatusAnglersArt = 2778, StatusPrizeCatch = 2780, StatusChum = 763;
+        StatusAnglersArt = 2778, StatusMakeshiftBait = 2779, StatusPrizeCatch = 2780, StatusChum = 763;
 
     public const uint HiCordial = 12669, Cordial = 6141, WateredCordial = 16911;
 
@@ -20,7 +21,7 @@ public static class FishingIds
     public static readonly uint[] Actions =
     [
         Cast, Hook, DoubleHook, TripleHook, Mooch, MoochII, IdenticalCast, ThaliaksFavor, Rest, Quit, PrecisionHookset,
-        PowerfulHookset, PatienceII, Chum, PrizeCatch, SurfaceSlap,
+        PowerfulHookset, PatienceII, Chum, PrizeCatch, SurfaceSlap, MakeshiftBait,
     ];
 
     /// <summary>Ocean baits (Ragworm, Krill, Plump Worm, Versatile Lure) and the special baits some fish need.</summary>

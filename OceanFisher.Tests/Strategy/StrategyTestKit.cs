@@ -10,7 +10,8 @@ namespace OceanFisher.Tests.Strategy;
 internal static class Kit
 {
     public const uint Ragworm = 29714, Krill = 29715, Plump = 29716, Lure = 29717, Glowworm = 2603;
-    public const uint DoubleHook = 269, TripleHook = 27523, IdenticalCast = 4596, Thaliak = 26804;
+    public const uint DoubleHook = 269, TripleHook = 27523, IdenticalCast = 4596, Thaliak = 26804, Mooch = 297, MoochII = 268,
+        Makeshift = 26805;
 
     private static readonly Lazy<FishDatabase> db = new(() =>
     {
@@ -47,6 +48,9 @@ internal sealed class Snap
     public Dictionary<uint, int>? EarnedBy;
     public uint? Last;
     public bool CanMooch, CanMooch2, CanIdentical, IdenticalActive, CanSlap, Slapped;
+    /// <summary>Mooch II unlocked and off its 3-minute recast (the game's CanMooch2 flag ignores the recast).</summary>
+    public bool MoochIIReady = true;
+    public bool MakeshiftActive;
     public int Stacks;
     public HashSet<uint> Logged = new();
     public List<Mission> Missions = new();
@@ -63,8 +67,9 @@ internal sealed class Snap
         if (Level >= 90) usable.Add(Kit.TripleHook);
         if (CanIdentical && Level >= 50) usable.Add(Kit.IdenticalCast);
         if (Stacks >= 3) usable.Add(Kit.Thaliak);
-        if (CanMooch) usable.Add(297);
-        if (CanMooch2) usable.Add(268);
+        if (Level >= 25) usable.Add(Kit.Mooch);
+        if (Level >= 63 && MoochIIReady) usable.Add(Kit.MoochII);
+        if (Level >= 48) usable.Add(Kit.Makeshift);
         if (Level >= 71) usable.Add(4595);
         foreach (var id in Inventory.Keys.Where(k => k is 12669 or 6141 or 16911 or 1012669 or 1006141 or 1016911))
             usable.Add(id);
@@ -76,6 +81,7 @@ internal sealed class Snap
             IntuitionEarnedBy = EarnedBy,
             CanSurfaceSlap = CanSlap,
             SurfaceSlapActive = Slapped,
+            MakeshiftBaitActive = MakeshiftActive,
         };
     }
 }

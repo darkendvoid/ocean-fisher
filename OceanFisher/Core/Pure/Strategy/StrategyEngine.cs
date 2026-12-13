@@ -26,7 +26,7 @@ public sealed class StrategyEngine : IFishingStrategy
         st = settings ?? new StrategySettings();
         av = new Availability(data);
         ev = new BaitEvaluator(data, av, st);
-        paths = new PathFinder(data, ev);
+        paths = new PathFinder(data, ev, st);
         targets = new TargetPlanner(data, av, ev, paths, st);
         hooks = new HookAdvisor(data, av, ev, st);
     }
@@ -88,20 +88,23 @@ public sealed class StrategyEngine : IFishingStrategy
             return new Decision(new WaitAction(why), "zone ending");
         }
 
-        var core = DecideFishing(s);
-        if (GpPlanner.Upkeep(s, st) is { } upkeep) return core with { Action = upkeep };
+        var core = DecideFishing(s, out var keepStacks);
+        if (GpPlanner.Upkeep(s, st, keepStacks) is { } upkeep) return core with { Action = upkeep };
         return core;
     }
 
-    private Decision DecideFishing(FishingSnapshot s)
+    /// <param name="keepStacks">Angler's Art Thaliak's Favor must leave: kept for Makeshift Bait when the plan needs it.</param>
+    private Decision DecideFishing(FishingSnapshot s, out int keepStacks)
     {
         var c = EvalContext.From(s, st);
+        keepStacks = 0;
 
         if (s.IdenticalCastActive)
             return new Decision(new Cast("Identical Cast active: same bait, next catch is the last fish"),
                 "Identical Cast → " + (LastFish(s)?.Name ?? "last catch"));
 
         var plan = PlanFor(s, c);
+        if (plan != null) keepStacks = MoochPlanner.KeepStacks(s, st, plan.Path);
 
         // 1b. Surface Slap a fish that keeps getting in the way of the intuition fish.
         if (SurfaceSlap(s, c, plan) is { } slap) return slap;
@@ -129,6 +132,9 @@ public sealed class StrategyEngine : IFishingStrategy
 
         // 3. Identical Cast on a high-value spectral catch.
         if (plan == null && IdenticalCast(s) is { } ic) return ic;
+
+        // 3b. Makeshift Bait before casting for a fish to mooch, so an average-sized catch can be mooched too.
+        if (MakeshiftBait(s, c, plan, best) is { } makeshift) return makeshift;
 
         // 4. Chase / missing target: cast with the bait the plan wants.
         if (plan != null && !plan.First.IsMooch)
@@ -186,15 +192,63 @@ public sealed class StrategyEngine : IFishingStrategy
             $"Identical Cast → {last.Name} {have + 1}/{need.Count}");
     }
 
+    /// <summary>
+    /// Makeshift Bait (5 Angler's Art) just before a cast whose catch is to be mooched. Only a cast started while it
+    /// is up counts, and Mooch alone takes large-sized fish only, so without it (or a ready Mooch II) about half of
+    /// those catches are lost to the chain.
+    /// - A chase or missing-fish plan: whenever an average-sized catch couldn't be mooched otherwise (Mooch II on
+    ///   recast or short of GP, or a chain of two mooches or more).
+    /// - Plain points: when the bait about to be cast often brings a fish worth mooching, and the stacks are spare
+    ///   (8 or more, so a Thaliak's Favor is still left).
+    /// </summary>
+    private Decision? MakeshiftBait(FishingSnapshot s, EvalContext c, TargetPlan? plan, BaitChoice? best)
+    {
+        if (s.MakeshiftBaitActive || !MoochPlanner.MakeshiftUsable(s, st)) return null;
+        if (plan != null)
+        {
+            if (!MoochPlanner.PlanNeedsMakeshift(s, plan.Path)) return null;
+            var source = plan.First.Catch;
+            var why = MoochPlanner.MoochIIReady(s)
+                ? $"{plan.Path.Steps.Count(x => x.IsMooch)} mooches ahead, Mooch II covers one"
+                : s.UsableActions.Contains(FishingIds.MoochII) ? $"Mooch II needs {FishingIds.MoochIIGp} GP" : "Mooch II is recharging";
+            return new Decision(new UseFishingAction(FishingIds.MakeshiftBait,
+                    $"Makeshift Bait: {source.Name} is to be mooched for {plan.Target.Name} and an average-sized one couldn't be ({why})"),
+                $"Makeshift Bait → {TargetPlanner.Via(plan.Path)}");
+        }
+        if (best == null) return null;
+        // Spare: 8 or more, so a Thaliak's Favor is still left. Fewer are worth more as GP later (they only pile up
+        // while GP is full, and Thaliak's spends them as soon as there is room).
+        if (s.AnglersArtStacks < FishingIds.MakeshiftBaitStacks + 3) return null;
+        // Share of this bait's bites that are fish we'd rather mooch than cast fresh bait after.
+        double share = 0;
+        FishInfo? worth = null;
+        foreach (var fp in best.Eval.Dist.Fish)
+        {
+            var m = ev.Evaluate(c, fp.Fish.ItemId);
+            if (m.Top == null || m.EvPerSec <= best.Eval.EvPerSec) continue;
+            share += fp.P;
+            if (worth == null || fp.P > best.Eval.Dist.PFish(worth.ItemId)) worth = fp.Fish;
+        }
+        if (share < MakeshiftMinShare || worth == null) return null;
+        return new Decision(new UseFishingAction(FishingIds.MakeshiftBait,
+                $"Makeshift Bait: {share:P0} of {FishingIds.BaitName(best.Bait)} bites are worth mooching ({worth.Name}), " +
+                $"{s.AnglersArtStacks} Angler's Art spare"),
+            "Makeshift Bait → " + best.Plan);
+    }
+
+    /// <summary>Points: share of the bait's bites that must be worth mooching before spare stacks go on Makeshift Bait.</summary>
+    private const double MakeshiftMinShare = 0.2;
+
     /// <summary>Seconds an Identical Cast on an intuition requirement must save on average to be worth its GP.</summary>
     private const double IdenticalCastMinSaving = 8;
 
     /// <summary>Share of bites (with the planned bait) a caught fish needs before Surface Slap is worth its 200 GP.</summary>
     private const double SurfaceSlapMinShare = 0.08;
 
-    private bool CanMooch(FishingSnapshot s) => s.LastCatch != null && !s.IdenticalCastActive && (s.CanMooch || s.CanMooch2);
+    private static bool CanMooch(FishingSnapshot s) => MoochPlanner.CanMoochLast(s);
 
-    private static FishingAction MoochAction(FishingSnapshot s, string why) => new Mooch(!s.CanMooch && s.CanMooch2, why);
+    private static FishingAction MoochAction(FishingSnapshot s, string why) =>
+        new Mooch(!s.CanMooch && s.CanMooch2, why + (!s.CanMooch && s.CanMooch2 ? " (average-sized: Mooch II)" : ""));
 
     private FishInfo? LastFish(FishingSnapshot s) => s.LastCatch is { } l ? data.Fish(FishingIds.Norm(l)) : null;
 

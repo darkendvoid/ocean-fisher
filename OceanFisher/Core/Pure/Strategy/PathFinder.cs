@@ -32,17 +32,19 @@ internal sealed class PathFinder
 
     private readonly IFishData data;
     private readonly BaitEvaluator ev;
+    private readonly StrategySettings st;
 
-    public PathFinder(IFishData data, BaitEvaluator ev)
+    public PathFinder(IFishData data, BaitEvaluator ev, StrategySettings? settings = null)
     {
         this.data = data;
         this.ev = ev;
+        st = settings ?? new StrategySettings();
     }
 
     private static bool Have(FishingSnapshot s, uint id) => s.Inventory.TryGetValue(id, out var n) && n > 0;
 
     private static bool CanMoochNow(FishingSnapshot s, uint fishId) =>
-        (s.CanMooch || s.CanMooch2) && s.LastCatch is { } l && FishingIds.Norm(l) == fishId;
+        MoochPlanner.CanMoochLast(s) && s.LastCatch is { } l && FishingIds.Norm(l) == fishId;
 
     /// <param name="c">Context in which <paramref name="target"/> is available (intuition on for intuition fish).</param>
     /// <param name="excludeBaits">Baits not to use (kept for the final cast).</param>
@@ -92,7 +94,9 @@ internal sealed class PathFinder
                 visited.Remove(source.ItemId);
                 if (sub == null) continue;
                 prefix = sub.Steps;
-                prefixSecs = sub.Seconds;
+                // An average-sized catch can't be mooched without Mooch II or Makeshift Bait: then the fish to mooch
+                // has to be caught again, about every other time.
+                prefixSecs = sub.Seconds / MoochPlanner.MoochableChance(s, st);
             }
 
             var total = prefixSecs + secs;

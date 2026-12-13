@@ -57,6 +57,13 @@ With Fisher's Intuition up (any goal), only the fish whose requirement earned it
 is still short (say 1 of 3 Metallic Boxfish) is repeated with Identical Cast (350 GP) when that saves real time over
 waiting for it to bite again.
 
+Mooching follows the fish's size: Mooch takes only large-sized catches, Mooch II (100 GP, 3-minute recast) the
+average-sized ones. Before casting for a fish a chase means to mooch (Ghoul Barracuda for Gladius, say), Makeshift
+Bait (5 Angler's Art) goes up when an average-sized catch couldn't be mooched otherwise: Mooch II is recharging, or the
+chain has two mooches. Thaliak's Favor leaves those 5 stacks alone meanwhile, unless 150 GP for Mooch II is all that's
+missing. In plain points play Makeshift Bait is used only with 8 or more stacks, before a bait that often brings a fish
+worth mooching. Plans count a mooch with neither to hand as working only about half the time.
+
 The *Double / Triple Hook minimum value* and *Chase blue fish in Points mode* settings apply to Points and Missing from
 fish log; Leveling ignores them (they are greyed out while it is selected). Every setting has a (?) explaining it, also
 when it is greyed out. Number boxes are saved a second after you stop typing.
@@ -135,7 +142,7 @@ main window back.
 | | Switch to the Fisher gearset / Restore the gearset afterwards | |
 | Bait | Ragworm / Krill / Plump Worm stock | buy up to this many before each voyage (default 99) |
 | | Buy special baits, Special bait stock | Syneyhil's baits for the route's chases (default 20 each) |
-| Actions | Double Hook, Triple Hook, Identical Cast, Thaliak's Favor, Cordials | which GP actions it may use |
+| Actions | Double Hook, Triple Hook, Identical Cast, Makeshift Bait, Thaliak's Favor, Cordials | which GP actions it may use |
 | | Chase blue fish in Points mode | |
 | | Triple / Double Hook minimum value | expected points a bite needs before the hook is used (700 / 200); not used by Leveling |
 | After the voyage | Desynthesize the catch, keep list | after every voyage, on deck-only runs too; the keep list is edited with the Fish tab's **Keep** checkboxes and listed here with Remove buttons; legendary fish are always kept |

@@ -45,9 +45,10 @@ internal static class GpPlanner
     private static bool Has(FishingSnapshot s, uint id) => s.Inventory.TryGetValue(id, out var n) && n > 0;
 
     /// <summary>Thaliak's Favor first, then a cordial; null when no GP upkeep is needed.</summary>
-    public static FishingAction? Upkeep(FishingSnapshot s, StrategySettings st)
+    /// <param name="keepStacks">Angler's Art to leave untouched (for Makeshift Bait): Thaliak's only spends what is above it.</param>
+    public static FishingAction? Upkeep(FishingSnapshot s, StrategySettings st, int keepStacks = 0)
     {
-        if (st.UseThaliaksFavor && s.AnglersArtStacks >= 3 && s.Gp <= s.MaxGp - 150 &&
+        if (st.UseThaliaksFavor && s.AnglersArtStacks - 3 >= keepStacks && s.AnglersArtStacks >= 3 && s.Gp <= s.MaxGp - 150 &&
             s.UsableActions.Contains(FishingIds.ThaliaksFavor))
             return new UseFishingAction(FishingIds.ThaliaksFavor,
                 $"Thaliak's Favor: {s.AnglersArtStacks} stacks, GP {s.Gp}/{s.MaxGp}");

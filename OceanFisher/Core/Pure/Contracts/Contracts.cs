@@ -140,6 +140,14 @@ public sealed record FishingSnapshot(
 
     /// <summary>Surface Slap is already in effect (its status is up): don't use it again on the same fish.</summary>
     public bool SurfaceSlapActive { get; init; }
+
+    /// <summary>
+    /// Makeshift Bait is up: fish caught on a cast started now can be mooched with Mooch even when average-sized.
+    /// </summary>
+    public bool MakeshiftBaitActive { get; init; }
+
+    /// <summary>The last catch was large-sized (Mooch takes it; an average one needs Mooch II or Makeshift Bait). Null = unknown.</summary>
+    public bool? LastCatchLarge { get; init; }
 }
 
 public enum HookKind { Hook, DoubleHook, TripleHook, PrecisionHookset, PowerfulHookset, LetGo }
@@ -147,7 +155,11 @@ public enum HookKind { Hook, DoubleHook, TripleHook, PrecisionHookset, PowerfulH
 public abstract record FishingAction(string Why);
 public sealed record ChangeBait(uint BaitId, string Why) : FishingAction(Why);
 public sealed record Cast(string Why) : FishingAction(Why);
-/// <summary>Mooch the last catch. UseMoochII is the strategy's reading of the flags; the executor tries Mooch first and falls back to Mooch II by the game's action status.</summary>
+/// <summary>
+/// Mooch the last catch. Mooch takes a large-sized catch (or any, with Makeshift Bait up when it was caught); Mooch II
+/// an average-sized one. UseMoochII is the strategy's reading of the flags; the executor tries Mooch first and falls
+/// back to Mooch II by the game's action status.
+/// </summary>
 public sealed record Mooch(bool UseMoochII, string Why) : FishingAction(Why);
 public sealed record UseFishingAction(uint ActionId, string Why) : FishingAction(Why);  // Identical Cast, Thaliak's…
 public sealed record UseItem(uint ItemId, string Why) : FishingAction(Why);             // cordial

@@ -158,16 +158,18 @@ public sealed unsafe class VoyageRunner : IDisposable
         Core.Game.FishingIds.ThaliaksFavor => "Thaliak's Favor",
         Core.Game.FishingIds.SurfaceSlap => "Surface Slap",
         Core.Game.FishingIds.IdenticalCast => "Identical Cast",
+        Core.Game.FishingIds.MakeshiftBait => "Makeshift Bait",
         _ => $"Action {id}",
     };
 
     private void CheckUnconfirmed(FishingSnapshot snap, DateTime now)
     {
         if (unconfirmed is not { } u) return;
-        var thaliak = u.Id == Core.Game.FishingIds.ThaliaksFavor;
+        var stacks = u.Id is Core.Game.FishingIds.ThaliaksFavor or Core.Game.FishingIds.MakeshiftBait;
         var took = u.Id switch
         {
             Core.Game.FishingIds.ThaliaksFavor => snap.AnglersArtStacks < u.Stacks,
+            Core.Game.FishingIds.MakeshiftBait => snap.MakeshiftBaitActive || snap.AnglersArtStacks <= u.Stacks - 5,
             // The GP spent shows it too: Identical Cast went off on 2026-12-12 with no status seen (1032 -> 690 GP).
             Core.Game.FishingIds.SurfaceSlap => snap.SurfaceSlapActive || snap.Gp <= u.Gp - 150,
             Core.Game.FishingIds.IdenticalCast => snap.IdenticalCastActive || snap.Gp <= u.Gp - 300,
@@ -175,7 +177,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         };
         if (took)
         {
-            if (thaliak)
+            if (stacks)
                 DebugLog.Write("Used {Name} (Angler's Art {Before} -> {After}, GP {Gp}/{MaxGp})", u.Name, u.Stacks, snap.AnglersArtStacks, snap.Gp, snap.MaxGp);
             else
             {

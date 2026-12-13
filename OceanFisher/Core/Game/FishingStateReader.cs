@@ -46,6 +46,9 @@ public sealed unsafe class FishingStateReader : IDisposable
     /// <summary>The fish most recently landed (null before the first catch of the stop).</summary>
     public uint? LastCatch { get; private set; }
 
+    /// <summary>Whether <see cref="LastCatch"/> was large-sized (Mooch takes those; average ones need Mooch II or Makeshift Bait).</summary>
+    public bool? LastCatchLarge { get; private set; }
+
     /// <summary>Fish landed in this fishing hole (the stop, or its spectral current), by item id.</summary>
     public IReadOnlyDictionary<uint, int> CaughtThisStop => caught;
 
@@ -67,9 +70,11 @@ public sealed unsafe class FishingStateReader : IDisposable
     private void OnCaught(uint itemId, int amount, bool isLarge)
     {
         LastCatch = itemId;
+        LastCatchLarge = isLarge;
         moochRefused = false;
         refusedActions.Clear();
-        DebugLog.Write("Landed {Fish} x{Amount}", fishData.Fish(itemId >= FishingIds.HqOffset ? itemId - FishingIds.HqOffset : itemId)?.Name ?? itemId.ToString(), Math.Max(1, amount));
+        DebugLog.Write("Landed {Fish} x{Amount}{Size}", fishData.Fish(itemId >= FishingIds.HqOffset ? itemId - FishingIds.HqOffset : itemId)?.Name ?? itemId.ToString(),
+            Math.Max(1, amount), isLarge ? " (large)" : "");
         // The catch that earned Fisher's Intuition can be reported just after the status shows up: it already
         // counted towards that requirement, so it mustn't count again towards the next one.
         if (DateTime.Now - intuitionGainedAt < GainRace && requirementFish.Contains(itemId))
@@ -86,6 +91,7 @@ public sealed unsafe class FishingStateReader : IDisposable
         caught.Clear();
         earnedBy = null;
         LastCatch = null;
+        LastCatchLarge = null;
         lastSpectral = null;
         moochRefused = false;
         refusedActions.Clear();
@@ -119,6 +125,7 @@ public sealed unsafe class FishingStateReader : IDisposable
 
         float intuitionLeft = 0, identicalLeft = 0;
         var slapped = false;
+        var makeshift = false;
         var anglersArt = 0;
         foreach (var s in me.StatusList)
         {
@@ -128,6 +135,7 @@ public sealed unsafe class FishingStateReader : IDisposable
                 // Presence is what counts: the status may carry no timer while it waits for the next cast.
                 case FishingIds.StatusIdenticalCast: identicalLeft = Math.Max(identicalLeft, Math.Max(s.RemainingTime, 0.1f)); break;
                 case FishingIds.StatusSurfaceSlap: slapped = true; break;
+                case FishingIds.StatusMakeshiftBait: makeshift = true; break;
                 case FishingIds.StatusAnglersArt: anglersArt = Math.Max(anglersArt, s.Param); break;
             }
         }
@@ -163,6 +171,8 @@ public sealed unsafe class FishingStateReader : IDisposable
             IntuitionEarnedBy = earnedBy == null ? null : new Dictionary<uint, int>(earnedBy),
             CanSurfaceSlap = handler != null && handler->CanSurfaceSlapPreviousCatch,
             SurfaceSlapActive = slapped,
+            MakeshiftBaitActive = makeshift,
+            LastCatchLarge = LastCatchLarge,
         };
     }
 

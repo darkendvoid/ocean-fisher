@@ -9,6 +9,7 @@ public sealed record StrategySettings
     public bool UseDoubleHook { get; init; } = true;
     public bool UseTripleHook { get; init; } = true;
     public bool UseIdenticalCast { get; init; } = true;
+    public bool UseMakeshiftBait { get; init; } = true;
     public bool UseThaliaksFavor { get; init; } = true;
     public bool UseCordials { get; init; } = true;
     public bool ChaseBlueFishInPointsMode { get; init; } = true;
@@ -43,11 +44,14 @@ internal static class FishingIds
     public const uint Mooch = 297;
     public const uint MoochII = 268;
     public const uint SurfaceSlap = 4595;
+    public const uint MakeshiftBait = 26805;
 
     public const int DoubleHookGp = 400;
     public const int TripleHookGp = 700;
     public const int IdenticalCastGp = 350;
     public const int SurfaceSlapGp = 200;
+    public const int MoochIIGp = 100;
+    public const int MakeshiftBaitStacks = 5;
     public const int TripleHookLevel = 90;
 
     public const uint HqOffset = 1_000_000;
