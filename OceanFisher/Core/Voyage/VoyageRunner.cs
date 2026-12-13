@@ -1107,7 +1107,11 @@ public sealed unsafe class VoyageRunner : IDisposable
             {
                 var action = strategy.NextAction(snap);
                 var result = executor.Execute(action, now);
-                if (result == ExecResult.Issued) DebugLog.Write("{Action}: {Why}", action.GetType().Name, action.Why);
+                if (result == ExecResult.Issued)
+                {
+                    strategy.Issued(action);
+                    DebugLog.Write("{Action}: {Why}", action.GetType().Name, action.Why);
+                }
                 else if (result == ExecResult.Failed && action is UseFishingAction refused)
                 {
                     // Checked against what the character shows over the next moments (see CheckUnconfirmed).

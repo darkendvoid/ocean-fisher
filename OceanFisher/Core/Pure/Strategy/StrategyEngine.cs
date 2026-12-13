@@ -60,12 +60,20 @@ public sealed class StrategyEngine : IFishingStrategy
                     stall = default;
                     return Decide(s).Action;
                 }
-                if (d.Action is Cast) stall.Casts++;
             }
-            else stall = (key.Item1, key.Item2, t, d.Action is Cast ? 1 : 0);
+            else stall = (key.Item1, key.Item2, t, 0);
         }
         else stall = default;
         return d.Action;
+    }
+
+    /// <summary>
+    /// The runner carried out an action this engine chose. Only casts made count toward giving up a stalled chase:
+    /// <see cref="NextAction"/> is asked every frame, also while a cast it chose is held back.
+    /// </summary>
+    public void Issued(FishingAction action)
+    {
+        if (action is Cast && stall.Target != 0) stall.Casts++;
     }
 
     private static uint SpotOf(FishingSnapshot s) => s.Spectral ? s.Stop.SpectralSpotId : s.Stop.MainSpotId;
@@ -160,6 +168,8 @@ public sealed class StrategyEngine : IFishingStrategy
         if (!s.IntuitionActive || plan is not { Chase: true, Building: false } || plan.First.IsMooch) return null;
         if (!s.CanSurfaceSlap || s.SurfaceSlapActive || !s.UsableActions.Contains(FishingIds.SurfaceSlap) || s.Gp < FishingIds.SurfaceSlapGp) return null;
         if (LastFish(s) is not { } last || last.ItemId == plan.Target.ItemId) return null;
+        // Never the fish a mooch chain to the target needs (a Snapping Koban that couldn't be mooched, for Glass Dragon).
+        if (plan.Path.Steps.Any(x => x.Catch.ItemId == last.ItemId)) return null;
         // Its share of the bait's bites leaving the intuition fish out (the intuition boost would hide how often it bites).
         var p = ev.P(c with { IntuitionActive = false, IntuitionEarnedBy = null }, plan.First.BaitOrFishId, last);
         if (p < SurfaceSlapMinShare) return null;

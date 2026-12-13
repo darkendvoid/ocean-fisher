@@ -59,7 +59,7 @@ public sealed class SpectralClock
         {
             // The next current's length follows from the stop just left, if it was watched from its start.
             if (zone >= 0 && zoneSeenWhole && !zoneHadCurrent) nextSeconds = MaxSeconds;
-            else if (zone >= 0 && !zoneSeenWhole) nextSeconds = BaseSeconds;
+            else if (zone >= 0 && !zoneSeenWhole && !zoneHadCurrent) nextSeconds = BaseSeconds;
             else if (zone < 0) nextSeconds = BaseSeconds;
             // (a stop with a current set nextSeconds when that current ended)
             zoneSeenWhole = zone >= 0 || sawAshore;

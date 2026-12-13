@@ -173,6 +173,8 @@ public interface IFishingStrategy
 {
     /// <summary>Line is out of the water and a new action is possible: what next.</summary>
     FishingAction NextAction(FishingSnapshot s);
+    /// <summary>An action <see cref="NextAction"/> chose was carried out (it is asked every frame, also while one is held back).</summary>
+    void Issued(FishingAction action);
     /// <summary>Something bit: how to hook it.</summary>
     HookDecision OnBite(FishingSnapshot s, Tug tug, float secondsSinceCast, uint castBaitOrMoochFish);
     /// <summary>Line is in the water with no bite yet: reel in early?</summary>

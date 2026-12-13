@@ -61,16 +61,27 @@ internal sealed class HookAdvisor
         string Name() => cand.Count > 1 && cand[0].P < 0.9 ? $"{top.Name} likely ({cand[0].P:P0})" : top.Name;
 
         // Fisher's Intuition is short: a bite that can't be the fish it's for (wrong tug, or outside its bite window) is
-        // let go at once. Hooking it costs several seconds and lands a fish we don't want.
+        // let go at once. Hooking it costs several seconds and lands a fish we don't want. Unless it can be the fish
+        // a mooch chain to the target needs off this cast (Snapping Koban for Glass Dragon, Captain's Pen then
+        // Cieldalaes Roosterfish for Akupara): that one is hooked, to be mooched.
         if (s.IntuitionActive && plan is { Chase: true, Building: false } && !CouldBe(plan.Target, tug, t, castBait))
+        {
+            var stone = plan.Path.Steps.FirstOrDefault(x => x.BaitOrFishId == castBait &&
+                                                             x.Catch.ItemId != plan.Target.ItemId && CouldBe(x.Catch, tug, t, castBait));
+            if (stone != null)
+                return new HookDecision(HookKind.Hook,
+                    $"Hook: {stone.Catch.Name} is the next step of the plan ({plan.Text})", stone.Catch.ItemId);
             return new HookDecision(HookKind.LetGo,
                 $"Let go: {Name()} can't be {plan.Target.Name} ({TabTug(tug)} at {t:0} s) and intuition is running", likely);
+        }
 
-        // The cast was part of a plan: the fish we wanted is a stepping stone or the target, keep it simple.
-        if (plan != null && plan.First.BaitOrFishId == castBait &&
-            cand.Any(x => x.Fish.ItemId == plan.First.Catch.ItemId && x.P >= 0.3))
-            return new HookDecision(HookKind.Hook, $"Hook: {plan.First.Catch.Name} is the next step of the plan ({plan.Text})",
-                plan.First.Catch.ItemId);
+        // The cast was part of a plan: the fish we wanted is a stepping stone or the target, keep it simple. Any step
+        // this cast was for counts, not only the first: mid-chain the plan starts again from the bait.
+        var step = plan?.Path.Steps.FirstOrDefault(x => x.BaitOrFishId == castBait &&
+                                                        cand.Any(y => y.Fish.ItemId == x.Catch.ItemId && y.P >= 0.3));
+        if (plan != null && step != null)
+            return new HookDecision(HookKind.Hook, $"Hook: {step.Catch.Name} is the next step of the plan ({plan.Text})",
+                step.Catch.ItemId);
 
         var allCaught = cand.All(x => s.IsInFishLog(x.Fish.ItemId));
         if (s.Goal == Goal.MissingFish && allCaught && plan is { Chase: true } && plan.Target.Tug != tug)

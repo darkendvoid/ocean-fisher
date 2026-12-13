@@ -98,4 +98,18 @@ public class SpectralClockTests
         Assert.True(c.SecondsLeft(later, true, 30) > 0);
         Assert.Equal(0, c.SecondsLeft(later, false, 200));
     }
+
+    [Fact]
+    public void Time_carried_over_counts_even_when_the_stop_was_not_watched_from_its_start()
+    {
+        // Plugin loaded during the first stop, before its current: seen begin with 120 s left, cut short at 30 s left.
+        var c = new SpectralClock();
+        var now = T0;
+        for (var t = 200; t < 420; t++)
+        {
+            c.Update(now, 0, t >= 300 && t < 390, 420 - t);
+            now = now.AddSeconds(1);
+        }
+        Assert.Equal(150, LeftAtStartOfCurrent(c, now, 1, 400), 1);
+    }
 }

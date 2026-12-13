@@ -194,7 +194,14 @@ public class ReviewFixTests
         var first = engine.NextAction(snap.Build());
         Assert.Contains("Drunkfish", first.Why);
         snap.CurrentBait = BaitAfter(first, snap.CurrentBait);
-        Assert.Contains("Drunkfish", engine.NextAction(snap.Build()).Why);   // cast 2
+        // Asked every frame: a cast held back (or not yet seen in the game) doesn't count, only casts made do.
+        for (var frame = 0; frame < 5; frame++) Assert.Contains("Drunkfish", engine.NextAction(snap.Build()).Why);
+        var cast1 = engine.NextAction(snap.Build());
+        Assert.IsType<Cast>(cast1);
+        engine.Issued(cast1);
+        var cast2 = engine.NextAction(snap.Build());
+        Assert.Contains("Drunkfish", cast2.Why);
+        engine.Issued(cast2);
         Assert.DoesNotContain("Drunkfish", engine.NextAction(snap.Build()).Why);
         // Another stop starts fresh.
         var other = new Snap { Main = 241, Spectral = 242, Time = TimeOfDay.Day, ZoneLeft = 400 };
