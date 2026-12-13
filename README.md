@@ -60,8 +60,8 @@ waiting for it to bite again.
 Mooching follows the fish's size: Mooch takes only large-sized catches, Mooch II (100 GP, 3-minute recast) the
 average-sized ones. Before casting for a fish a chase means to mooch (Ghoul Barracuda for Gladius, say), Makeshift
 Bait (5 Angler's Art) goes up when an average-sized catch couldn't be mooched otherwise: Mooch II is recharging, or the
-chain has two mooches. Thaliak's Favor leaves those 5 stacks alone meanwhile, unless 150 GP for Mooch II is all that's
-missing. In plain points play Makeshift Bait is used only with 8 or more stacks, before a bait that often brings a fish
+chain has two mooches. Thaliak's Favor leaves those 5 stacks alone meanwhile, unless Mooch II is only short of GP
+(Thaliak's Favor then restores the 150 GP that pays for it). Angler's Art comes one stack per large-sized fish landed. In plain points play Makeshift Bait is used only with 8 or more stacks, before a bait that often brings a fish
 worth mooching. Plans count a mooch with neither to hand as working only about half the time.
 
 The *Double / Triple Hook minimum value* and *Chase blue fish in Points mode* settings apply to Points and Missing from

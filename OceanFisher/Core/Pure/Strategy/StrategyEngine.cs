@@ -226,8 +226,8 @@ public sealed class StrategyEngine : IFishingStrategy
                 $"Makeshift Bait → {TargetPlanner.Via(plan.Path)}");
         }
         if (best == null) return null;
-        // Spare: 8 or more, so a Thaliak's Favor is still left. Fewer are worth more as GP later (they only pile up
-        // while GP is full, and Thaliak's spends them as soon as there is room).
+        // Spare: 8 or more, so a Thaliak's Favor is still left. Fewer are worth more as GP later: a stack comes only with
+        // a large-sized catch, and Thaliak's spends them as soon as GP has room, so they pile up only while GP is full.
         if (s.AnglersArtStacks < FishingIds.MakeshiftBaitStacks + 3) return null;
         // Share of this bait's bites that are fish we'd rather mooch than cast fresh bait after.
         double share = 0;

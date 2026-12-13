@@ -6,7 +6,8 @@ namespace OceanFisher.Core.Pure;
 /// Which mooch can take a catch. Mooch uses large-sized fish only; Mooch II (100 GP, 3-minute recast) uses
 /// average-sized ones; Makeshift Bait (5 Angler's Art, 145 s) lets Mooch take average-sized fish too, but only those
 /// caught on a cast started while it is up. So a fish caught to be mooched is lost about half the time when neither
-/// Mooch II nor Makeshift Bait is to hand.
+/// Mooch II nor Makeshift Bait is to hand. Angler's Art comes one stack per large-sized fish landed (each fish of a
+/// multi-hook), so stacks for Makeshift Bait can't be counted on mid-chase.
 /// </summary>
 internal static class MoochPlanner
 {
