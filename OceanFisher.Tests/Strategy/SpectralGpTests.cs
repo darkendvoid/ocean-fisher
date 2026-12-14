@@ -60,11 +60,19 @@ public class SpectralGpTests
     [InlineData(13.7f, 17, 27)] // Marine Matanga (Ragworm)
     [InlineData(8.4f, 11, 16)]  // Yanxian Sturgeon (Plump Worm)
     [InlineData(4.0f, 5, 7)]    // Sirensong Mussel
+    // 00:00 voyage of 2026-12-14, which a plain 1.5 s + 0.6 put 1-2 s before their windows.
+    [InlineData(11.4f, 19, 35)] // Spectral Megalodon (Krill)
+    [InlineData(10.8f, 18, 28)] // Little Leviathan (Plump Worm)
+    [InlineData(12.0f, 21, 36)] // Spectral Discus (Krill)
     public void A_bite_under_chum_maps_back_into_its_usual_window(float underChum, float min, float max)
     {
         var usual = FishingIds.UsualBite(underChum);
-        Assert.InRange(usual, min - 0.5f, max + 0.5f);
-        Assert.Equal(underChum, (float)FishingIds.ChumBite(usual), 3);
+        var spread = FishingIds.ChumSpread(underChum);
+        // The range of usual times the bite may stand for reaches into the window...
+        Assert.True(usual + spread >= min - 0.5f && usual - spread <= max + 0.5f, $"{usual}±{spread} vs {min}-{max}");
+        // ...and the planner's forward estimate stays inside that range.
+        var forward = FishingIds.ChumBite(usual);
+        Assert.InRange((float)forward, underChum - 1f, underChum + 1f);
     }
 }
 
@@ -126,5 +134,31 @@ public class IdenticalCastRestorableGpTests
         s.Stacks = 0;
         s.Gp = 600;
         Assert.IsType<UseItem>(Kit.Engine().NextAction(s.Build()));
+    }
+}
+
+/// <summary>Chum's effect on the bite time is known within a range: a bite under it is matched against the whole range.</summary>
+public class ChumRangeTests
+{
+    private static Snap LittleLeviathanIntuition() => new()
+    {
+        Goal = Goal.MissingFish, Main = 239, Spectral = 240, Time = TimeOfDay.Day, CurrentBait = Kit.Plump,
+        Intuition = true, IntuitionLeft = 44, EarnedBy = new() { [Kit.Id("Gladius")] = 1 }, ChumActive = false,
+    };
+
+    [Fact]
+    public void A_ferocious_bite_under_chum_that_may_be_the_target_is_hooked()
+    {
+        // 00:10:58 on 2026-12-14: a !!! 10.3 s after a Chum cast, let go as "Momora Mora (at 16 s)". Little Leviathan is a
+        // !!! at 18-28 s with Plump Worm, and the slow fish of that voyage bit under Chum at 0.54 of their usual wait,
+        // which puts this bite at 18 s: it may well have been the Little Leviathan.
+        var snap = LittleLeviathanIntuition();
+        var at = FishingIds.UsualBite(10.3f);
+        var spread = FishingIds.ChumSpread(10.3f);
+        Assert.NotEqual(HookKind.LetGo, Kit.Engine().OnBite(snap.Build(), Tug.Ferocious, at, Kit.Plump, spread).Kind);
+        // A bite that can't be it under any reading of Chum is still let go: the wrong tug, or far too soon.
+        Assert.Equal(HookKind.LetGo, Kit.Engine().OnBite(snap.Build(), Tug.Weak, at, Kit.Plump, spread).Kind);
+        Assert.Equal(HookKind.LetGo, Kit.Engine().OnBite(snap.Build(), Tug.Ferocious, FishingIds.UsualBite(5f), Kit.Plump,
+            FishingIds.ChumSpread(5f)).Kind);
     }
 }

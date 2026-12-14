@@ -96,11 +96,14 @@ public sealed unsafe class FishingExecutor : IDisposable
     public bool CastUnderChum { get; set; }
 
     /// <summary>
-    /// Seconds since the cast on the clock the bite windows are given in: under Chum the wait after the cast is 0.6 of
-    /// the usual, so it is scaled back (<see cref="Pure.FishingIds.UsualBite"/>) to compare it with the usual windows.
+    /// Seconds since the cast on the clock the bite windows are given in: under Chum the wait after the cast is shorter
+    /// than usual, so it is scaled back (<see cref="Pure.FishingIds.UsualBite"/>) to compare it with the usual windows.
     /// </summary>
     public float BiteClock(DateTime now) =>
         CastUnderChum ? Pure.FishingIds.UsualBite(SecondsSinceCast(now)) : SecondsSinceCast(now);
+
+    /// <summary>How far off <see cref="BiteClock"/> may be either way (only under Chum, whose effect is known within a range).</summary>
+    public float BiteSpread(DateTime now) => CastUnderChum ? Pure.FishingIds.ChumSpread(SecondsSinceCast(now)) : 0;
 
     /// <summary>When the line last settled in the water (null when it is not).</summary>
     public DateTime? LineInWaterAt { get; private set; }
@@ -339,9 +342,11 @@ public sealed unsafe class FishingExecutor : IDisposable
         var manager = ActionManager.Instance();
         if (manager == null) return ExecResult.Failed;
         if (manager->GetActionStatus(ActionType.Item, itemId) != 0) return ExecResult.Unavailable;
-        if (!manager->UseAction(ActionType.Item, itemId, 0xE0000000uL, 65535)) return ExecResult.Failed;
+        // The game answers no to a cordial it then uses anyway (5 Hi-Cordials went on 2026-12-14, each "refused"):
+        // the runner checks the cordial count instead of trusting the answer (see VoyageRunner.CheckCordial).
+        var answer = manager->UseAction(ActionType.Item, itemId, 0xE0000000uL, 65535);
         LastCommand = $"Item {itemId}";
-        DebugLog.Write("Used item {Item}", itemId);
+        DebugLog.Write("Used item {Item} (the game's answer: {Answer})", itemId, answer ? "yes" : "no");
         return ExecResult.Issued;
     }
 

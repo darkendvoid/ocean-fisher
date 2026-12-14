@@ -280,10 +280,10 @@ public sealed unsafe class FishingStateReader : IDisposable
         {
             foreach (var id in options.CordialIds)
             {
-                if (inventory->GetInventoryItemCount(id) > 0 && manager->GetActionStatus(ActionType.Item, id, 0xE0000000uL, true, true, null) == 0)
+                if (!refusedActions.Contains(id) && inventory->GetInventoryItemCount(id) > 0 && manager->GetActionStatus(ActionType.Item, id, 0xE0000000uL, true, true, null) == 0)
                     set.Add(id);
                 var hq = id + FishingIds.HqOffset;
-                if (inventory->GetInventoryItemCount(id, true) > 0 && manager->GetActionStatus(ActionType.Item, hq, 0xE0000000uL, true, true, null) == 0)
+                if (!refusedActions.Contains(hq) && inventory->GetInventoryItemCount(id, true) > 0 && manager->GetActionStatus(ActionType.Item, hq, 0xE0000000uL, true, true, null) == 0)
                     set.Add(hq);
             }
         }

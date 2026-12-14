@@ -153,11 +153,35 @@ public sealed unsafe class VoyageRunner : IDisposable
     // what it did is read back from the character (Angler's Art stacks spent, the ability's status) instead.
     private (uint Id, string Name, DateTime At, int Stacks, int Gp)? unconfirmed;
     private static readonly TimeSpan ConfirmWindow = TimeSpan.FromSeconds(3);
+    // A cordial sent to the game: the call's answer can't be trusted, the cordial count can (HQ ones are counted with the NQ id).
+    private (uint Id, DateTime At, int Count, int Gp)? cordialSent;
 
     private static string AbilityName(uint id) => Core.Game.FishingIds.AbilityName(id);
 
+    private static int CordialCount(FishingSnapshot snap, uint id) =>
+        snap.Inventory.TryGetValue(Core.Pure.FishingIds.Norm(id), out var n) ? n : 0;
+
+    private void CheckCordial(FishingSnapshot snap, DateTime now)
+    {
+        if (cordialSent is not { } c) return;
+        var count = CordialCount(snap, c.Id);
+        if (count < c.Count)
+        {
+            DebugLog.Write("Used a cordial ({Before} -> {After} left, GP {GpBefore} -> {GpAfter})", c.Count, count, c.Gp, snap.Gp);
+            cordialSent = null;
+        }
+        else if (now - c.At > ConfirmWindow)
+        {
+            DebugLog.Write("The cordial ({Item}) did not take effect ({Count} left, GP {Before} -> {After}); going on without it until the next catch",
+                c.Id, count, c.Gp, snap.Gp);
+            reader.ActionRefused(c.Id);
+            cordialSent = null;
+        }
+    }
+
     private void CheckUnconfirmed(FishingSnapshot snap, DateTime now)
     {
+        CheckCordial(snap, now);
         if (unconfirmed is not { } u) return;
         var stacks = u.Id is Core.Game.FishingIds.ThaliaksFavor or Core.Game.FishingIds.MakeshiftBait;
         var took = u.Id switch
@@ -1093,7 +1117,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         {
             case FishingPhase.Bite:
             {
-                var decision = strategy.OnBite(snap, hooks.LastTug, executor.BiteClock(now), executor.CastBaitOrMoochFish);
+                var decision = strategy.OnBite(snap, hooks.LastTug, executor.BiteClock(now), executor.CastBaitOrMoochFish, executor.BiteSpread(now));
                 if (executor.Execute(decision, now) == ExecResult.Issued)
                 {
                     learner.NoteHook(decision.Kind);
@@ -1103,7 +1127,8 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
             }
             case FishingPhase.LineInWater:
-                if (strategy.ShouldReelIn(snap, executor.BiteClock(now), executor.CastBaitOrMoochFish, executor.CastInSpectral))
+                // Under Chum: the earliest the usual time can be, so the fish wanted is never given up on too soon.
+                if (strategy.ShouldReelIn(snap, executor.BiteClock(now) - executor.BiteSpread(now), executor.CastBaitOrMoochFish, executor.CastInSpectral))
                 {
                     if (executor.Execute(new ReelIn("Reeling in early"), now) == ExecResult.Issued)
                         DebugLog.Write("Reeled in early after {Seconds:0.0} s", executor.SecondsSinceCast(now));
@@ -1118,6 +1143,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 {
                     // Chum works on the cast made while it is up (a mooch can't be: Chum cancels it).
                     if (action is Cast or Mooch) executor.CastUnderChum = action is Cast && snap.ChumActive;
+                    if (action is UseItem item) cordialSent = (item.ItemId, now, CordialCount(snap, item.ItemId), snap.Gp);
                     strategy.Issued(action);
                     DebugLog.Write("{Action}: {Why}", action.GetType().Name, action.Why);
                 }

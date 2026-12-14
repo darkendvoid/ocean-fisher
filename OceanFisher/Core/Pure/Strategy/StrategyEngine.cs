@@ -419,12 +419,12 @@ public sealed class StrategyEngine : IFishingStrategy
 
     // ------------------------------------------------------------------------------------------------ OnBite
 
-    public HookDecision OnBite(FishingSnapshot s, Tug tug, float secondsSinceCast, uint castBaitOrMoochFish)
+    public HookDecision OnBite(FishingSnapshot s, Tug tug, float secondsSinceCast, uint castBaitOrMoochFish, float spread = 0)
     {
         var c = EvalContext.From(s, st);
         var cast = FishingIds.Norm(castBaitOrMoochFish);
         var plan = s.IdenticalCastActive ? null : PlanFor(s, c, cast);
-        return hooks.Decide(s, c, tug, secondsSinceCast, cast, plan);
+        return hooks.Decide(s, c, tug, secondsSinceCast, cast, plan, spread);
     }
 
     // ------------------------------------------------------------------------------------------------ ShouldReelIn

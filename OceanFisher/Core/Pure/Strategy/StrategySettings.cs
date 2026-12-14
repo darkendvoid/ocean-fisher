@@ -68,12 +68,18 @@ internal static class FishingIds
     public const uint PrizeCatch = 26806;
     public const int ChumGp = 100;
     public const int PrizeCatchGp = 200;
-    /// <summary>Chum shortens the time before the next fish bites by 40% (wiki): the wait once the line is in.</summary>
-    public const float ChumBiteFactor = 0.6f;
     /// <summary>
-    /// The part of a bite time (counted from the cast) that Chum leaves alone: the cast itself. Fit to the 37 bites under
-    /// Chum of the 18:00 and 20:00 voyages of 2026-12-13: a plain 0.6 put the quick ones (spectral fish of 2-4 s bit
-    /// at 2.1-3.3 s) well past their windows, 1.5 s + 0.6 of the rest fits them and the slow ones alike.
+    /// Chum shortens the wait once the line is in (the wiki says by 40%). How much it really does is only known within a
+    /// range: 1.5 s + 0.6 of the rest fit the 42 bites of the 18:00-22:00 voyages of 2026-12-13, but on 2026-12-14
+    /// Spectral Megalodon, Little Leviathan and Spectral Discus bit under it at 11.4, 10.8 and 12.0 s, which 0.6 puts
+    /// 1-2 s before their windows (19, 18, 21 s); they need about 0.54. Quick fish (Silkweft Prawn 2.6 s, Jade Mantis
+    /// Shrimp 3.3 s) need 0.62 or more. The planning uses the middle; a bite is matched against the whole range.
+    /// </summary>
+    public const float ChumBiteFactor = 0.56f;
+    public const float ChumFactorLow = 0.5f, ChumFactorHigh = 0.62f;
+    /// <summary>
+    /// The part of a bite time (counted from the cast) that Chum leaves alone: the cast itself (the quick spectral fish
+    /// of 2-4 s bit at 2.1-3.3 s under Chum, which a plain factor puts well past their windows).
     /// </summary>
     public const float ChumUnscaledSeconds = 1.5f;
 
@@ -81,9 +87,16 @@ internal static class FishingIds
     public static double ChumBite(double usual) =>
         usual <= ChumUnscaledSeconds ? usual : ChumUnscaledSeconds + (usual - ChumUnscaledSeconds) * ChumBiteFactor;
 
-    /// <summary>The usual bite time of a fish that bit <paramref name="underChum"/> s after a cast under Chum.</summary>
+    private static float Usual(float underChum, float factor) =>
+        underChum <= ChumUnscaledSeconds ? underChum : ChumUnscaledSeconds + (underChum - ChumUnscaledSeconds) / factor;
+
+    /// <summary>The usual bite time of a fish that bit <paramref name="underChum"/> s after a cast under Chum: the middle of the range.</summary>
     public static float UsualBite(float underChum) =>
-        underChum <= ChumUnscaledSeconds ? underChum : ChumUnscaledSeconds + (underChum - ChumUnscaledSeconds) / ChumBiteFactor;
+        (Usual(underChum, ChumFactorLow) + Usual(underChum, ChumFactorHigh)) / 2;
+
+    /// <summary>How far the usual bite time may lie either side of <see cref="UsualBite"/>.</summary>
+    public static float ChumSpread(float underChum) =>
+        (Usual(underChum, ChumFactorLow) - Usual(underChum, ChumFactorHigh)) / 2;
 
     /// <summary>
     /// GP regenerated per second while fishing: +96 in 37 s and +104 in 43 s with nothing spent (20:00 voyage of

@@ -69,10 +69,10 @@ worth mooching. Short of Angler's Art, Prize Catch (200 GP) does the same job: t
 large-sized, and other bites are let go while it is up. Plans count a mooch with none of these to hand as working only
 about half the time.
 
-Chum (100 GP) makes the next fish bite 40% sooner (the wait once the line is in; the cast itself, about 1.5 s, stays
-the same). It goes on before a cast for a fish whose intuition is running (more tries before it ends, with 200 GP kept
+Chum (100 GP) makes the next fish bite sooner: the wait once the line is in shrinks to roughly 0.5-0.6 of usual
+(the game says 40% sooner; the slow fish bite sooner still), while the cast itself, about 1.5 s, stays the same. It goes on before a cast for a fish whose intuition is running (more tries before it ends, with 200 GP kept
 for Surface Slap), and before any cast when GP is full and would otherwise go to waste. Bites on a cast under Chum are
-timed against bite windows shortened to match, so they are still told apart.
+matched against the whole of that range, so a bite that may be the fish wanted is never let go for coming too soon.
 Prize Catch is a points tool as well, since a large-sized fish is worth double: in a spectral current it goes on
 before a cast while 700 GP stay for a Triple Hook (an Identical Cast's cast included), and in normal water when GP is
 full (before Chum). Not for Leveling. Prize Catch and Chum each have a toggle in the settings.

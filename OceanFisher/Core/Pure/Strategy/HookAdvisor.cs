@@ -23,7 +23,7 @@ internal sealed class HookAdvisor
     }
 
     /// <summary>The fish this bite may be, with weights summing to 1. Empty when there is no data at all.</summary>
-    public IReadOnlyList<FishProb> Candidates(FishingSnapshot s, EvalContext c, Tug tug, float t, uint castBait)
+    public IReadOnlyList<FishProb> Candidates(FishingSnapshot s, EvalContext c, Tug tug, float t, uint castBait, float slack = WindowSlack)
     {
         bool TugOk(FishInfo f) => tug == Tug.Unknown || f.Tug == tug;
         // Identical Cast: the next catch is the last fish, but only trust that when the tug agrees.
@@ -35,7 +35,7 @@ internal sealed class HookAdvisor
         var listed = dist.Where(fp => Availability.Option(fp.Fish, castBait) != null).ToArray();
         if (listed.Length > 0) dist = listed;
         // A fish that does not list the bait does not match; a listed bait without a window matches.
-        bool WindowOk(FishInfo f) => Availability.Option(f, castBait) is { } o && (o.Bite == null || o.Bite.Contains(t, WindowSlack));
+        bool WindowOk(FishInfo f) => Availability.Option(f, castBait) is { } o && (o.Bite == null || o.Bite.Contains(t, slack));
         var strict = dist.Where(fp => TugOk(fp.Fish) && WindowOk(fp.Fish)).ToArray();
         if (strict.Length == 0) strict = dist.Where(fp => TugOk(fp.Fish)).ToArray();
         if (strict.Length == 0)
@@ -46,15 +46,18 @@ internal sealed class HookAdvisor
     }
 
     /// <summary>Whether a bite could be this fish: its tug, and its bite window with this bait (when the data has one).</summary>
-    private static bool CouldBe(FishInfo f, Tug tug, float t, uint castBait) =>
+    private static bool CouldBe(FishInfo f, Tug tug, float t, uint castBait, float slack) =>
         (tug == Tug.Unknown || f.Tug == tug) &&
-        (Availability.Option(f, castBait) is not { Bite: { } window } || window.Contains(t, WindowSlack));
+        (Availability.Option(f, castBait) is not { Bite: { } window } || window.Contains(t, slack));
 
     private static string TabTug(Tug tug) => tug switch { Tug.Weak => "!", Tug.Strong => "!!", Tug.Ferocious => "!!!", _ => "bite" };
 
-    public HookDecision Decide(FishingSnapshot s, EvalContext c, Tug tug, float t, uint castBait, TargetPlan? plan)
+    /// <param name="spread">How far off <paramref name="t"/> may be beyond the usual slack: under Chum the usual time is only
+    /// known within a range (<see cref="FishingIds.ChumSpread"/>).</param>
+    public HookDecision Decide(FishingSnapshot s, EvalContext c, Tug tug, float t, uint castBait, TargetPlan? plan, float spread = 0)
     {
-        var cand = Candidates(s, c, tug, t, castBait);
+        var slack = WindowSlack + spread;
+        var cand = Candidates(s, c, tug, t, castBait, slack);
         if (cand.Count == 0) return new HookDecision(HookKind.Hook, "Hook: no data for this bite", null);
         var top = cand[0].Fish;
         var likely = (uint?)top.ItemId;
@@ -64,10 +67,10 @@ internal sealed class HookAdvisor
         // let go at once. Hooking it costs several seconds and lands a fish we don't want. Unless it can be the fish
         // a mooch chain to the target needs off this cast (Snapping Koban for Glass Dragon, Captain's Pen then
         // Cieldalaes Roosterfish for Akupara): that one is hooked, to be mooched.
-        if (s.IntuitionActive && plan is { Chase: true, Building: false } && !CouldBe(plan.Target, tug, t, castBait))
+        if (s.IntuitionActive && plan is { Chase: true, Building: false } && !CouldBe(plan.Target, tug, t, castBait, slack))
         {
             var stone = plan.Path.Steps.FirstOrDefault(x => x.BaitOrFishId == castBait &&
-                                                             x.Catch.ItemId != plan.Target.ItemId && CouldBe(x.Catch, tug, t, castBait));
+                                                             x.Catch.ItemId != plan.Target.ItemId && CouldBe(x.Catch, tug, t, castBait, slack));
             if (stone != null)
                 return new HookDecision(HookKind.Hook,
                     $"Hook: {stone.Catch.Name} is the next step of the plan ({plan.Text})", stone.Catch.ItemId);
@@ -94,7 +97,7 @@ internal sealed class HookAdvisor
         // Prize Catch is up for the fish the plan means to mooch, and it ends on the next fish hooked: a bite that can't
         // be that fish (nor the target, nor a missing one) is let go, so it is still up for the right one.
         if (s.PrizeCatchActive && plan is { Path.Steps.Count: >= 2 } && !plan.First.IsMooch && plan.Path.Steps[1].IsMooch &&
-            plan.First.BaitOrFishId == castBait && !CouldBe(plan.First.Catch, tug, t, castBait) && !CouldBe(plan.Target, tug, t, castBait) &&
+            plan.First.BaitOrFishId == castBait && !CouldBe(plan.First.Catch, tug, t, castBait, slack) && !CouldBe(plan.Target, tug, t, castBait, slack) &&
             !(s.Goal == Goal.MissingFish && cand.Any(x => !s.IsInFishLog(x.Fish.ItemId))))
             return new HookDecision(HookKind.LetGo,
                 $"Let go: {Name()} can't be {plan.First.Catch.Name} ({TabTug(tug)} at {t:0} s); Prize Catch is kept for it", likely);
