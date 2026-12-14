@@ -402,7 +402,11 @@ public sealed class StrategyEngine : IFishingStrategy
     {
         if (!st.UseIdenticalCast || !st.UseTripleHook || !s.Spectral || !s.CanIdenticalCast) return null;
         if (!s.UsableActions.Contains(FishingIds.IdenticalCast) || !s.UsableActions.Contains(FishingIds.TripleHook)) return null;
-        if (s.SecondsLeftInSpectral < 15 || s.Gp < FishingIds.IdenticalCastGp + FishingIds.TripleHookGp) return null;
+        // The Triple Hook's 700 is needed only at the bite: Thaliak's Favor and a cordial (as the settings allow) can put
+        // it back after the Identical Cast. Max GP 1032 never holds 350 + 700 at once (22:00 voyage of 2026-12-13: two
+        // Coral Seadragon Triple Hooks, no Identical Cast possible).
+        if (s.SecondsLeftInSpectral < 15 || s.Gp < FishingIds.IdenticalCastGp ||
+            s.Gp + GpPlanner.RestorableGp(s, st) < FishingIds.IdenticalCastGp + FishingIds.TripleHookGp) return null;
         if (LastFish(s) is not { } f || f.Legendary || f.NeedsIntuition || f.TripleHookYield <= 1) return null;
         if (s.Goal == Goal.MissingFish && !s.IsInFishLog(f.ItemId)) return null;
         var value = (f.Points + (s.Goal == Goal.Leveling ? st.LevelingValuePerFish : 0)) * f.TripleHookYield;

@@ -67,3 +67,64 @@ public class SpectralGpTests
         Assert.Equal(underChum, (float)FishingIds.ChumBite(usual), 3);
     }
 }
+
+/// <summary>
+/// 22:00 voyage of 2026-12-13: max GP 1032 never holds Identical Cast + Triple Hook (1050) at once, so a Coral Seadragon
+/// Triple Hook could never be repeated. The 700 is needed only at the bite: Thaliak's Favor and a cordial (when the
+/// settings allow it and it is off recast) can put it back after the Identical Cast.
+/// </summary>
+public class IdenticalCastRestorableGpTests
+{
+    private const uint HiCordial = 12669;
+
+    private static Snap Funnel(int gp) => new Snap
+    {
+        Time = TimeOfDay.Sunset, Gp = gp, MaxGp = 1032, CurrentBait = Kit.Plump, Last = Kit.Id("Funnel Shark"), CanIdentical = true,
+    }.Spectralize(100);
+
+    private static bool Identical(FishingAction a) => a is UseFishingAction { ActionId: Kit.IdenticalCast };
+
+    [Fact]
+    public void Thaliaks_favor_counts_toward_the_triple_hook_after_an_identical_cast()
+    {
+        // 900 GP (too full for Thaliak's Favor to go on first): 900 alone is short of 1050 ...
+        var s = Funnel(900);
+        Assert.False(Identical(Kit.Engine().NextAction(s.Build())));
+        // ... 150 from a Thaliak's Favor makes it.
+        s.Stacks = 3;
+        Assert.True(Identical(Kit.Engine().NextAction(s.Build())));
+        // Lower GP: Thaliak's Favor goes on first (GP has room for it), the Identical Cast follows.
+        s.Gp = 800;
+        s.Stacks = 6;
+        Assert.Equal(Kit.Thaliak, Assert.IsType<UseFishingAction>(Kit.Engine().NextAction(s.Build())).ActionId);
+        Assert.False(Identical(Kit.Engine(new StrategySettings { UseThaliaksFavor = false }).NextAction(s.Build())));
+    }
+
+    [Fact]
+    public void A_cordial_counts_only_when_cordials_are_on_and_it_is_off_recast()
+    {
+        var s = Funnel(900).With(HiCordial, 2);                            // 900 + 400 (no stacks)
+        Assert.True(Identical(Kit.Engine().NextAction(s.Build())));
+        Assert.False(Identical(Kit.Engine(new StrategySettings { UseCordials = false }).NextAction(s.Build())));
+        s.CordialRecast = true;
+        Assert.False(Identical(Kit.Engine().NextAction(s.Build())));
+        // Under 350 the Identical Cast itself can't be paid for, whatever can come back.
+        var poor = Funnel(300).With(HiCordial, 2);
+        poor.Stacks = 9;
+        Assert.False(Identical(Kit.Engine().NextAction(poor.Build())));
+    }
+
+    [Fact]
+    public void After_the_identical_cast_the_gp_comes_back_before_the_cast()
+    {
+        // Identical Cast up, 450 GP left, 3 stacks and a Hi-Cordial: Thaliak's Favor, then the cordial (still under 700).
+        var s = Funnel(450).With(HiCordial, 2);
+        s.IdenticalActive = true;
+        s.CanIdentical = false;
+        s.Stacks = 3;
+        Assert.Equal(Kit.Thaliak, Assert.IsType<UseFishingAction>(Kit.Engine().NextAction(s.Build())).ActionId);
+        s.Stacks = 0;
+        s.Gp = 600;
+        Assert.IsType<UseItem>(Kit.Engine().NextAction(s.Build()));
+    }
+}

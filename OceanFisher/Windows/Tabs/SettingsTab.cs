@@ -104,7 +104,9 @@ internal sealed class SettingsTab
     {
         Toggle("Double Hook", "Use Double Hook (400 GP) when the expected points of the bite are worth it.", C.UseDoubleHook, v => C.UseDoubleHook = v);
         Toggle("Triple Hook", "Use Triple Hook (700 GP) when the expected points of the bite are worth it.", C.UseTripleHook, v => C.UseTripleHook = v);
-        Toggle("Identical Cast", "Use Identical Cast to repeat a valuable catch in a spectral current, and to repeat a fish still needed for an intuition requirement.", C.UseIdenticalCast, v => C.UseIdenticalCast = v);
+        Toggle("Identical Cast", "Use Identical Cast to repeat a valuable catch in a spectral current, and to repeat a fish still needed for an intuition requirement. " +
+               "In a current it needs the GP for the Triple Hook that follows (350 + 700); GP that Thaliak's Favor and a cordial can put back before " +
+               "the bite counts, each only when its own setting is on (and a cordial only when one is in the bags and off its recast).", C.UseIdenticalCast, v => C.UseIdenticalCast = v);
         Toggle("Makeshift Bait", "Mooch only takes large-sized fish and Mooch II (average-sized) has a 3-minute recast. Before casting for a fish to mooch " +
                "in an intuition or missing-fish chase, use Makeshift Bait (5 Angler's Art) when an average-sized catch couldn't be mooched otherwise; " +
                "Thaliak's Favor then leaves 5 stacks for it. In plain points play, only with 8 or more stacks.", C.UseMakeshiftBait, v => C.UseMakeshiftBait = v);

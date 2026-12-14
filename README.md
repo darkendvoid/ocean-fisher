@@ -42,7 +42,9 @@ Set on the **Settings** tab (*Goal*):
 
 - **Points**: the highest score per voyage. Before a stop's spectral current it fishes for the fish that may start one
   (see Spectral currents below); otherwise it picks the bait with the best expected points per second, uses
-  Double and Triple Hook (and Identical Cast in a spectral current) when the bite is worth it, chases the legendary
+  Double and Triple Hook (and Identical Cast in a spectral current, to repeat a catch worth a Triple Hook: the 1050 GP
+  the pair costs may count what Thaliak's Favor and a cordial put back after it, as their settings allow, and a
+  cordial only when it is off its recast) when the bite is worth it, chases the legendary
   ("blue") fish when it can (optional in this mode), favours fish that advance your missions, and plans for the
   end-of-voyage bonus multipliers (missions, individual catch counts, spectral catches, rare catches) from how the
   voyage is going so far.

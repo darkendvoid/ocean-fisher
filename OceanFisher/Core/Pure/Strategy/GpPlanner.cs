@@ -31,6 +31,27 @@ internal static class GpPlanner
     public static int ThaliakGp(FishingSnapshot s, StrategySettings st) =>
         st.UseThaliaksFavor && s.UsableActions.Contains(FishingIds.ThaliaksFavor) ? s.AnglersArtStacks / 3 * FishingIds.ThaliaksFavorGp : 0;
 
+    /// <summary>
+    /// GP the cordial <see cref="Upkeep"/> would drink restores: 0 when Cordials are off in the settings, or none in the
+    /// bags can be drunk now (a cordial is in UsableActions only when the game would use it: in the bags and off its
+    /// recast). Hi-Cordial 400, Cordial 300 (HQ 350), Watered Cordial 150 (HQ 200).
+    /// </summary>
+    public static int CordialGp(FishingSnapshot s, StrategySettings st)
+    {
+        if (!st.UseCordials || PickCordial(s, st) is not { } id) return 0;
+        var hq = id >= FishingIds.HqOffset;
+        return (hq ? id - FishingIds.HqOffset : id) switch
+        {
+            12669 => 400,
+            6141 => hq ? 350 : 300,
+            16911 => hq ? 200 : 150,
+            _ => 0,
+        };
+    }
+
+    /// <summary>GP that can be put back within a few seconds: Thaliak's Favor from the stacks held, and a cordial (each as the settings allow).</summary>
+    public static int RestorableGp(FishingSnapshot s, StrategySettings st) => ThaliakGp(s, st) + CordialGp(s, st);
+
     /// <summary>Chum can be used now (enabled, unlocked) with the GP for it and <paramref name="keepGp"/> left over.</summary>
     public static bool ChumUsable(FishingSnapshot s, StrategySettings st, int keepGp) =>
         st.UseChum && s.UsableActions.Contains(FishingIds.Chum) && s.Gp >= FishingIds.ChumGp + keepGp;

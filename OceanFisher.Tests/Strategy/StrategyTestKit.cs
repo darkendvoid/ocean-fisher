@@ -54,6 +54,8 @@ internal sealed class Snap
     public bool? LastLarge;
     public bool LastUnderMakeshift, SpectralDone, ChumActive, PrizeActive;
     public int Stacks;
+    /// <summary>The cordials in the bags are on their recast (the game won't use them yet).</summary>
+    public bool CordialRecast;
     public HashSet<uint> Logged = new();
     public List<Mission> Missions = new();
 
@@ -75,7 +77,7 @@ internal sealed class Snap
         if (Level >= 71) usable.Add(4595);
         if (Level >= 5) usable.Add(4104);      // Chum
         if (Level >= 81) usable.Add(26806);    // Prize Catch
-        foreach (var id in Inventory.Keys.Where(k => k is 12669 or 6141 or 16911 or 1012669 or 1006141 or 1016911))
+        foreach (var id in Inventory.Keys.Where(k => !CordialRecast && k is 12669 or 6141 or 16911 or 1012669 or 1006141 or 1016911))
             usable.Add(id);
         var logged = Logged;
         return new FishingSnapshot(Goal, Kit.Stop(Main, Spectral, Time), InSpectral, Weather, ZoneLeft, SpectralLeft,

@@ -217,9 +217,9 @@ internal sealed class HookAdvisor
         Func<FishInfo, double> per, Func<FishInfo, bool> capable)
     {
         if (!st.UseTripleHook || !(s.Spectral || s.IdenticalCastActive) || !s.UsableActions.Contains(FishingIds.TripleHook)) return false;
-        // Thaliak's Favor can put back what the Double Hook takes (stop 2 of the One River voyage of 2026-12-13 kept
-        // 1032 GP with 10 Angler's Art).
-        if (s.Gp < FishingIds.TripleHookGp || s.Gp + GpPlanner.ThaliakGp(s, st) - FishingIds.DoubleHookGp >= FishingIds.TripleHookGp) return false;
+        // Thaliak's Favor (and a cordial, when allowed) can put back what the Double Hook takes (stop 2 of the One River
+        // voyage of 2026-12-13 kept 1032 GP with 10 Angler's Art).
+        if (s.Gp < FishingIds.TripleHookGp || s.Gp + GpPlanner.RestorableGp(s, st) - FishingIds.DoubleHookGp >= FishingIds.TripleHookGp) return false;
         if (s.SecondsLeftInSpectral < 20) return false;
         var pool = ev.Distribute(c, castBait).Fish;
         double share = 0, gain = 0;
