@@ -137,6 +137,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private int previousGearset = -1;
     private int zoneAtEntry = -1;
     private uint? lastWeatherLogged;
+    private int missionsLoggedZone = -1;
     // The goal the fishing plays for: the chosen one, but the Missing goal at a stop with nothing missing falls back on
     // points (experience below the level cap). Re-checked every few seconds, since a catch can take the last one.
     private Goal fishingGoal;
@@ -428,7 +429,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         buyQueue.Clear();
         Plan = "";
         Snapshot = null;
-        zoneAtEntry = lastZoneLogged = -1;
+        zoneAtEntry = lastZoneLogged = missionsLoggedZone = -1;
         fishingSeen = null;
         resultsClosed = false;
         ashoreSince = null;
@@ -1079,16 +1080,24 @@ public sealed unsafe class VoyageRunner : IDisposable
     }
 
     /// <summary>
-    /// Logs the stop's weather when it changes, so a review can tell why a weather-bound fish (Spectresaur, say) was
-    /// or wasn't fished for.
+    /// Logs the stop's weather when it changes, and the missions with their progress once per stop, so a review can
+    /// tell why a weather-bound fish (Spectresaur, say) was or wasn't fished for, or why a mission's fish was.
     /// </summary>
-    private void LogWeather()
+    private void LogStopContext()
     {
         var id = ocean.WeatherId;
-        if (id == 0 || id == lastWeatherLogged) return;
-        lastWeatherLogged = id;
-        var name = data.GetExcelSheet<Lumina.Excel.Sheets.Weather>(ClientLanguage.English).GetRowOrDefault(id)?.Name.ExtractText();
-        DebugLog.Write("Weather: {Weather} ({Id})", string.IsNullOrEmpty(name) ? "unknown" : name, id);
+        if (id != 0 && id != lastWeatherLogged)
+        {
+            lastWeatherLogged = id;
+            var name = data.GetExcelSheet<Lumina.Excel.Sheets.Weather>(ClientLanguage.English).GetRowOrDefault(id)?.Name.ExtractText();
+            DebugLog.Write("Weather: {Weather} ({Id})", string.IsNullOrEmpty(name) ? "unknown" : name, id);
+        }
+        if (missionsLoggedZone == zoneAtEntry) return;
+        missionsLoggedZone = zoneAtEntry;
+        var missions = ocean.Missions();
+        DebugLog.Write("Missions: {Missions}", missions.Count == 0
+            ? "none we understand"
+            : string.Join("; ", missions.Select(m => $"{m.Text} ({m.Progress}/{m.Target})")));
     }
 
     private void TickFish(DateTime now)
@@ -1099,7 +1108,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         if (ocean.Zone != zoneAtEntry) { ZoneEnded(); Enter(VoyagePhase.FishZone, now); return; }
         if (CutsceneOrLoading()) return;
         if (now < nextFishTick) return;
-        LogWeather();
+        LogStopContext();
         if (Paused)
         {
             Status = "Paused: fish by hand, or Resume to carry on";
