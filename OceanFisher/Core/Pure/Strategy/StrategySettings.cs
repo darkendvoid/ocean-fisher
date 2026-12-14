@@ -60,8 +60,29 @@ internal static class FishingIds
     public const uint PrizeCatch = 26806;
     public const int ChumGp = 100;
     public const int PrizeCatchGp = 200;
-    /// <summary>Chum shortens the time before the next fish bites by 40% (wiki): its bite windows are 0.6 of the usual.</summary>
+    /// <summary>Chum shortens the time before the next fish bites by 40% (wiki): the wait once the line is in.</summary>
     public const float ChumBiteFactor = 0.6f;
+    /// <summary>
+    /// The part of a bite time (counted from the cast) that Chum leaves alone: the cast itself. Fit to the 37 bites under
+    /// Chum of the 18:00 and 20:00 voyages of 2026-12-13: a plain 0.6 put the quick ones (spectral fish of 2-4 s bit
+    /// at 2.1-3.3 s) well past their windows, 1.5 s + 0.6 of the rest fits them and the slow ones alike.
+    /// </summary>
+    public const float ChumUnscaledSeconds = 1.5f;
+
+    /// <summary>When a fish that usually bites <paramref name="usual"/> s after the cast bites under Chum.</summary>
+    public static double ChumBite(double usual) =>
+        usual <= ChumUnscaledSeconds ? usual : ChumUnscaledSeconds + (usual - ChumUnscaledSeconds) * ChumBiteFactor;
+
+    /// <summary>The usual bite time of a fish that bit <paramref name="underChum"/> s after a cast under Chum.</summary>
+    public static float UsualBite(float underChum) =>
+        underChum <= ChumUnscaledSeconds ? underChum : ChumUnscaledSeconds + (underChum - ChumUnscaledSeconds) / ChumBiteFactor;
+
+    /// <summary>
+    /// GP regenerated per second while fishing: +96 in 37 s and +104 in 43 s with nothing spent (20:00 voyage of
+    /// 2026-12-13, max GP 1032).
+    /// </summary>
+    public const double GpRegenPerSecond = 2.4;
+    public const int ThaliaksFavorGp = 150;
     public const int TripleHookLevel = 90;
 
     public const uint HqOffset = 1_000_000;

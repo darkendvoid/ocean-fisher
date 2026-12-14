@@ -94,9 +94,10 @@ public class ReviewFixTests
         // With room for both, or nearly no current left, the Double Hook is fine.
         snap.Gp = 1100;
         Assert.Equal(HookKind.DoubleHook, engine.OnBite(snap.Build(), Tug.Strong, 3.5f, Kit.Plump).Kind);
+        // Nearly no current left: the GP has nothing better to wait for, and a Triple Hook beats a Double one.
         snap.Gp = 1000;
         snap.SpectralLeft = 12;
-        Assert.Equal(HookKind.DoubleHook, engine.OnBite(snap.Build(), Tug.Strong, 3.5f, Kit.Plump).Kind);
+        Assert.Equal(HookKind.TripleHook, engine.OnBite(snap.Build(), Tug.Strong, 3.5f, Kit.Plump).Kind);
     }
 
     // ------------------------------------------------------------------ 4 chases use expected time

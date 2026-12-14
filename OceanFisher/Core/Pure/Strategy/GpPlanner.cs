@@ -27,6 +27,10 @@ internal static class GpPlanner
         st.UseTripleHook && (s.Spectral || s.IdenticalCastActive) && s.Gp >= FishingIds.TripleHookGp &&
         s.UsableActions.Contains(FishingIds.TripleHook);
 
+    /// <summary>GP that Thaliak's Favor can still give from the Angler's Art held now (150 for every 3 stacks).</summary>
+    public static int ThaliakGp(FishingSnapshot s, StrategySettings st) =>
+        st.UseThaliaksFavor && s.UsableActions.Contains(FishingIds.ThaliaksFavor) ? s.AnglersArtStacks / 3 * FishingIds.ThaliaksFavorGp : 0;
+
     /// <summary>Chum can be used now (enabled, unlocked) with the GP for it and <paramref name="keepGp"/> left over.</summary>
     public static bool ChumUsable(FishingSnapshot s, StrategySettings st, int keepGp) =>
         st.UseChum && s.UsableActions.Contains(FishingIds.Chum) && s.Gp >= FishingIds.ChumGp + keepGp;

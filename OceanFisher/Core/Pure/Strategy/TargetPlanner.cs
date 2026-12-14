@@ -47,7 +47,7 @@ internal sealed class TargetPlanner
     /// </summary>
     /// <param name="lineOut">The line is already in the water, cast with this bait or fish: when that cast is a step
     /// of <paramref name="p"/>, only the steps after it are still to come (its own catch is to be landed first).</param>
-    /// <param name="chum">A fresh cast will go out under Chum: its first fish bites 40% sooner.</param>
+    /// <param name="chum">A fresh cast will go out under Chum: its first fish bites sooner (<see cref="FishingIds.ChumBite"/>).</param>
     public static bool IntuitionLasts(FishingSnapshot s, CatchPath p, uint? lineOut = null, bool chum = false)
     {
         var left = Math.Min(s.IntuitionSecondsLeft, s.Spectral ? s.SecondsLeftInSpectral : s.SecondsLeftInZone);
@@ -70,8 +70,8 @@ internal sealed class TargetPlanner
         var earliest = EarliestBite(p);
         if (chum && lineOut == null && !p.First.IsMooch)
         {
-            if (p.Steps.Count == 1) earliest *= FishingIds.ChumBiteFactor;
-            else lead -= (1 - FishingIds.ChumBiteFactor) * (Availability.Option(p.First.Catch, p.First.BaitOrFishId)?.Bite?.Mid ?? 0);
+            if (p.Steps.Count == 1) earliest = FishingIds.ChumBite(earliest);
+            else if (Availability.Option(p.First.Catch, p.First.BaitOrFishId)?.Bite?.Mid is { } mid) lead -= mid - FishingIds.ChumBite(mid);
         }
         var need = lead + earliest + CastSeconds;
         return left >= (lineOut == null ? Math.Max(MinIntuitionSeconds, need) : need);

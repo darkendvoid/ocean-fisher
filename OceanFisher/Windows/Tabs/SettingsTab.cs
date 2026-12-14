@@ -127,14 +127,16 @@ internal sealed class SettingsTab
         {
             var triple = C.TripleHookMinValue;
             if (Int("Triple Hook minimum value", ref triple, 0, 5000,
-                    "A Triple Hook is only used when the expected points of the bite (points x fish yielded) reach this value." + levelingNote))
+                    "A Triple Hook is only used when the expected points of the bite (points x fish yielded) reach this value, except " +
+                    "late in a spectral current with GP that would otherwise be left unspent when it ends." + levelingNote))
             {
                 C.TripleHookMinValue = triple;
                 SaveSoon();
             }
             var dbl = C.DoubleHookMinValue;
             if (Int("Double Hook minimum value", ref dbl, 0, 5000,
-                    "A Double Hook is only used when the expected points of the bite reach this value." + levelingNote))
+                    "A Double Hook is only used when the expected points of the bite reach this value, except late in a spectral " +
+                    "current with GP that would otherwise be left unspent when it ends." + levelingNote))
             {
                 C.DoubleHookMinValue = dbl;
                 SaveSoon();

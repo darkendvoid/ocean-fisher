@@ -96,10 +96,11 @@ public sealed unsafe class FishingExecutor : IDisposable
     public bool CastUnderChum { get; set; }
 
     /// <summary>
-    /// Seconds since the cast on the clock the bite windows are given in: under Chum a fish bites after 0.6 of its
-    /// usual time, so the time is divided by that to compare it with the usual windows.
+    /// Seconds since the cast on the clock the bite windows are given in: under Chum the wait after the cast is 0.6 of
+    /// the usual, so it is scaled back (<see cref="Pure.FishingIds.UsualBite"/>) to compare it with the usual windows.
     /// </summary>
-    public float BiteClock(DateTime now) => SecondsSinceCast(now) / (CastUnderChum ? Pure.FishingIds.ChumBiteFactor : 1f);
+    public float BiteClock(DateTime now) =>
+        CastUnderChum ? Pure.FishingIds.UsualBite(SecondsSinceCast(now)) : SecondsSinceCast(now);
 
     /// <summary>When the line last settled in the water (null when it is not).</summary>
     public DateTime? LineInWaterAt { get; private set; }

@@ -66,10 +66,14 @@ worth mooching. Short of Angler's Art, Prize Catch (200 GP) does the same job: t
 large-sized, and other bites are let go while it is up. Plans count a mooch with none of these to hand as working only
 about half the time.
 
-Chum (100 GP) makes the next fish bite 40% sooner. It goes on before a cast for a fish whose intuition is running (more
-tries before it ends, with 200 GP kept for Surface Slap), and before any cast when GP is full and would otherwise go to
-waste. Bites on a cast under Chum are timed against bite windows shortened to match, so they are still told apart.
+Chum (100 GP) makes the next fish bite 40% sooner (the wait once the line is in; the cast itself, about 1.5 s, stays
+the same). It goes on before a cast for a fish whose intuition is running (more tries before it ends, with 200 GP kept
+for Surface Slap), and before any cast when GP is full and would otherwise go to waste. Bites on a cast under Chum are
+timed against bite windows shortened to match, so they are still told apart.
 Prize Catch and Chum each have a toggle in the settings.
+
+In a spectral current, GP the rest of the current can't spend on a hook worth the minimum (counting regeneration and
+Thaliak's Favor until it ends) goes on a Double or Triple Hook of any bite instead of being left unspent when it ends.
 
 The *Double / Triple Hook minimum value* and *Chase blue fish in Points mode* settings apply to Points and Missing from
 fish log; Leveling ignores them (they are greyed out while it is selected). Every setting has a (?) explaining it, also
