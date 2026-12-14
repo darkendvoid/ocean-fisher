@@ -1,0 +1,10 @@
+{
+  "about": "Points per fish (average-sized) for Thavnairian coast fish, which no source publishes. Measured in play: the game's points total for each fish in a stop, divided by the number landed with large-sized ones counted twice (Ocean Fisher logs of 2026-12-13 and 2026-12-14, where each catch is marked large or not). Used as the starting estimate; Ocean Fisher still learns each fish's points in play.",
+  "points": {
+    "Bright Red Coral": 84, "Captain's Finger": 86, "Captain's Pen": 58, "Datli Gwl": 9, "First Mate's Finger": 10,
+    "Great Red Mantis": 75, "Guzel Gwl": 70, "Junior Jinbei": 300, "Manasvin": 500, "Mehi-mahi": 70,
+    "Palaka's Blade": 36, "Pirate's Purse": 199, "Red Boarfish": 200, "Red Mantis": 8, "Rhotano Dahlia": 34,
+    "Rhotano Permit": 11, "Rhotanosaurus": 59, "Royal Favorite": 69, "Satrapsaurus": 70, "Simolestes": 27,
+    "Spectral Grouper": 100, "Spectral Starfish": 100, "Tiger Mantis": 150, "Tylosaurus": 68
+  }
+}

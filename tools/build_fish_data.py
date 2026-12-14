@@ -281,6 +281,13 @@ def main():
                 "legendary": stars == 5, "categories": cats(iid),
             })
 
+    # Measured points (large-sized fish counted twice) replace the default estimates; they stay estimates.
+    measured = load("measured-points.json")["points"]
+    for r in records:
+        if not r["pointsKnown"] and r["name"] in measured:
+            r["points"] = measured[r["name"]]
+    check(set(measured) <= {r["name"] for r in records if not r["pointsKnown"]}, "measured points name unknown fish")
+
     records.sort(key=lambda r: (r["spot"], r["itemId"]))
     keys = [(r["spot"], r["itemId"]) for r in records]
     check(len(keys) == len(set(keys)), "duplicate (spot, item)")
@@ -306,7 +313,8 @@ def main():
         "gameVersion": game["gameVersion"],
         "sources": ["pf-n spreadsheet (pfn-spreadsheet-data.json, pfn-fishes.json, pfn-baits.json)",
                     "Teamcraft via AutoHook (teamcraft-ocean-fish.json, teamcraft-ocean-spot-pools.json)",
-                    "game-ocean.json (Lumina export)"],
+                    "game-ocean.json (Lumina export)",
+                    "measured-points.json (Thavnairian coast points measured in play)"],
         "fish": records,
         "pools": pools,
     }

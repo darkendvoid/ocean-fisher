@@ -25,6 +25,8 @@ public sealed class FishLearner : IDisposable
 
     /// <summary>A learned yield replaces the data's only after this many observed Double / Triple Hook catches.</summary>
     public const int MinYieldSamples = 3;
+    /// <summary>What we saw land this voyage, by item id: fish landed, and how many of them large-sized.</summary>
+    private readonly Dictionary<uint, (int Landed, int Large)> zoneCatches = new();
     private HookKind lastHook = HookKind.Hook;
     private DateTime lastHookAt = DateTime.MinValue;
 
@@ -39,6 +41,14 @@ public sealed class FishLearner : IDisposable
             if (!f.PointsKnown) estimated.Add(f.ItemId);
         foreach (var f in db.AllFish)
             if (!f.PointsKnown) priors[f.ItemId] = (f.DoubleHookYield, f.TripleHookYield);
+        // Before version 2 the points were the game's total over the fish landed, large-sized ones (worth double)
+        // counted once: too high. They are relearned in play (the data's estimates stand in meanwhile).
+        if (config.Version < 2)
+        {
+            foreach (var e in config.LearnedFish.Values) e.Points = 0;
+            config.Version = 2;
+            config.Save();
+        }
         foreach (var (item, e) in config.LearnedFish)
             Apply(item, e);
         hooks.Caught += OnCaught;
@@ -60,7 +70,10 @@ public sealed class FishLearner : IDisposable
     {
         try
         {
-            if (!estimated.Contains(itemId) || amount < 1) return;
+            if (amount < 1) return;
+            var seen = zoneCatches.GetValueOrDefault(itemId);
+            zoneCatches[itemId] = (seen.Landed + amount, seen.Large + (isLarge ? amount : 0));
+            if (!estimated.Contains(itemId)) return;
             var kind = lastHook;
             lastHook = HookKind.Hook;   // one hook, one observation
             if (kind is not (HookKind.DoubleHook or HookKind.TripleHook)) return;
@@ -86,21 +99,37 @@ public sealed class FishLearner : IDisposable
         }
     }
 
+    /// <summary>
+    /// Call when a stop begins. The catches are counted over the voyage (cleared at its first stop): the game's totals
+    /// are then matched whether it keeps them per stop or per voyage; a fish counted differently is just not learned.
+    /// </summary>
+    public void OnZoneStart(int zone)
+    {
+        if (zone == 0) zoneCatches.Clear();
+    }
+
     /// <summary>Call when a zone ends: stores the points per fish the game gave for fish the data had no points for.</summary>
     public void OnZoneEnd()
     {
         var changed = false;
         foreach (var lp in ocean.LearnedPoints())
         {
-            if (lp.Points <= 0 || !estimated.Contains(lp.ItemId)) continue;
+            if (!estimated.Contains(lp.ItemId)) continue;
+            var name = db.Fish(lp.ItemId)?.Name ?? $"item {lp.ItemId}";
+            var seen = zoneCatches.GetValueOrDefault(lp.ItemId);
+            if (FishPoints.PerFish(lp.Total, lp.Landed, seen.Landed, seen.Large) is not { } points)
+            {
+                DebugLog.Write("Not learning {Fish}'s points: the game counts {Game} landed, we saw {Ours} ({Large} large)",
+                    name, lp.Landed, seen.Landed, seen.Large);
+                continue;
+            }
             var entry = Entry(lp.ItemId);
-            if (entry.Points == lp.Points) continue;
-            entry.Points = lp.Points;
+            if (entry.Points == points) continue;
+            entry.Points = points;
             entry.Samples++;
             Apply(lp.ItemId, entry);
             changed = true;
-            var name = db.Fish(lp.ItemId)?.Name ?? $"item {lp.ItemId}";
-            log(LogLevel.Info, $"Learned: {name} is worth {lp.Points} points.");
+            log(LogLevel.Info, $"Learned: {name} is worth {points} points ({lp.Total} for {seen.Landed}, {seen.Large} of them large).");
         }
         if (changed) config.Save();
     }

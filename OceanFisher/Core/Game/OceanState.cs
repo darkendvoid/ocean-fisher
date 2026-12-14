@@ -8,7 +8,8 @@ using OceanFisher.Core.Pure;
 namespace OceanFisher.Core.Game;
 
 /// <summary>Points the game gave for a fish this voyage, per fish landed (for learning unknown values).</summary>
-public sealed record LearnedPoints(uint ItemId, int Points, int Landed);
+/// <summary>A fish's points so far this stop: the game's total for it and how many it counts landed (of any size).</summary>
+public sealed record LearnedPoints(uint ItemId, long Total, int Landed);
 
 /// <summary>
 /// Null-safe view of the game's ocean fishing director: which route and stop, the status, the spectral current
@@ -157,7 +158,7 @@ public sealed unsafe class OceanState
             totals[f.ItemId] = (t.Points + f.TotalPoints, t.Landed + landed);
         }
         foreach (var (id, t) in totals)
-            list.Add(new LearnedPoints(id, (int)Math.Round(t.Points / (double)t.Landed), t.Landed));
+            list.Add(new LearnedPoints(id, t.Points, t.Landed));
         return list;
     }
 }

@@ -49,7 +49,8 @@ Set on the **Settings** tab (*Goal*):
   end-of-voyage bonus multipliers (missions, individual catch counts, spectral catches, rare catches) from how the
   voyage is going so far.
 - **Missing from fish log**: chases the ocean fish you haven't caught yet: bait changes, mooch chains and Fisher's
-  Intuition chains included. Auto-join prefers a voyage with fish left to catch. When neither voyage of a round has
+  Intuition chains included. A chase that may not fit the time left still goes ahead while it has a fair chance (10%
+  or more) of landing the fish, once nothing missing is surer. Auto-join prefers a voyage with fish left to catch. When neither voyage of a round has
   any, it still joins the better one for points (for experience while Fisher is below level 100), and a stop with
   nothing missing is fished the same way.
 - **Leveling**: points plus a flat bonus for every fish landed, for the experience.
@@ -137,7 +138,9 @@ way it was left when the plugin loads, without taking keyboard focus.
   The scoring is cached and refreshed when the slot, goal or settings change.
 - **Fish**: pick a route (it switches to the voyage's route when one starts, and marks the stop you are at); per stop (normal water and spectral current) every fish with stars, bait, tug, bite window,
   points, whether it is in your fish log, and a **Keep** checkbox (kept fish are never desynthesized; legendary fish are
-  always kept and shown locked). Estimated points are dimmed with a `~` (hover: "Estimated — learned in play").
+  always kept and shown locked). Estimated points are dimmed with a `~` (hover: "Estimated — learned in play"). The Thavnairian coast's
+  points start from values measured in play and are learned per fish from what the game awards (a large-sized fish
+  counts double).
 - **Settings**: every option, grouped, each with a (?) explaining it (below). The plugin installer's Settings button
   opens this tab.
 - **About**: what it does, commands and credits.

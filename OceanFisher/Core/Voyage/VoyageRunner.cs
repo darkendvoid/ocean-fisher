@@ -703,6 +703,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 if (lastZoneLogged != zoneAtEntry)
                 {
                     lastZoneLogged = zoneAtEntry;
+                    learner.OnZoneStart(zoneAtEntry);
                     var stop = ocean.Stop;
                     if (stop != null) Info($"Stop {zoneAtEntry + 1}: {stop.Name} ({stop.Time.ToString().ToLowerInvariant()}).");
                 }

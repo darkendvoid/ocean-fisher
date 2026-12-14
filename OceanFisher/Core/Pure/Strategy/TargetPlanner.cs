@@ -34,6 +34,12 @@ internal sealed class TargetPlanner
 
     /// <summary>A chase must fit in the time left with this much margin (expected times are only averages).</summary>
     public const double SafetyFactor = 1.2;
+    /// <summary>
+    /// Missing mode: a chase whose usual time doesn't fit still goes ahead while it has this much chance of landing the
+    /// fish in the time left (missing fish come first). Stop 1 of the 02:00 voyage of 2026-12-14 fished for points for
+    /// its last 218 s with Frolicsome Fish (3 Rhotano Dahlia, about 338 s) missing: about 40% with Identical Cast.
+    /// </summary>
+    public const double MinMissingChance = 0.1;
 
     /// <summary>Intuition with less than this left is too late to cast for its fish.</summary>
     public const float MinIntuitionSeconds = 4;
@@ -120,8 +126,10 @@ internal sealed class TargetPlanner
     {
         if (s.Goal == Goal.Leveling) return null;
         if (s.Goal != Goal.MissingFish) return PlanChase(s, c, false, banned, lineOut);
-        // Missing fish first (uncaught intuition fish, then any uncaught fish); with nothing missing: like Points.
-        return PlanChase(s, c, true, banned, lineOut) ?? PlanMissing(s, c, lineOut) ?? PlanChase(s, c, false, banned, lineOut);
+        // Missing fish first (uncaught intuition fish, then any uncaught fish, then an intuition fish whose chase may not
+        // fit the time left but has a fair chance); with nothing missing: like Points.
+        return PlanChase(s, c, true, banned, lineOut) ?? PlanMissing(s, c, lineOut) ??
+               PlanChase(s, c, true, banned, lineOut, longShot: true) ?? PlanChase(s, c, false, banned, lineOut);
     }
 
     private BaitEval? BestEval(FishingSnapshot s, EvalContext c)
@@ -170,7 +178,7 @@ internal sealed class TargetPlanner
         return s.SecondsLeftInZone >= 90 && !(SpectralTrigger.WindowOpen(s, st) && SpectralTrigger.Available(av, c));
     }
 
-    private TargetPlan? PlanChase(FishingSnapshot s, EvalContext c, bool uncaughtOnly, ISet<uint>? banned, uint? lineOut)
+    private TargetPlan? PlanChase(FishingSnapshot s, EvalContext c, bool uncaughtOnly, ISet<uint>? banned, uint? lineOut, bool longShot = false)
     {
         // A chase given up on (requirements counted as met, no intuition came) is back once its intuition does come.
         var candidates = av.IntuitionFish(c)
@@ -212,6 +220,7 @@ internal sealed class TargetPlanner
             var requirementValue = 0.0;
             CatchPath? first = null;
             var needs = new List<string>();
+            var remainingCatches = 0;
             var ok = true;
             foreach (var r in f.Intuition)
             {
@@ -223,6 +232,7 @@ internal sealed class TargetPlanner
                 allRequirements += r.Count * rp.Seconds;
                 if (remaining == 0) continue;
                 requirements += remaining * rp.Seconds;
+                remainingCatches += remaining;
                 requirementValue += remaining * ev.Value(c, rf!, 1);
                 first ??= rp;
                 needs.Add($"{rf!.Name} {have}/{r.Count}");
@@ -230,7 +240,14 @@ internal sealed class TargetPlanner
             if (!ok) continue;
             // This try must fit; further tries only add to the odds when time is left for them.
             var total = requirements + trySeconds;
-            if (total * SafetyFactor > budget) continue;
+            double? inTime = null;
+            if (total * SafetyFactor > budget)
+            {
+                // A missing fish comes first: still worth going for while it may land in the time left.
+                if (!(longShot && uncaughtOnly && uncaught)) continue;
+                inTime = tryChance * ChanceInTime(requirements, remainingCatches, trySeconds, budget);
+                if (inTime < MinMissingChance) continue;
+            }
             var retry = allRequirements + trySeconds;
             var tries = 1 + (retry > 0 ? Math.Floor(Math.Max(0, budget / SafetyFactor - total) / retry) : 0);
             var landChance = 1 - Math.Pow(1 - tryChance, tries);
@@ -244,12 +261,32 @@ internal sealed class TargetPlanner
             }
             if (first == null) first = targetPath;   // requirements met, intuition not (yet) reported: just fish for it
 
-            var odds = tryChance < 0.95 ? $", {tryChance:P0} it bites in one intuition" : "";
+            var odds = inTime is { } chance ? $", {chance:P0} it lands in the time left"
+                : tryChance < 0.95 ? $", {tryChance:P0} it bites in one intuition" : "";
             return new TargetPlan(f, true, needs.Count > 0, first, total,
                 needs.Count > 0 ? $"Chase {f.Name}: {string.Join(", ", needs)} ({Via(first)})" : $"Chase {f.Name} ({Via(first)})",
                 $"Chasing {kind} {f.Name}: {(needs.Count > 0 ? "needs " + string.Join(", ", needs) : "intuition earned, waiting for it")}; about {total:0} s of fishing{odds}, {budget:0} s left");
         }
         return null;
+    }
+
+    /// <summary>
+    /// The chance <paramref name="catches"/> catches (about <paramref name="seconds"/> in all, each a wait that runs out
+    /// at random) and then the try (<paramref name="trySeconds"/>) are done within <paramref name="budget"/> s.
+    /// </summary>
+    internal static double ChanceInTime(double seconds, int catches, double trySeconds, double budget)
+    {
+        var room = budget - trySeconds;
+        if (room <= 0) return 0;
+        if (catches <= 0 || seconds <= 0) return 1;
+        var x = room / (seconds / catches);
+        double term = 1, sum = 1;
+        for (var i = 1; i < catches; i++)
+        {
+            term *= x / i;
+            sum += term;
+        }
+        return Math.Clamp(1 - Math.Exp(-x) * sum, 0, 1);
     }
 
     private TargetPlan? PlanMissing(FishingSnapshot s, EvalContext c, uint? lineOut)
