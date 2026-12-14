@@ -35,9 +35,10 @@ internal sealed class TargetPlanner
     /// <summary>A chase must fit in the time left with this much margin (expected times are only averages).</summary>
     public const double SafetyFactor = 1.2;
     /// <summary>
-    /// Missing mode: a chase whose usual time doesn't fit still goes ahead while it has this much chance of landing the
-    /// fish in the time left (missing fish come first). Stop 1 of the 02:00 voyage of 2026-12-14 fished for points for
-    /// its last 218 s with Frolicsome Fish (3 Rhotano Dahlia, about 338 s) missing: about 40% with Identical Cast.
+    /// Missing mode: a chase whose usual time doesn't fit still goes ahead while it has this much chance of earning the
+    /// intuition, and having its try, in the time left (missing fish come first; the try itself has the same odds
+    /// whenever it comes, about a third for a green fish and a tenth for a blue one). Stop 1 of the 02:00 voyage of
+    /// 2026-12-14 fished for points for its last 218 s with Frolicsome Fish (3 Rhotano Dahlia, about 338 s) missing.
     /// </summary>
     public const double MinMissingChance = 0.1;
 
@@ -86,6 +87,12 @@ internal sealed class TargetPlanner
     /// <summary>The next cast for an intuition fish will be under Chum: it is up, or the engine will use it (see StrategyEngine.Chum).</summary>
     private bool ChumAhead(FishingSnapshot s) => s.ChumActive || GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp);
 
+    /// <summary>
+    /// Seconds a cast under intuition takes when it isn't the fish: another fish bites and is let go, or the line is
+    /// reeled in past the fish's window. Logs of 2026-12-12 to 14: 83 such casts averaged 13.0 s (median 11.6).
+    /// </summary>
+    public const double IntuitionMissSeconds = 13;
+
     /// <summary>About how long after the cast is started the line is in and the bite timer runs.</summary>
     private const double CastSeconds = 1;
 
@@ -111,12 +118,17 @@ internal sealed class TargetPlanner
         if (cycle <= 0 || double.IsInfinity(target.Seconds)) return (0, double.PositiveInfinity);
         var p = Math.Clamp(cycle / target.Seconds, 1e-6, 1);
         if (intuitionSeconds <= 0) return (1, target.Seconds);
+        // A cast that gets another fish is let go at once (or reeled in): it costs a miss, not a landing. A mooch chain
+        // misses on its first cast or its mooch, so it keeps the chain's own cycle.
+        var miss = target.Steps.Count == 1 ? Math.Min(cycle, IntuitionMissSeconds) : cycle;
         // Casts that can still get a bite in before the intuition ends (the first always can: it starts with it).
         var window = intuitionSeconds - EarliestBite(target) - CastSeconds;
-        var tries = Math.Max(1, Math.Floor(Math.Max(0, window) / cycle) + 1);
+        var tries = Math.Max(1, Math.Floor(Math.Max(0, window) / miss) + 1);
         var chance = 1 - Math.Pow(1 - p, tries);
-        // Casts until it bites, at most the tries that fit: E[min(N, tries)] = chance / p.
-        return (chance, cycle * chance / p);
+        // Casts until it bites, at most the tries that fit: E[min(N, tries)] = chance / p, the one that lands it
+        // (chance of it) a full cycle, the rest misses.
+        var casts = chance / p;
+        return (chance, (casts - chance) * miss + chance * cycle);
     }
 
     /// <param name="banned">Chase targets given up on (requirements met, but intuition never came).</param>
@@ -245,7 +257,7 @@ internal sealed class TargetPlanner
             {
                 // A missing fish comes first: still worth going for while it may land in the time left.
                 if (!(longShot && uncaughtOnly && uncaught)) continue;
-                inTime = tryChance * ChanceInTime(requirements, remainingCatches, trySeconds, budget);
+                inTime = ChanceInTime(requirements, remainingCatches, trySeconds, budget);
                 if (inTime < MinMissingChance) continue;
             }
             var retry = allRequirements + trySeconds;
@@ -261,8 +273,8 @@ internal sealed class TargetPlanner
             }
             if (first == null) first = targetPath;   // requirements met, intuition not (yet) reported: just fish for it
 
-            var odds = inTime is { } chance ? $", {chance:P0} it lands in the time left"
-                : tryChance < 0.95 ? $", {tryChance:P0} it bites in one intuition" : "";
+            var odds = (inTime is { } chance ? $", {chance:P0} the intuition comes in the time left" : "") +
+                       (tryChance < 0.95 ? $", {tryChance:P0} it bites in one intuition" : "");
             return new TargetPlan(f, true, needs.Count > 0, first, total,
                 needs.Count > 0 ? $"Chase {f.Name}: {string.Join(", ", needs)} ({Via(first)})" : $"Chase {f.Name} ({Via(first)})",
                 $"Chasing {kind} {f.Name}: {(needs.Count > 0 ? "needs " + string.Join(", ", needs) : "intuition earned, waiting for it")}; about {total:0} s of fishing{odds}, {budget:0} s left");

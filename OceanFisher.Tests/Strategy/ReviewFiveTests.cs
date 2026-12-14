@@ -16,11 +16,12 @@ public class ReviewFiveTests
         var path = new CatchPath(new[] { new PathStep(false, 2587, toad, 0.6, 18) }, 30);
         var (chance, seconds) = TargetPlanner.IntuitionTry(path, toad, 1);
         Assert.Equal(0.6, chance, 2);
-        Assert.Equal(18, seconds, 1);
+        // The cast lands it (0.6 of the time, 18 s) or gets another fish, let go (13 s).
+        Assert.Equal(0.6 * 18 + 0.4 * TargetPlanner.IntuitionMissSeconds, seconds, 1);
         // A long (or unknown) intuition: as many casts as it takes.
         var bareface = Kit.Db.AllFish.First(f => f.Name == "Bareface");     // 60 s intuition
-        // Its bite (9 s+ on Pill Bug) must come before the 60 s end: 3 casts of 18 s.
-        Assert.Equal(1 - System.Math.Pow(0.4, 3), TargetPlanner.IntuitionTry(path, bareface, 1).Chance, 3);
+        // Its bite (9 s+ on Pill Bug) must come before the 60 s end: casts that miss take 13 s, so 4 of them.
+        Assert.Equal(1 - System.Math.Pow(0.4, 4), TargetPlanner.IntuitionTry(path, bareface, 1).Chance, 3);
     }
 
     [Fact]

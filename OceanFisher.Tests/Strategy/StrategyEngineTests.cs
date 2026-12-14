@@ -258,7 +258,7 @@ public class StrategyEngineTests
         var engine = Kit.Engine();
         var heaven = Kit.Id("Heavenskey");
         var print = Kit.Id("Navigator's Print");
-        var snap = new Snap { Time = TimeOfDay.Night, CurrentBait = Kit.Krill }.Spectralize(200);
+        var snap = new Snap { Time = TimeOfDay.Night, CurrentBait = Kit.Krill }.Spectralize(200).MissingOnly("Sothis");
 
         // Needs 2 Heavenskey: fish for them with a bait that is not the reserved Glowworm.
         var a = engine.NextAction(snap.Build());
@@ -464,7 +464,7 @@ public class StrategyEngineTests
     [Fact]
     public void Placodus_chase_without_a_mussel_in_hand_casts_a_bait()
     {
-        var snap = Placodus().Spectralize(200);
+        var snap = Placodus().Spectralize(200).MissingOnly("Placodus");
         var a = Kit.Engine().NextAction(snap.Build());
         Assert.IsNotType<Mooch>(a);
         Assert.Contains("Placodus", a.Why);
@@ -480,7 +480,7 @@ public class StrategyEngineTests
         var pen = Kit.Id("Captain's Pen");
         var akupara = Kit.Id("Akupara");
         var engine = Kit.Engine();
-        var snap = new Snap { Main = 334, Spectral = 335, Time = TimeOfDay.Sunset, CurrentBait = Kit.Krill }.Spectralize(240);
+        var snap = new Snap { Main = 334, Spectral = 335, Time = TimeOfDay.Sunset, CurrentBait = Kit.Krill }.Spectralize(240).MissingOnly("Akupara");
 
         var a = engine.NextAction(snap.Build());
         Assert.Contains("Akupara", a.Why);

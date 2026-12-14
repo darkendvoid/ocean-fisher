@@ -24,7 +24,7 @@ public class MissingLongShotTests
         // and it fished for points instead.
         var why = Kit.Engine().NextAction(UnnamedMargin(218).Build()).Why;
         Assert.Contains("Frolicsome Fish", why);
-        Assert.Contains("it lands in the time left", why);
+        Assert.Contains("the intuition comes in the time left", why);
     }
 
     [Fact]
@@ -39,4 +39,21 @@ public class MissingLongShotTests
     [InlineData(280, 3, 60, 50, 0, 0)]          // no room for the try
     public void Chance_in_time(double seconds, int catches, double trySeconds, double budget, double lo, double hi) =>
         Assert.InRange(TargetPlanner.ChanceInTime(seconds, catches, trySeconds, budget), lo, hi);
+}
+
+/// <summary>The odds of an intuition's try, from our logs rather than a guess.</summary>
+public class IntuitionOddsTests
+{
+    [Fact]
+    public void A_green_fish_bites_in_about_a_third_of_its_intuitions()
+    {
+        // Sabaton was planned at "94% it bites in one intuition" (00:00, 04:00 and 08:00 voyages of 2026-12-14); none
+        // of its 3 intuitions landed it, and about 13 of the 53 intuitions in our logs landed their fish.
+        var snap = new Snap { Main = 241, Spectral = 242, Time = TimeOfDay.Night, ZoneLeft = 420, SpectralDone = true }
+            .MissingOnly("Sabaton");
+        var why = Kit.Engine().NextAction(snap.Build()).Why;
+        var m = System.Text.RegularExpressions.Regex.Match(why, @"(\d+)% it bites in one intuition");
+        Assert.True(m.Success, why);
+        Assert.InRange(int.Parse(m.Groups[1].Value), 20, 45);
+    }
 }

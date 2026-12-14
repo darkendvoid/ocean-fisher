@@ -121,17 +121,18 @@ public class ReviewFixTests
     public void Blue_chase_needs_time_for_its_expected_length_and_beats_spectral_fishing()
     {
         var engine = Kit.Engine();
-        // Sothis needs ~120 s expected: no chase in a 115 s current (even with the safety margin absent it would not fit).
-        var short1 = new Snap { Time = TimeOfDay.Night, CurrentBait = Kit.Krill }.Spectralize(115);
-        Assert.DoesNotContain("Sothis", engine.NextAction(short1.Build()).Why);
-        // Plenty of time: chase (a blue fish is worth far more than the Triple Hooks it displaces).
-        var long1 = new Snap { Time = TimeOfDay.Night, CurrentBait = Kit.Krill }.Spectralize(200);
-        Assert.Contains("Sothis", engine.NextAction(long1.Build()).Why);
-        // Points goal in spectral: the chase is weighed against the Triple Hooks; once the blue fish is already caught
-        // and no bonus rides on it the same chase is not worth it.
-        var done = new Snap { Time = TimeOfDay.Night, CurrentBait = Kit.Krill }.Spectralize(200);
-        var withProgress = done.Build() with { Progress = new VoyageProgress(9000, new Dictionary<uint, int>(), 20, true, true) };
-        Assert.DoesNotContain("Sothis", engine.NextAction(withProgress).Why);
+        Snap Missing(float left) => new Snap { Time = TimeOfDay.Night, CurrentBait = Kit.Krill }.Spectralize(left).MissingOnly("Sothis");
+        // Missing: plenty of time, the chase is on (its 15 s intuition gives one try, about 1 in 10).
+        var long1 = engine.NextAction(Missing(200).Build()).Why;
+        Assert.Contains("Sothis", long1);
+        Assert.Contains("10% it bites in one intuition", long1);
+        // Its usual ~103 s doesn't fit 115 s, but the intuition may still come: a long shot.
+        Assert.Contains("the intuition comes in the time left", engine.NextAction(Missing(115).Build()).Why);
+        // No real chance of even the intuition: no chase.
+        Assert.DoesNotContain("Sothis", engine.NextAction(Missing(30).Build()).Why);
+        // Points goal in spectral: the chase is weighed against the Triple Hooks, and one try in ten isn't worth them.
+        var points = new Snap { Time = TimeOfDay.Night, CurrentBait = Kit.Krill }.Spectralize(200);
+        Assert.DoesNotContain("Sothis", engine.NextAction(points.Build()).Why);
     }
 
     // ------------------------------------------------------------------ 5 / 7 data

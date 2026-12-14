@@ -13,7 +13,7 @@ public class SpectralTriggerTests
     private const uint PrizeCatch = 26806;
 
     // Galadion Bay (237) at sunset, Fair Skies: Spectral Megalodon bites (not in Clear Skies), best on Krill.
-    private static Snap Galadion() => new() { Weather = 2, CurrentBait = Kit.Plump };
+    private static Snap Galadion() => new() { Weather = 2, CurrentBait = Kit.Plump, ZoneLeft = 420 };
 
     private static FishingAction Settle(StrategyEngine e, Snap s)
     {
@@ -79,7 +79,9 @@ public class SpectralTriggerTests
     {
         var s = Galadion();
         s.Goal = Goal.MissingFish;   // nothing logged
-        Assert.Contains("Chasing missing fish", Settle(Kit.Engine(), s).Why);
+        var why = Settle(Kit.Engine(), s).Why;
+        Assert.Contains("Chasing missing fish", why);
+        Assert.DoesNotContain("spectral current", why);
     }
 
     [Fact]

@@ -62,6 +62,14 @@ internal sealed class Snap
     public Snap Spectralize(float left = 110) { InSpectral = true; SpectralLeft = left; return this; }
     public Snap Only(params uint[] baits) { Inventory = baits.ToDictionary(b => b, _ => 20); return this; }
     public Snap With(uint item, int n) { Inventory[item] = n; return this; }
+    /// <summary>The Missing goal with every fish in the log but these.</summary>
+    public Snap MissingOnly(params string[] names)
+    {
+        Goal = Goal.MissingFish;
+        var missing = names.Select(Kit.Id).ToHashSet();
+        foreach (var f in Kit.Db.AllFish) if (!missing.Contains(f.ItemId)) Logged.Add(f.ItemId);
+        return this;
+    }
 
     public FishingSnapshot Build()
     {

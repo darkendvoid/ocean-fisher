@@ -26,9 +26,13 @@ internal sealed record BaitEval(
 /// </summary>
 internal sealed class BaitEvaluator
 {
-    /// <summary>When intuition is active and a bait is listed for an intuition fish, that fish bites at least this often
-    /// (the pools were sampled mostly without intuition and badly underestimate it).</summary>
-    public const double IntuitionBiteChance = 0.6;
+    /// <summary>
+    /// When intuition is active and a bait is listed for an intuition fish, that fish bites at least this often (the
+    /// pools were sampled mostly without intuition: 0.5-3.5% for these fish). Measured in our logs of 2026-12-12 to 14:
+    /// 12 of 128 casts for green fish under intuition landed it, 1 of 13 for blue ones. It was 0.6, a guess, which
+    /// made a chase look like "94% it bites in one intuition" when about a quarter of them did.
+    /// </summary>
+    public const double IntuitionBiteChance = 0.1;
     public const double CastSeconds = 2.0;
     public const double HookSeconds = 4.0;
     public const double MultiHookSeconds = 5.0;

@@ -50,16 +50,18 @@ Set on the **Settings** tab (*Goal*):
   voyage is going so far.
 - **Missing from fish log**: chases the ocean fish you haven't caught yet: bait changes, mooch chains and Fisher's
   Intuition chains included. A chase that may not fit the time left still goes ahead while it has a fair chance (10%
-  or more) of landing the fish, once nothing missing is surer. Auto-join prefers a voyage with fish left to catch. When neither voyage of a round has
-  any, it still joins the better one for points (for experience while Fisher is below level 100), and a stop with
-  nothing missing is fished the same way.
+  or more) of earning the intuition in time, once nothing missing is surer. Auto-join prefers a voyage with fish left
+  to catch. When neither voyage of a round has any, it still joins the better one for points (for experience while
+  Fisher is below level 100), and a stop with nothing missing is fished the same way.
 - **Leveling**: points plus a flat bonus for every fish landed, for the experience.
 
 With Fisher's Intuition up (any goal), only the fish whose requirement earned it is chased: bites that can't be it
 (wrong tug, or outside its bite window) are let go at once, and a common fish that does get landed is Surface Slapped
 (200 GP) so it stops biting for the rest of the window. While it is still building intuition, a requirement fish that
 is still short (say 1 of 3 Metallic Boxfish) is repeated with Identical Cast (350 GP) when that saves real time over
-waiting for it to bite again.
+waiting for it to bite again. An intuition is no sure thing: in our logs about 1 cast in 10 under it got the fish (a
+60-second intuition lands it about a third of the time, a 15-second one in a spectral current about a tenth), and the
+plans count on those odds.
 
 Mooching follows the fish's size: Mooch takes only large-sized catches, Mooch II (100 GP, 3-minute recast) the
 average-sized ones. Before casting for a fish a chase means to mooch (Ghoul Barracuda for Gladius, say), Makeshift
