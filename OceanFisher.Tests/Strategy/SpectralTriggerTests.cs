@@ -1,3 +1,4 @@
+using System.Linq;
 using OceanFisher.Core.Pure;
 using Xunit;
 
@@ -49,6 +50,28 @@ public class SpectralTriggerTests
         var late = Galadion();
         late.ZoneLeft = 100;
         Assert.DoesNotContain("spectral current", Settle(Kit.Engine(), late).Why);
+    }
+
+    [Fact]
+    public void Every_normal_zone_has_one_trigger_fish()
+    {
+        var zones = Kit.Db.AllFish.Where(f => !f.Spectral).GroupBy(f => f.FishingSpotId).ToArray();
+        Assert.NotEmpty(zones);
+        foreach (var z in zones)
+            Assert.True(z.Count(SpectralTrigger.IsTrigger) == 1,
+                $"spot {z.Key}: {string.Join(", ", z.Where(SpectralTrigger.IsTrigger).Select(f => f.Name))}");
+    }
+
+    [Fact]
+    public void Outer_Rothlyt_Sound_fishes_for_Spectresaur_before_the_current()
+    {
+        // The 04:00 voyage of 2026-12-14 chased Ginkgo Fin from the start of the stop: Spectresaur wasn't taken for
+        // the trigger fish (not named "Spectral").
+        var s = new Snap { Main = 250, Spectral = 251, Time = TimeOfDay.Night, Weather = 2, CurrentBait = Kit.Ragworm, ZoneLeft = 420 };
+        var a = Settle(Kit.Engine(), s);
+        Assert.IsType<Cast>(a);
+        Assert.Contains("Spectresaur may start it", a.Why);
+        Assert.DoesNotContain("Ginkgo Fin", a.Why);
     }
 
     [Fact]

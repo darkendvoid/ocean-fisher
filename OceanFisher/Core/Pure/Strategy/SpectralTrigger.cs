@@ -27,8 +27,13 @@ internal static class SpectralTrigger
     /// <summary>About how long a cast takes to land its fish: a catch must land before the last 1:30.</summary>
     public const float LandSeconds = 12;
 
-    /// <summary>The zone's trigger fish: the normal zone's "Spectral" fish.</summary>
-    public static bool IsTrigger(FishInfo f) => !f.Spectral && f.Name.StartsWith("Spectral ", StringComparison.Ordinal);
+    /// <summary>
+    /// The zone's trigger fish: the normal zone's "Spectral" fish, or Spectresaur in Outer Rothlyt Sound, the one zone
+    /// whose trigger isn't named "Spectral" (the 04:00 voyage of 2026-12-14 never fished for it). Nothing in the data
+    /// marks it otherwise: the other 100-point, 4-star fish without intuition include Junior Jinbei.
+    /// </summary>
+    public static bool IsTrigger(FishInfo f) =>
+        !f.Spectral && (f.Name.StartsWith("Spectral ", StringComparison.Ordinal) || f.Name == "Spectresaur");
 
     /// <summary>
     /// This stop can still get a current from a catch made now: enabled, normal water, none yet this stop, and the

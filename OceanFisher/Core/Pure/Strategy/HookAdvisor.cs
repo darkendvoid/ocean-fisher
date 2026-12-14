@@ -89,7 +89,7 @@ internal sealed class HookAdvisor
             if (plan is { Chase: true, Building: true } && LastOneNeeded(s, plan.Target, step.Catch) &&
                 s.Gp >= FishingIds.TripleHookGp + KeepForChaseGp &&
                 MultiHook(s, c, cand, castBait, Name(), likely) is { } multi)
-                return multi with { Why = $"{multi.Why}; {step.Catch.Name} is the last {plan.Target.Name} needs" };
+                return multi with { Why = $"{multi.Why}; that is the last {step.Catch.Name} {plan.Target.Name} needs" };
             return new HookDecision(HookKind.Hook, $"Hook: {step.Catch.Name} is the next step of the plan ({plan.Text}){IntuitionNote(s, step.Catch)}",
                 step.Catch.ItemId);
         }

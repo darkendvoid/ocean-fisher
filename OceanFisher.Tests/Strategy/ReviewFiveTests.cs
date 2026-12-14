@@ -158,7 +158,7 @@ public class ReviewFiveTests
         var need = claw.Intuition.First(r => r.ItemId == squid.ItemId).Count;
         var last = Bite(need - 1);
         Assert.Equal(HookKind.TripleHook, last.Kind);
-        Assert.Contains("is the last Hells' Claw needs", last.Why);
+        Assert.Contains($"that is the last {squid.Name} Hells' Claw needs", last.Why);
         if (need > 1) Assert.Equal(HookKind.Hook, Bite(need - 2).Kind);
     }
 

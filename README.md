@@ -79,11 +79,12 @@ before a cast while 700 GP stay for a Triple Hook (an Identical Cast's cast incl
 full (before Chum). Not for Leveling. Prize Catch and Chum each have a toggle in the settings.
 
 **Spectral currents**: nearly all points come in them (40-60 points a second against 1-4 in normal water). Each normal
-zone has one "Spectral" fish (Spectral Coelacanth, Spectral Grouper...) whose catch, by anyone aboard, may start the
-stop's current; one current per stop, none with under 1:30 left. Until the current has come, that fish is valued for
-the current it may start (its chance, about 1 in 8 in our logs, times what the current adds over normal water), so the
-bait goes to the one it bites best, and intuition chases for points wait until the current has come or no longer can.
-Missing fish still come first in the Missing from fish log goal. *Fish for spectral currents* turns this off.
+zone has one "Spectral" fish (Spectral Coelacanth, Spectral Grouper..., and Spectresaur in Outer Rothlyt Sound) whose
+catch, by anyone aboard, may start the stop's current; one current per stop, none with under 1:30 left. Until the
+current has come, that fish is valued for the current it may start (its chance, about 1 in 8 in our logs, times what
+the current adds over normal water), so the bait goes to the one it bites best, and intuition chases for points wait
+until the current has come or no longer can. Missing fish still come first in the Missing from fish log goal. *Fish
+for spectral currents* turns this off.
 
 In a spectral current, GP the rest of the current can't spend on a hook worth the minimum (counting regeneration and
 Thaliak's Favor until it ends) goes on a Double or Triple Hook of any bite instead of being left unspent when it ends.
