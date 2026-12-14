@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Dalamud.Game;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
 using OceanFisher.Core.Game;
@@ -135,6 +136,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private bool switchedGearset;
     private int previousGearset = -1;
     private int zoneAtEntry = -1;
+    private uint? lastWeatherLogged;
     // The goal the fishing plays for: the chosen one, but the Missing goal at a stop with nothing missing falls back on
     // points (experience below the level cap). Re-checked every few seconds, since a catch can take the last one.
     private Goal fishingGoal;
@@ -697,6 +699,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 strategy = new StrategyEngine(fishData, settingsFactory());
                 castBlockedSince = null;
                 zoneAtEntry = ocean.Zone;
+                lastWeatherLogged = null;
                 nextFishTick = DateTime.MinValue;
                 fishingGoal = config.Goal;
                 nextGoalCheck = DateTime.MinValue;
@@ -1075,6 +1078,19 @@ public sealed unsafe class VoyageRunner : IDisposable
         else Info($"Nothing here is missing from your fish log: fishing for {GoalFallback.Name(goal)} instead.");
     }
 
+    /// <summary>
+    /// Logs the stop's weather when it changes, so a review can tell why a weather-bound fish (Spectresaur, say) was
+    /// or wasn't fished for.
+    /// </summary>
+    private void LogWeather()
+    {
+        var id = ocean.WeatherId;
+        if (id == 0 || id == lastWeatherLogged) return;
+        lastWeatherLogged = id;
+        var name = data.GetExcelSheet<Lumina.Excel.Sheets.Weather>(ClientLanguage.English).GetRowOrDefault(id)?.Name.ExtractText();
+        DebugLog.Write("Weather: {Weather} ({Id})", string.IsNullOrEmpty(name) ? "unknown" : name, id);
+    }
+
     private void TickFish(DateTime now)
     {
         if (!ocean.Aboard) { ZoneEnded(); Enter(VoyagePhase.WaitAshore, now); return; }
@@ -1083,6 +1099,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         if (ocean.Zone != zoneAtEntry) { ZoneEnded(); Enter(VoyagePhase.FishZone, now); return; }
         if (CutsceneOrLoading()) return;
         if (now < nextFishTick) return;
+        LogWeather();
         if (Paused)
         {
             Status = "Paused: fish by hand, or Resume to carry on";
