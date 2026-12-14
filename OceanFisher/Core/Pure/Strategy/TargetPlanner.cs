@@ -155,13 +155,19 @@ internal sealed class TargetPlanner
         return forgone;
     }
 
-    /// <summary>Points-style wish for an intuition fish: blue in a spectral current, green in normal water.</summary>
-    private bool Wanted(FishingSnapshot s, FishInfo f)
+    /// <summary>
+    /// Points-style wish for an intuition fish: blue in a spectral current, green in normal water. A green chase waits
+    /// until the stop's current has come or can't any more: until then normal water is for the fish that may start it
+    /// (a chase on other bait gives that up; One River stop 3 of 2026-12-13 chased two fish, got no current, 464 points).
+    /// </summary>
+    private bool Wanted(FishingSnapshot s, EvalContext c, FishInfo f)
     {
         if (f.Legendary) return s.Spectral && st.ChaseBlueFishInPointsMode;
-        // Starting a chase late isn't worth it; once its intuition is up, the time left is all that matters.
-        if (f.Stars == 4) return !s.Spectral && (s.IntuitionActive || s.SecondsLeftInZone >= 90);
-        return false;
+        if (f.Stars != 4 || s.Spectral) return false;
+        // Once its intuition is up, the time left is all that matters.
+        if (s.IntuitionActive) return true;
+        // Starting a chase late isn't worth it.
+        return s.SecondsLeftInZone >= 90 && !(SpectralTrigger.WindowOpen(s, st) && SpectralTrigger.Available(av, c));
     }
 
     private TargetPlan? PlanChase(FishingSnapshot s, EvalContext c, bool uncaughtOnly, ISet<uint>? banned, uint? lineOut)
@@ -169,7 +175,7 @@ internal sealed class TargetPlanner
         // A chase given up on (requirements counted as met, no intuition came) is back once its intuition does come.
         var candidates = av.IntuitionFish(c)
             .Where(f => !(banned?.Contains(f.ItemId) ?? false) || s.IntuitionActive && c.IntuitionFor(f))
-            .Where(f => uncaughtOnly ? !s.IsInFishLog(f.ItemId) : Wanted(s, f))
+            .Where(f => uncaughtOnly ? !s.IsInFishLog(f.ItemId) : Wanted(s, c, f))
             .OrderBy(f => s.IsInFishLog(f.ItemId) ? 1 : 0)
             .ThenByDescending(f => f.Points)
             .ToArray();

@@ -124,6 +124,7 @@ internal sealed class BaitEvaluator
         var per = (double)f.Points + (c.Goal == Goal.Leveling ? st.LevelingValuePerFish : 0);
         var v = per * yield;
         if (c.UseBonuses) v += BonusPlanner.CatchBonus(data, c, f, yield);
+        if (c.TriggerValue > 0 && SpectralTrigger.IsTrigger(f)) v += c.TriggerValue;
         return v;
     }
 

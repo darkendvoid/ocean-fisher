@@ -110,12 +110,19 @@ internal sealed class SettingsTab
                "Thaliak's Favor then leaves 5 stacks for it. In plain points play, only with 8 or more stacks.", C.UseMakeshiftBait, v => C.UseMakeshiftBait = v);
         Toggle("Prize Catch", "When a chase's fish to mooch couldn't be mooched if it came out average-sized (Mooch II recharging) and Makeshift Bait is " +
                "short of Angler's Art, use Prize Catch (200 GP) before the cast: the next fish hooked is large-sized, so Mooch takes it. Other bites are " +
-               "let go while it is up. GP kept for a spectral current's Triple Hook is left alone, except for a fish missing from the fish log.",
+               "let go while it is up. GP kept for a spectral current's Triple Hook is left alone, except for a fish missing from the fish log.\n" +
+               "For points (not Leveling) too: a large-sized fish is worth double. In a spectral current it goes on before a cast while 700 GP stay " +
+               "for a Triple Hook; in normal water when GP is full (before Chum).",
                C.UsePrizeCatch, v => C.UsePrizeCatch = v);
         Toggle("Chum", "Use Chum (100 GP: the next fish bites 40% sooner) before a cast for a fish whose intuition is running, keeping 200 GP for Surface Slap, " +
                "and before any cast when GP is full and would otherwise go to waste (the Triple Hook reserve is kept). Bites on a cast under Chum are " +
                "timed against bite windows shortened to match. Chum cancels the chance to mooch the last catch, so it is only used before casting fresh bait.",
                C.UseChum, v => C.UseChum = v);
+        Toggle("Fish for spectral currents", "Before a stop's spectral current, a catch of the zone's \"Spectral\" fish (Spectral Coelacanth, " +
+               "Spectral Grouper...) may start it, and nearly all points come in currents. Until the current has come (or under 1:30 is left, when " +
+               "none can start), that fish is valued for the current it may start, so the bait goes to the one it bites best, and intuition chases " +
+               "for points wait. Missing fish still come first in the Missing from fish log goal.",
+               C.FishForSpectralCurrent, v => C.FishForSpectralCurrent = v);
         Toggle("Thaliak's Favor", "Use Thaliak's Favor to get GP back once Angler's Art has stacked up.", C.UseThaliaksFavor, v => C.UseThaliaksFavor = v);
         Toggle("Cordials", "Drink Hi-Cordials, Cordials and Watered Cordials from the bags when GP runs low.", C.UseCordials, v => C.UseCordials = v);
         var leveling = C.Goal == Goal.Leveling;

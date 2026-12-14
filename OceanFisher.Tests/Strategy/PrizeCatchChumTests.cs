@@ -87,7 +87,9 @@ public class PrizeCatchChumTests
         // Find the bait the engine casts here, and stand on it.
         Snap On(Snap s) { var a = e.NextAction(s.Build()); if (a is ChangeBait cb) s.CurrentBait = cb.BaitId; return s; }
         Assert.Equal(Chum, ActionOf(e.NextAction(On(Points(1000, 1000, false)).Build())));
-        Assert.Equal(Chum, ActionOf(e.NextAction(On(Points(1000, 1000, true)).Build())));
+        // In a current Prize Catch comes first (it keeps the Triple Hook's 700); without it, Chum.
+        Assert.Equal(PrizeCatch, ActionOf(e.NextAction(On(Points(1000, 1000, true)).Build())));
+        Assert.Equal(Chum, ActionOf(Kit.Engine(new StrategySettings { UsePrizeCatch = false }).NextAction(On(Points(1000, 1000, true)).Build())));
         // Not when GP has room to regenerate into, nor when 100 GP would break the 700 kept for a Triple Hook.
         Assert.NotEqual(Chum, ActionOf(e.NextAction(On(Points(900, 1000, false)).Build())));
         Assert.NotEqual(Chum, ActionOf(e.NextAction(On(Points(750, 750, false)).Build())));

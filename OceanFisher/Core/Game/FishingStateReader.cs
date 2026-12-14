@@ -185,6 +185,7 @@ public sealed unsafe class FishingStateReader : IDisposable
             LastCatchLarge = LastCatchLarge,
             LastCatchUnderMakeshift = lastCatchUnderMakeshift,
             SpectralDoneThisStop = ocean.SpectralDoneThisStop,
+            NextSpectralSeconds = ocean.NextSpectralSeconds,
             ChumActive = chum,
             PrizeCatchActive = prize,
         };

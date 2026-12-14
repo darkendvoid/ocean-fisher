@@ -66,6 +66,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool UseThaliaksFavor { get; set; } = true;
     public bool UseCordials { get; set; } = true;
     public bool ChaseBlueFishInPointsMode { get; set; } = true;
+    public bool FishForSpectralCurrent { get; set; } = true;
     public int TripleHookMinValue { get; set; } = 700;
     public int DoubleHookMinValue { get; set; } = 200;
 
@@ -94,7 +95,7 @@ public sealed class Configuration : IPluginConfiguration
 
     /// <summary>A key that changes when any setting the fishing strategy reads changes (the settings record itself compares by reference).</summary>
     public string StrategyKey()
-        => $"{UseDoubleHook}{UseTripleHook}{UseIdenticalCast}{UseMakeshiftBait}{UsePrizeCatch}{UseChum}{UseThaliaksFavor}{UseCordials}{ChaseBlueFishInPointsMode}|{TripleHookMinValue}|{DoubleHookMinValue}";
+        => $"{UseDoubleHook}{UseTripleHook}{UseIdenticalCast}{UseMakeshiftBait}{UsePrizeCatch}{UseChum}{UseThaliaksFavor}{UseCordials}{ChaseBlueFishInPointsMode}{FishForSpectralCurrent}|{TripleHookMinValue}|{DoubleHookMinValue}";
 
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
 }

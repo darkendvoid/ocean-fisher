@@ -35,6 +35,9 @@ public sealed class SpectralClock
     /// <summary>The current one's expected length (when <see cref="StartKnown"/>), before the stop's 30 s cut.</summary>
     public float Duration { get; private set; }
 
+    /// <summary>How long a current that begins in this stop would last (before the stop's 30 s cut).</summary>
+    public float NextSeconds => nextSeconds;
+
     /// <summary>The stop being watched has had a current (on now, or over).</summary>
     public bool ZoneHadCurrent => zoneHadCurrent;
 

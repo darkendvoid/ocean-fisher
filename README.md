@@ -40,7 +40,8 @@ Culinarian's desynthesis unlocked; without it the fish stay in your bags.
 
 Set on the **Settings** tab (*Goal*):
 
-- **Points**: the highest score per voyage. Picks the bait with the best expected points per second at each stop, uses
+- **Points**: the highest score per voyage. Before a stop's spectral current it fishes for the fish that may start one
+  (see Spectral currents below); otherwise it picks the bait with the best expected points per second, uses
   Double and Triple Hook (and Identical Cast in a spectral current) when the bite is worth it, chases the legendary
   ("blue") fish when it can (optional in this mode), favours fish that advance your missions, and plans for the
   end-of-voyage bonus multipliers (missions, individual catch counts, spectral catches, rare catches) from how the
@@ -70,7 +71,16 @@ Chum (100 GP) makes the next fish bite 40% sooner (the wait once the line is in;
 the same). It goes on before a cast for a fish whose intuition is running (more tries before it ends, with 200 GP kept
 for Surface Slap), and before any cast when GP is full and would otherwise go to waste. Bites on a cast under Chum are
 timed against bite windows shortened to match, so they are still told apart.
-Prize Catch and Chum each have a toggle in the settings.
+Prize Catch is a points tool as well, since a large-sized fish is worth double: in a spectral current it goes on
+before a cast while 700 GP stay for a Triple Hook (an Identical Cast's cast included), and in normal water when GP is
+full (before Chum). Not for Leveling. Prize Catch and Chum each have a toggle in the settings.
+
+**Spectral currents**: nearly all points come in them (40-60 points a second against 1-4 in normal water). Each normal
+zone has one "Spectral" fish (Spectral Coelacanth, Spectral Grouper...) whose catch, by anyone aboard, may start the
+stop's current; one current per stop, none with under 1:30 left. Until the current has come, that fish is valued for
+the current it may start (its chance, about 1 in 8 in our logs, times what the current adds over normal water), so the
+bait goes to the one it bites best, and intuition chases for points wait until the current has come or no longer can.
+Missing fish still come first in the Missing from fish log goal. *Fish for spectral currents* turns this off.
 
 In a spectral current, GP the rest of the current can't spend on a hook worth the minimum (counting regeneration and
 Thaliak's Favor until it ends) goes on a Double or Triple Hook of any bite instead of being left unspent when it ends.

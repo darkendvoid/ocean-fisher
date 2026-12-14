@@ -10,13 +10,21 @@ public sealed record StrategySettings
     public bool UseTripleHook { get; init; } = true;
     public bool UseIdenticalCast { get; init; } = true;
     public bool UseMakeshiftBait { get; init; } = true;
-    /// <summary>Prize Catch (200 GP: the next fish is large-sized, so Mooch takes it) when a plan's fish to mooch couldn't be otherwise.</summary>
+    /// <summary>
+    /// Prize Catch (200 GP: the next fish is large-sized, worth double and moochable): when a plan's fish to mooch
+    /// couldn't be otherwise, and for points with GP to spare.
+    /// </summary>
     public bool UsePrizeCatch { get; init; } = true;
     /// <summary>Chum (100 GP: the next fish bites 40% sooner) in an intuition chase, and when GP is full.</summary>
     public bool UseChum { get; init; } = true;
     public bool UseThaliaksFavor { get; init; } = true;
     public bool UseCordials { get; init; } = true;
     public bool ChaseBlueFishInPointsMode { get; init; } = true;
+    /// <summary>
+    /// Before a stop's spectral current, fish for the zone's "Spectral" fish, whose catch can start one, and hold off
+    /// intuition chases for points until the current has come (missing fish always come first).
+    /// </summary>
+    public bool FishForSpectralCurrent { get; init; } = true;
 
     /// <summary>A Triple Hook is only used when the expected points of the bite reach this value.</summary>
     public int TripleHookMinValue { get; init; } = 700;

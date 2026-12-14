@@ -249,6 +249,7 @@ public sealed class Plugin : IDalamudPlugin
         UseThaliaksFavor = Configuration.UseThaliaksFavor,
         UseCordials = Configuration.UseCordials,
         ChaseBlueFishInPointsMode = Configuration.ChaseBlueFishInPointsMode,
+        FishForSpectralCurrent = Configuration.FishForSpectralCurrent,
         TripleHookMinValue = Configuration.TripleHookMinValue,
         DoubleHookMinValue = Configuration.DoubleHookMinValue,
     };

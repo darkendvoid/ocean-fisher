@@ -66,6 +66,9 @@ public sealed unsafe class OceanState
     /// </summary>
     public float SecondsLeftInSpectral(DateTime now) => clock.SecondsLeft(now, Spectral, SecondsLeftInZone);
 
+    /// <summary>How long a spectral current that begins in this stop would last (2 or 3 minutes, before the stop's 30 s cut).</summary>
+    public float NextSpectralSeconds => clock.NextSeconds;
+
     /// <summary>This stop's spectral current has come and gone (a stop gets one at most).</summary>
     public bool SpectralDoneThisStop => clock.ZoneHadCurrent && !Spectral;
 

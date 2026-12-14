@@ -155,6 +155,9 @@ public sealed record FishingSnapshot(
     /// <summary>This stop already had its spectral current (one at most per stop), and it is over.</summary>
     public bool SpectralDoneThisStop { get; init; }
 
+    /// <summary>How long a spectral current that begins in this stop would last (before the stop's 30 s cut).</summary>
+    public float NextSpectralSeconds { get; init; } = 120;
+
     /// <summary>Chum is up: the next fish bites 40% sooner. It cancels the chance to mooch the last catch.</summary>
     public bool ChumActive { get; init; }
 

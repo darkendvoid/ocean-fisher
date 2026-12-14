@@ -6,7 +6,8 @@ namespace OceanFisher.Core.Pure;
 
 /// <summary>
 /// Everything the expected-value model needs about "a place and a moment": built from a snapshot by the engine, or
-/// synthesised per stop by <see cref="RouteScorer"/>.
+/// synthesised per stop by <see cref="RouteScorer"/>. <see cref="TriggerValue"/>: what a catch of the zone's trigger
+/// fish adds for the spectral current it may start (0 when none can come; see <see cref="SpectralTrigger"/>).
 /// </summary>
 internal sealed record EvalContext(
     uint SpotId,
@@ -22,7 +23,8 @@ internal sealed record EvalContext(
     VoyageProgress? Progress = null,
     float SecondsLeft = 300,
     bool UseBonuses = true,
-    IReadOnlyDictionary<uint, int>? IntuitionEarnedBy = null)
+    IReadOnlyDictionary<uint, int>? IntuitionEarnedBy = null,
+    double TriggerValue = 0)
 {
     /// <summary>Planning as if intuition were up for any fish (the chase being weighed would earn it).</summary>
     public EvalContext WithIntuition() =>

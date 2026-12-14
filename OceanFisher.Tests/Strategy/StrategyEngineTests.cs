@@ -165,9 +165,9 @@ public class StrategyEngineTests
         var use = Assert.IsType<UseFishingAction>(a);
         Assert.Equal(Kit.IdenticalCast, use.ActionId);
 
-        // Not enough GP for IC + TH: ordinary cast.
+        // Not enough GP for IC + TH: no Identical Cast (Prize Catch may still go on).
         snap.Gp = 900;
-        Assert.IsNotType<UseFishingAction>(Kit.Engine().NextAction(snap.Build()));
+        Assert.False(Kit.Engine().NextAction(snap.Build()) is UseFishingAction { ActionId: Kit.IdenticalCast });
 
         // Identical Cast running: keep the bait, cast; the bite is then judged as the last fish whatever tug/time say.
         snap.Gp = 800;
@@ -184,10 +184,10 @@ public class StrategyEngineTests
     {
         var snap = new Snap { Time = TimeOfDay.Day, Gp = 1400, MaxGp = 1500, CurrentBait = Kit.Ragworm, Last = Kit.Id("Heavenskey"), CanIdentical = true }
             .Spectralize(100);
-        Assert.IsNotType<UseFishingAction>(Kit.Engine().NextAction(snap.Build()));
+        Assert.False(Kit.Engine().NextAction(snap.Build()) is UseFishingAction { ActionId: Kit.IdenticalCast });
         var late = new Snap { Time = TimeOfDay.Sunset, Gp = 1400, MaxGp = 1500, CurrentBait = Kit.Plump, Last = Kit.Id("Funnel Shark"), CanIdentical = true }
             .Spectralize(10);
-        Assert.IsNotType<UseFishingAction>(Kit.Engine().NextAction(late.Build()));
+        Assert.False(Kit.Engine().NextAction(late.Build()) is UseFishingAction { ActionId: Kit.IdenticalCast });
     }
 
     // ------------------------------------------------------------------------------------------ GP

@@ -104,12 +104,16 @@ public sealed class StrategyEngine : IFishingStrategy
     /// <param name="keepStacks">Angler's Art Thaliak's Favor must leave: kept for Makeshift Bait when the plan needs it.</param>
     private Decision DecideFishing(FishingSnapshot s, out int keepStacks)
     {
-        var c = EvalContext.From(s, st);
+        var c = WithTrigger(s, EvalContext.From(s, st));
         keepStacks = 0;
 
         if (s.IdenticalCastActive)
+        {
+            // The Triple Hook it is for, on large-sized fish: worth double.
+            if (s.Spectral && PrizeCatchForPoints(s, s.CurrentBait, true) is { } large) return large;
             return new Decision(new Cast("Identical Cast active: same bait, next catch is the last fish"),
                 "Identical Cast → " + (LastFish(s)?.Name ?? "last catch"));
+        }
 
         var plan = PlanFor(s, c);
         if (plan != null) keepStacks = MoochPlanner.KeepStacks(s, st, plan);
@@ -159,8 +163,66 @@ public sealed class StrategyEngine : IFishingStrategy
             return new Decision(new WaitAction(any ? "Out of bait" : "No fish can bite right now with the baits in the bag"),
                 "out of bait");
         }
+        if (PrizeCatchForPoints(s, best.Bait, false) is { } prize) return prize;
         if (Chum(s, null, best.Bait) is { } spare) return spare;   // not the plan's cast: only for GP that would go to waste
         return new Decision(CastWith(s, best.Bait, best.Why), best.Plan);
+    }
+
+    /// <summary>
+    /// Before the stop's spectral current: a catch of the zone's trigger fish may start it (<see cref="SpectralTrigger"/>),
+    /// so it is worth its chance of doing so times what the current adds over normal water for as long as it would run.
+    /// </summary>
+    private EvalContext WithTrigger(FishingSnapshot s, EvalContext c)
+    {
+        if (!SpectralTrigger.WindowOpen(s, st) || !SpectralTrigger.Available(av, c)) return c;
+        var duration = SpectralTrigger.Duration(s);
+        if (duration <= 0) return c;
+        // In the current the GP at hand (Thaliak's Favor included) goes on multi hooks; normal water keeps a reserve.
+        var gp = s.Gp + GpPlanner.ThaliakGp(s, st);
+        var spectral = c with
+        {
+            SpotId = s.Stop.SpectralSpotId, Spectral = true, SecondsLeft = duration, IntuitionActive = false,
+            IntuitionEarnedBy = null,
+            CanTripleHook = st.UseTripleHook && s.UsableActions.Contains(FishingIds.TripleHook) && gp >= FishingIds.TripleHookGp,
+            CanDoubleHook = st.UseDoubleHook && s.UsableActions.Contains(FishingIds.DoubleHook) && gp >= FishingIds.DoubleHookGp,
+        };
+        var inCurrent = BestRate(s, spectral);
+        var normal = BestRate(s, c);
+        var gain = Math.Max(0, inCurrent - normal) * duration;
+        return gain <= 0 ? c : c with { TriggerValue = SpectralTrigger.Chance * SpectralTrigger.OwnShare * gain };
+    }
+
+    /// <summary>Best EV/s with the baits in the bag (0 when nothing can bite).</summary>
+    private double BestRate(FishingSnapshot s, EvalContext c) =>
+        BaitCandidates(s, c).Select(b => ev.Evaluate(c, b).EvPerSec).DefaultIfEmpty(0).Max();
+
+    /// <summary>
+    /// Prize Catch (200 GP) for points, just before a cast of fresh bait (it cancels the chance to mooch): the next fish
+    /// hooked comes out large-sized, and a large fish is worth double (stop scores of 2026-12-12/13 match that exactly).
+    /// - Spectral current: while the 700 GP of a Triple Hook stays (or with GP the rest of the current can't spend).
+    /// - Normal water: GP full, keeping the Triple Hook reserve (it goes before Chum, which only saves seconds).
+    /// Not for Leveling (exp counts fish, not size) nor a missing fish's plan (its cast is the plan's, not this one).
+    /// </summary>
+    /// <param name="identical">The cast is an Identical Cast's (its GP is already spent).</param>
+    private Decision? PrizeCatchForPoints(FishingSnapshot s, uint bait, bool identical)
+    {
+        if (!st.UsePrizeCatch || s.Goal == Goal.Leveling || s.PrizeCatchActive || s.CurrentBait != bait) return null;
+        if (!s.UsableActions.Contains(FishingIds.PrizeCatch) || s.Gp < FishingIds.PrizeCatchGp) return null;
+        var after = s.Gp - FishingIds.PrizeCatchGp;
+        string why;
+        if (s.Spectral)
+        {
+            var keep = st.UseTripleHook && s.UsableActions.Contains(FishingIds.TripleHook) ? FishingIds.TripleHookGp : 0;
+            if (after < keep) return null;
+            why = $"Prize Catch: the next fish comes large-sized, worth double ({s.Gp}/{s.MaxGp} GP, {after} left for " +
+                  (identical ? "the Identical Cast's Triple Hook)" : "a Triple Hook)");
+        }
+        else
+        {
+            if (s.Gp < s.MaxGp - ChumFullMargin || after < GpPlanner.Reserve(s, st)) return null;
+            why = $"Prize Catch: GP is full ({s.Gp}/{s.MaxGp}), the next fish comes large-sized, worth double";
+        }
+        return new Decision(new UseFishingAction(FishingIds.PrizeCatch, why), "Prize Catch (points)");
     }
 
     /// <summary>
@@ -328,7 +390,9 @@ public sealed class StrategyEngine : IFishingStrategy
         var yield = best.TopYield;
         var hookTxt = yield > 1 ? $"{top.Points}×{yield}" : $"{top.Points}";
         var what = s.Goal == Goal.MissingFish && !s.IsInFishLog(top.ItemId) ? "most chance of a missing fish"
-            : s.Goal == Goal.Leveling ? "most catches and points/sec here" : "best points/sec here";
+            : c.TriggerValue > 0 && SpectralTrigger.IsTrigger(top)
+                ? $"best for starting the spectral current ({top.Name} may start it: worth about {c.TriggerValue:0} more)"
+                : s.Goal == Goal.Leveling ? "most catches and points/sec here" : "best points/sec here";
         var why = $"{FishingIds.BaitName(best.BaitId)}: {what} ({top.Name} {hookTxt}, {best.EvPerSec:0.0}/s)";
         var planText = $"{FishingIds.BaitName(best.BaitId)} → {top.Name}{(yield >= 3 ? " (TH)" : yield == 2 ? " (DH)" : "")}";
         return new BaitChoice(best.BaitId, best, why, planText);
