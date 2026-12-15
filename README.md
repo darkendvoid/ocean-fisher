@@ -31,6 +31,7 @@ Updates arrive through `/xlplugins` like any other plugin. Releases and changelo
 | vnavmesh | **required**: walking to the NPCs and to the railing on deck |
 | Automator | optional: paused before a voyage and resumed afterwards, so the two can share one character |
 | AutoHook | optional: switched off while Ocean Fisher fishes and back on afterwards |
+| AutoRetainer | optional: a task it is still running (a Grand Company delivery, say) is waited for before setting off |
 
 You also need a Fisher gearset, and the Ocean Fishing quest done (the Ruby Sea / One River line and the Thavnairian
 coast have their own unlock quests; voyages on a line you haven't unlocked are skipped). Desynthesis needs
@@ -99,9 +100,10 @@ when it is greyed out. Number boxes are saved a second after you stop typing.
 
 1. **Hand-off**: pauses Automator if it is running, closes the crafting log or gathering window it left open, and waits
    for the character to be free (not crafting, gathering, in combat, casting or in a menu). It keeps waiting for as long
-   as boarding still leaves time to reach the dock. If Automator is paused already (its own hold while AutoRetainer
-   works) it waits for AutoRetainer, and Automator is paused again whenever it runs during the voyage. With *Pause
-   Automator* off and Automator running, it won't start (both would drive the character).
+   as boarding still leaves time to reach the dock. If AutoRetainer is at work (a Grand Company delivery Automator
+   asked for, or Automator's own hold while AutoRetainer works) it waits for it to finish, and after 3 minutes stops
+   AutoRetainer's tasks so the voyage isn't missed. Automator is paused again whenever it runs during the voyage. With
+   *Pause Automator* off and Automator running, it won't start (both would drive the character).
 2. **Gearset**: switches to the Fisher gearset (remembering the one you wore).
 3. **Travel**: teleports to Limsa Lominsa and takes the aethernet to the shard nearest Dryskthota.
    **Repair**: if any equipped item is below 25%, Repair All: self-repair with Dark Matter when your crafters and
