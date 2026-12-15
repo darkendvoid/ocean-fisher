@@ -23,6 +23,8 @@ public sealed unsafe class DesynthRun : IStepRun
     private static readonly TimeSpan StageTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan DialogTimeout = TimeSpan.FromSeconds(6);
     private static readonly TimeSpan IdleWait = TimeSpan.FromSeconds(60);
+    /// <summary>Tries of one kind before it is left: a desynthesis the player interrupts (by moving, say) is tried again.</summary>
+    private const int MaxTries = 3;
 
     private enum Phase { WaitFree, Pick, WaitDialog, WaitResult, WaitClear }
 
@@ -33,6 +35,7 @@ public sealed unsafe class DesynthRun : IStepRun
     private readonly Action<LogLevel, string> log;
     private readonly HashSet<uint> skipped = new();
     private readonly Dictionary<uint, int> counts = new();
+    private readonly Dictionary<uint, int> failedTries = new();
 
     private Phase phase;
     private DateTime phaseSince;
@@ -73,6 +76,7 @@ public sealed unsafe class DesynthRun : IStepRun
         current = 0;
         skipped.Clear();
         counts.Clear();
+        failedTries.Clear();
         if (!Unlocked)
         {
             done = true;
@@ -167,6 +171,7 @@ public sealed unsafe class DesynthRun : IStepRun
                     result->Close(true);
                     total++;
                     counts[current] = counts.GetValueOrDefault(current) + 1;
+                    failedTries.Remove(current);
                     Enter(Phase.WaitClear, now);
                     return StepOutcome.Running;
                 }
@@ -251,10 +256,21 @@ public sealed unsafe class DesynthRun : IStepRun
         return false;
     }
 
+    /// <summary>
+    /// A desynthesis of <see cref="current"/> that didn't go through: tried again, up to <see cref="MaxTries"/> times in a
+    /// row, before the kind is left in the bags. 12:00 voyage of 2026-12-15: the player moved during a desynthesis, and
+    /// one interrupted try left every Spectral Megalodon undone.
+    /// </summary>
     private StepOutcome Skip(DateTime now, string why)
     {
-        log(LogLevel.Warning, $"Skipping {gameData.ItemName(current)}: {why}.");
-        skipped.Add(current);
+        var tries = failedTries[current] = failedTries.GetValueOrDefault(current) + 1;
+        if (tries < MaxTries)
+            log(LogLevel.Info, $"{gameData.ItemName(current)}: {why} (try {tries} of {MaxTries}); trying it again.");
+        else
+        {
+            log(LogLevel.Warning, $"Skipping {gameData.ItemName(current)}: {why} ({MaxTries} tries).");
+            skipped.Add(current);
+        }
         var dialog = ui.Visible("SalvageDialog");
         if (dialog != null) dialog->Close(true);
         Enter(Phase.WaitClear, now);
