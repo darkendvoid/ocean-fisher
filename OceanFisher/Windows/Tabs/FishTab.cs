@@ -92,10 +92,19 @@ internal sealed class FishTab
             ImGui.TableNextRow();
             var timeOk = Availability.TimeOk(f, stop.Time);
             ImGui.TableNextColumn();
-            var color = f.Legendary ? Theme.Accent : timeOk ? Theme.Text : Theme.TextDim;
+            // A fish outside its time is dimmed and says when it bites, legendary or not: a blue name read as "can bite at
+            // this stop" (Stonescale, sunset only, looked available in the day stop of Open Rhotano Sea).
+            var onlyAt = timeOk ? null : $"Only at {string.Join(", ", f.Times!.Select(TabKit.TimeName))}.";
+            var color = !timeOk ? Theme.TextDim : f.Legendary ? Theme.Accent : Theme.Text;
             ImGui.TextColored(color, f.Name);
-            if (f.Legendary) TabKit.Tip("Legendary: never desynthesized.");
-            else if (!timeOk) TabKit.Tip($"Only at {string.Join(", ", f.Times!.Select(TabKit.TimeName))}.");
+            var tip = string.Join(" ", new[] { f.Legendary ? "Legendary: never desynthesized." : null, onlyAt }.Where(x => x != null));
+            if (tip.Length > 0) TabKit.Tip(tip);
+            if (!timeOk)
+            {
+                ImGui.SameLine();
+                ImGui.TextDisabled($"({string.Join(", ", f.Times!.Select(TabKit.TimeName)).ToLowerInvariant()} only)");
+                TabKit.Tip($"Doesn't bite at this stop: it is {TabKit.TimeName(stop.Time).ToLowerInvariant()} here. {onlyAt}");
+            }
             if (f.NeedsIntuition)
             {
                 ImGui.SameLine();
