@@ -151,7 +151,7 @@ public sealed class StrategyEngine : IFishingStrategy
         // 4. Chase / missing target: cast with the bait the plan wants.
         if (plan != null && !plan.First.IsMooch)
         {
-            if (Chum(s, plan, plan.First.BaitOrFishId) is { } chum) return chum;
+            if (Chum(s, c, plan, plan.First.BaitOrFishId) is { } chum) return chum;
             return new Decision(CastWith(s, plan.First.BaitOrFishId, plan.Why), plan.Text,
                 plan.Chase && !plan.Building && !s.IntuitionActive ? plan.Target.ItemId : null);
         }
@@ -164,7 +164,7 @@ public sealed class StrategyEngine : IFishingStrategy
                 "out of bait");
         }
         if (PrizeCatchForPoints(s, best.Bait, false) is { } prize) return prize;
-        if (Chum(s, null, best.Bait) is { } spare) return spare;   // not the plan's cast: only for GP that would go to waste
+        if (Chum(s, c, null, best.Bait) is { } spare) return spare;   // not the plan's cast: only for GP that would go to waste
         return new Decision(CastWith(s, best.Bait, best.Why), best.Plan);
     }
 
@@ -229,14 +229,16 @@ public sealed class StrategyEngine : IFishingStrategy
     /// Chum (100 GP) just before a cast of fresh bait: the next fish bites 40% sooner. It cancels the chance to mooch
     /// the last catch, so only here, where fresh bait is cast anyway; and only with that bait already on, so the cast
     /// follows at once.
-    /// - With intuition up for the plan's target: more tries before it ends (Surface Slap's GP is kept).
+    /// - With intuition up for the plan's target: more tries before it ends (Surface Slap's GP is kept while a fish can be slapped).
     /// - GP full: what it would regenerate is lost otherwise (the Triple Hook reserve is kept).
     /// Bite windows are scaled to match for a cast made under it, so bites are still told apart.
     /// </summary>
-    private Decision? Chum(FishingSnapshot s, TargetPlan? plan, uint bait)
+    private Decision? Chum(FishingSnapshot s, EvalContext c, TargetPlan? plan, uint bait)
     {
         if (s.CurrentBait != bait || s.ChumActive || !GpPlanner.ChumUsable(s, st, 0)) return null;
-        if (ChumForIntuition(s, plan) && GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp))
+        // Surface Slap's GP is kept only while there is a fish to slap: the intuition's casts let every other fish go,
+        // so none comes later (02:00 voyage of 2026-12-15: 300 GP asked of Chum held it back for 47 s of Ginkgo Fin's 60).
+        if (ChumForIntuition(s, plan) && GpPlanner.ChumUsable(s, st, SlapTarget(s, c, plan) != null ? FishingIds.SurfaceSlapGp : 0))
             return new Decision(new UseFishingAction(FishingIds.Chum,
                     $"Chum: {plan!.Target.Name}'s intuition has {s.IntuitionSecondsLeft:0} s left, the next fish bites 40% sooner"),
                 $"Chum → {plan.Target.Name}");
@@ -260,17 +262,23 @@ public sealed class StrategyEngine : IFishingStrategy
     /// </summary>
     private Decision? SurfaceSlap(FishingSnapshot s, EvalContext c, TargetPlan? plan)
     {
+        if (s.Gp < FishingIds.SurfaceSlapGp || SlapTarget(s, c, plan) is not var (last, p)) return null;
+        return new Decision(new UseFishingAction(FishingIds.SurfaceSlap,
+                $"Surface Slap {last.Name} ({p:P0} of bites) while going for {plan!.Target.Name}"),
+            $"Surface Slap {last.Name}");
+    }
+
+    /// <summary>The fish Surface Slap would be used on now, GP allowing (null: none), with its share of bites.</summary>
+    private (FishInfo Fish, double Share)? SlapTarget(FishingSnapshot s, EvalContext c, TargetPlan? plan)
+    {
         if (!s.IntuitionActive || plan is not { Chase: true, Building: false } || plan.First.IsMooch) return null;
-        if (!s.CanSurfaceSlap || s.SurfaceSlapActive || !s.UsableActions.Contains(FishingIds.SurfaceSlap) || s.Gp < FishingIds.SurfaceSlapGp) return null;
+        if (!s.CanSurfaceSlap || s.SurfaceSlapActive || !s.UsableActions.Contains(FishingIds.SurfaceSlap)) return null;
         if (LastFish(s) is not { } last || last.ItemId == plan.Target.ItemId) return null;
         // Never the fish a mooch chain to the target needs (a Snapping Koban that couldn't be mooched, for Glass Dragon).
         if (plan.Path.Steps.Any(x => x.Catch.ItemId == last.ItemId)) return null;
         // Its share of the bait's bites leaving the intuition fish out (the intuition boost would hide how often it bites).
         var p = ev.P(c with { IntuitionActive = false, IntuitionEarnedBy = null }, plan.First.BaitOrFishId, last);
-        if (p < SurfaceSlapMinShare) return null;
-        return new Decision(new UseFishingAction(FishingIds.SurfaceSlap,
-                $"Surface Slap {last.Name} ({p:P0} of bites) while going for {plan.Target.Name}"),
-            $"Surface Slap {last.Name}");
+        return p < SurfaceSlapMinShare ? null : (last, p);
     }
 
     /// <summary>

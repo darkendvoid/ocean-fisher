@@ -129,9 +129,15 @@ public class PrizeCatchChumTests
         var a = Kit.Engine().NextAction(Make(300).Build());
         Assert.Equal(Chum, ActionOf(a));
         Assert.Contains("Sabaton", a.Why);
-        // 250 GP: Chum would leave under 200 for Surface Slap.
-        var b = Kit.Engine().NextAction(Make(250).Build());
-        Assert.IsType<Cast>(b);
-        Assert.Contains("Sabaton", b.Why);
+        // 250 GP with a fish to slap: Chum would leave under 200 for Surface Slap.
+        var slappable = Make(250);
+        slappable.Last = Kit.Id("Rhotano Wahoo");
+        slappable.CanSlap = true;
+        var b = Kit.Engine().NextAction(slappable.Build());
+        Assert.NotEqual(Chum, ActionOf(b));
+        // 150 GP and nothing to slap (the 02:00 voyage of 2026-12-15, after an Identical Cast): Chum all the same.
+        var c = Kit.Engine().NextAction(Make(150).Build());
+        Assert.Equal(Chum, ActionOf(c));
+        Assert.Contains("Sabaton", c.Why);
     }
 }

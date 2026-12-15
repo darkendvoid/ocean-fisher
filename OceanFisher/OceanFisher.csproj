@@ -1,6 +1,6 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
     <PropertyGroup>
-        <Version>0.1.50</Version>
+        <Version>0.1.51</Version>
         <!-- The public repository, not the git remote (the private lab server), in the DLL's metadata. -->
         <RepositoryUrl>https://github.com/darkendvoid/ocean-fisher</RepositoryUrl>
         <PrivateRepositoryUrl>https://github.com/darkendvoid/ocean-fisher</PrivateRepositoryUrl>
