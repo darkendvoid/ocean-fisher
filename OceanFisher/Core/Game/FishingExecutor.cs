@@ -267,6 +267,10 @@ public sealed unsafe class FishingExecutor : IDisposable
     private ExecResult ChangeBait(uint baitId, DateTime now)
     {
         if (CurrentBait() == baitId) return ExecResult.Nothing;
+        // The line is going out (the game still reads "ready" for a moment after the cast): a change now would swap
+        // the bait under the cast. The next choice comes when the line is back (a cast that never left: after 4 s).
+        // 22:00 voyage of 2026-12-14: a missing-fish long shot fell under its 10% 0.3 s after its cast.
+        if (CastAt is { } at && now - at < OwnCastWindow) return ExecResult.Throttled;
         return Gate($"bait{baitId}", now, () =>
         {
             LastCommand = $"Change bait to {baitId}";
