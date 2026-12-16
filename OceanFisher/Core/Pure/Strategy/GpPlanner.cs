@@ -77,8 +77,13 @@ internal static class GpPlanner
     public static bool ChumUsable(FishingSnapshot s, StrategySettings st, int keepGp) =>
         st.UseChum && s.UsableActions.Contains(FishingIds.Chum) && s.Gp >= FishingIds.ChumGp + keepGp;
 
+    /// <summary>
+    /// Double Hook: 400 GP, leaving the <see cref="Reserve"/> for a current still to come, counting what Thaliak's Favor
+    /// and a cordial can put back at once (14:00 voyage of 2026-12-16: the fugu mission ended one short after six
+    /// single hooks at 1032 GP, with a cordial and Angler's Art at hand, because 632 was under the 700 kept).
+    /// </summary>
     public static bool CanDoubleHook(FishingSnapshot s, StrategySettings st) =>
-        st.UseDoubleHook && s.Gp >= FishingIds.DoubleHookGp && s.Gp - FishingIds.DoubleHookGp >= Reserve(s, st) &&
+        st.UseDoubleHook && s.Gp >= FishingIds.DoubleHookGp && s.Gp - FishingIds.DoubleHookGp + RestorableGp(s, st) >= Reserve(s, st) &&
         s.UsableActions.Contains(FishingIds.DoubleHook);
 
     /// <summary>First preferred cordial we hold and may use: HQ (id + 1 000 000) before NQ, in <see cref="StrategySettings.CordialIds"/> order.</summary>

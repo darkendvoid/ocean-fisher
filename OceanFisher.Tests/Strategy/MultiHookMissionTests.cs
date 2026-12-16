@@ -75,4 +75,31 @@ public class MultiHookMissionTests
         Assert.True(three > 4 * one, $"{one} vs {three}");
         Assert.Equal(1 - MissionPlanner.Chance(2, 5), BonusPlanner.ChanceGain(3, 5, 5), 9);
     }
+
+    /// <summary>
+    /// The last stop of the 14:00 voyage of 2026-12-16 (Outer Rothlyt Sound, sunset, no current yet) at the first Crow
+    /// Puffer bite (14:19:32, about 240 s left): fugu 7/13 as the third mission and 1032 GP. Every fugu was
+    /// single-hooked and the mission ended one short.
+    /// </summary>
+    private static Snap Rothlyt(params Mission[] missions)
+    {
+        var s = new Snap { Main = 250, Spectral = 251, Time = TimeOfDay.Sunset, ZoneLeft = 240, Gp = 1032, MaxGp = 1032, CurrentBait = Kit.Ragworm };
+        s.Missions.AddRange(missions);
+        return s;
+    }
+
+    private static Mission Fugu(int progress) => new(4, "Catch fugu", MissionKind.Category, Tug.Unknown, 0, new uint[] { 20 }, 13, progress);
+
+    [Fact]
+    public void A_cordial_at_hand_lets_a_mission_double_hook_through_the_current_reserve()
+    {
+        var bare = Rothlyt(Done(1), Done(2), Fugu(7));
+        Assert.Equal(HookKind.Hook, Bite(bare.Build(), 5f).Kind);   // 632 left, nothing to put it back
+        var cordial = Rothlyt(Done(1), Done(2), Fugu(7)).With(6141, 5);
+        output.WriteLine(Kit.Engine().MissionOutlookText(cordial.Build()));
+        var d = Bite(cordial.Build(), 5f);
+        Assert.Equal(HookKind.DoubleHook, d.Kind);
+        // Without the mission, 10-point Crow Puffers still don't get the GP.
+        Assert.Equal(HookKind.Hook, Bite(Rothlyt().With(6141, 5).Build(), 5f).Kind);
+    }
 }
