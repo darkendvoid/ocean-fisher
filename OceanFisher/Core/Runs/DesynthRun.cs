@@ -41,6 +41,9 @@ public sealed unsafe class DesynthRun : IStepRun
     private DateTime phaseSince;
     private DateTime nextAction;
     private uint current;
+    /// <summary>How many of <see cref="current"/> were in the bags when its desynthesis was confirmed, and at the last look.</summary>
+    private int startCount, lastCount;
+    private bool wholeStackNoted;
     private int total;
     private bool failed;
     private bool done;
@@ -77,6 +80,7 @@ public sealed unsafe class DesynthRun : IStepRun
         skipped.Clear();
         counts.Clear();
         failedTries.Clear();
+        wholeStackNoted = false;
         if (!Unlocked)
         {
             done = true;
@@ -117,7 +121,7 @@ public sealed unsafe class DesynthRun : IStepRun
             case Phase.Pick:
             {
                 if (total >= MaxItems) return Finish("Stopped after a lot of items (safety limit).");
-                if (condition[ConditionFlag.Occupied39] || ui.IsVisible("SalvageResult") || ui.IsVisible("SalvageDialog"))
+                if (condition[ConditionFlag.Occupied39] || ui.IsVisible("SalvageResult") || ui.IsVisible("SalvageDialog") || ui.IsVisible(AutoDialog))
                 {
                     if (now - phaseSince > StageTimeout) return Fail("The desynthesis windows didn't clear.");
                     return StepOutcome.Running;
@@ -156,6 +160,7 @@ public sealed unsafe class DesynthRun : IStepRun
                     values[0] = new AtkValue { Type = AtkValueType.Int, Int = 0 };
                     values[1] = new AtkValue { Type = AtkValueType.Bool, Byte = 0 };
                     dialog->FireCallback(2, values, false);
+                    startCount = lastCount = BagCount(current);
                     Enter(Phase.WaitResult, now);
                     return StepOutcome.Running;
                 }
@@ -175,6 +180,18 @@ public sealed unsafe class DesynthRun : IStepRun
                     Enter(Phase.WaitClear, now);
                     return StepOutcome.Running;
                 }
+                // With the game's "whole stack" option ticked, one confirmation desynthesizes the stack item by item and
+                // the results go to SalvageAutoDialog, not SalvageResult: wait while the stack goes down, then count what
+                // left the bags. 14:00-18:00 voyages of 2026-12-15: every such stack timed out as "no result came".
+                var left = BagCount(current);
+                if (left != lastCount)
+                {
+                    lastCount = left;
+                    phaseSince = now;
+                }
+                var gone = startCount - left;
+                if (gone > 0) Status = $"Desynthesizing {gameData.ItemName(current)}: the whole stack, {left} left";
+                if (gone > 0 && (left == 0 || now - phaseSince > StageTimeout)) return Desynthesized(now, gone);
                 if (now - phaseSince > StageTimeout) return Skip(now, "no result came");
                 return StepOutcome.Running;
             }
@@ -182,7 +199,8 @@ public sealed unsafe class DesynthRun : IStepRun
             default: // WaitClear
             {
                 if (ui.Visible("SalvageResult") is var r && r != null) r->Close(true);
-                if (!ui.IsVisible("SalvageResult") && !condition[ConditionFlag.Occupied39])
+                if (ui.Visible(AutoDialog) is var a && a != null) a->Close(true);
+                if (!ui.IsVisible("SalvageResult") && !ui.IsVisible(AutoDialog) && !condition[ConditionFlag.Occupied39])
                 {
                     Enter(Phase.Pick, now);
                     return StepOutcome.Running;
@@ -203,6 +221,45 @@ public sealed unsafe class DesynthRun : IStepRun
         if (dialog != null) dialog->Close(true);
         var result = ui.Visible("SalvageResult");
         if (result != null) result->Close(true);
+        var auto = ui.Visible(AutoDialog);
+        if (auto != null) auto->Close(true);
+    }
+
+    /// <summary>The results window of a whole-stack desynthesis.</summary>
+    private const string AutoDialog = "SalvageAutoDialog";
+
+    /// <summary>A whole-stack desynthesis of <see cref="current"/> is over: <paramref name="gone"/> of them left the bags.</summary>
+    private StepOutcome Desynthesized(DateTime now, int gone)
+    {
+        if (!wholeStackNoted)
+        {
+            wholeStackNoted = true;
+            log(LogLevel.Info, $"The game's whole-stack desynthesis is on: {gameData.ItemName(current)} went {gone} at a time.");
+        }
+        total += gone;
+        counts[current] = counts.GetValueOrDefault(current) + gone;
+        failedTries.Remove(current);
+        Enter(Phase.WaitClear, now);
+        return StepOutcome.Running;
+    }
+
+    /// <summary>How many of the item are in the bags (Inventory 1-4).</summary>
+    private int BagCount(uint itemId)
+    {
+        var inventory = InventoryManager.Instance();
+        if (inventory == null) return 0;
+        var n = 0;
+        for (var t = InventoryType.Inventory1; t <= InventoryType.Inventory4; t++)
+        {
+            var container = inventory->GetInventoryContainer(t);
+            if (container == null || !container->IsLoaded) continue;
+            for (var i = 0; i < container->Size; i++)
+            {
+                var slot = container->GetInventorySlot(i);
+                if (slot != null && slot->ItemId == itemId) n += (int)slot->Quantity;
+            }
+        }
+        return n;
     }
 
     private string? Blocker()
