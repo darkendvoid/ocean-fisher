@@ -23,9 +23,30 @@ internal static class GpPlanner
         return FishingIds.TripleHookGp;
     }
 
+    /// <summary>
+    /// Triple Hook: in a spectral current or under Identical Cast; outside them only once no current can come at this
+    /// stop (it has had its own, or under a minute is left), and only when the next stop still starts with the GP for a
+    /// Triple Hook (none after the last stop: GP left there is wasted).
+    /// </summary>
     public static bool CanTripleHook(FishingSnapshot s, StrategySettings st) =>
-        st.UseTripleHook && (s.Spectral || s.IdenticalCastActive) && s.Gp >= FishingIds.TripleHookGp &&
-        s.UsableActions.Contains(FishingIds.TripleHook);
+        st.UseTripleHook && s.Gp >= FishingIds.TripleHookGp && s.UsableActions.Contains(FishingIds.TripleHook) &&
+        (s.Spectral || s.IdenticalCastActive || NoCurrentLeft(s) && GpAtNextStop(s, FishingIds.TripleHookGp) >= FishingIds.TripleHookGp);
+
+    /// <summary>Outside a spectral current with none to come at this stop: it has had its one, or under a minute is left.</summary>
+    public static bool NoCurrentLeft(FishingSnapshot s) =>
+        !s.Spectral && !s.IdenticalCastActive && (s.SpectralDoneThisStop || s.SecondsLeftInZone < 60);
+
+    /// <summary>Seconds between the end of a stop and the start of the next (45 s in the logs).</summary>
+    public const double SecondsBetweenStops = 45;
+
+    /// <summary>
+    /// GP held when the next stop starts, after spending <paramref name="spend"/> now: what regenerates over the rest of
+    /// this stop and the sail there, up to the maximum. <see cref="int.MaxValue"/> on the last stop (no next stop).
+    /// </summary>
+    public static double GpAtNextStop(FishingSnapshot s, int spend) =>
+        s.LaterStops.Count == 0
+            ? int.MaxValue
+            : Math.Min(s.MaxGp, s.Gp - spend + FishingIds.GpRegenPerSecond * (Math.Max(0, s.SecondsLeftInZone) + SecondsBetweenStops));
 
     /// <summary>GP that Thaliak's Favor can still give from the Angler's Art held now (150 for every 3 stacks).</summary>
     public static int ThaliakGp(FishingSnapshot s, StrategySettings st) =>

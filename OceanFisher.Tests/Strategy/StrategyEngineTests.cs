@@ -201,10 +201,14 @@ public class StrategyEngineTests
         Assert.Equal(HookKind.Hook, engine.OnBite(snap.Build(), Tug.Strong, 25f, Kit.Krill).Kind);   // 1000 - 400 < 700
         snap.Gp = 1200;
         Assert.Equal(HookKind.DoubleHook, engine.OnBite(snap.Build(), Tug.Strong, 25f, Kit.Krill).Kind);
-        // No spectral current can follow any more: spend freely.
+        // No spectral current can follow any more: spend freely. With a stop still to come, a Double Hook (a Triple
+        // Hook would leave the next stop short of 700 GP)...
         snap.Gp = 1000;
         snap.ZoneLeft = 40;
-        Assert.Equal(HookKind.DoubleHook, engine.OnBite(snap.Build(), Tug.Strong, 25f, Kit.Krill).Kind);
+        var later = new StopInfo(2, 6, 248, 249, TimeOfDay.Night, "Open Bloodbrine Sea");
+        Assert.Equal(HookKind.DoubleHook, engine.OnBite(snap.Build() with { LaterStops = new[] { later } }, Tug.Strong, 25f, Kit.Krill).Kind);
+        // ...on the last stop, a Triple Hook: GP left there is wasted.
+        Assert.Equal(HookKind.TripleHook, engine.OnBite(snap.Build(), Tug.Strong, 25f, Kit.Krill).Kind);
         // Triple Hook off: nothing to reserve for.
         snap.ZoneLeft = 300;
         var noTh = Kit.Engine(new StrategySettings { UseTripleHook = false });

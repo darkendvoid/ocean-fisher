@@ -1189,11 +1189,20 @@ public sealed unsafe class VoyageRunner : IDisposable
             case FishingPhase.Bite:
             {
                 var decision = strategy.OnBite(snap, hooks.LastTug, executor.BiteClock(now), executor.CastBaitOrMoochFish, executor.BiteSpread(now));
-                if (executor.Execute(decision, now) == ExecResult.Issued)
+                var hooked = executor.Execute(decision, now);
+                if (hooked == ExecResult.Issued)
                 {
                     learner.NoteHook(decision.Kind);
                     DebugLog.Write("{Tug} bite: {Kind} ({Why}){Chum}", hooks.LastTug, decision.Kind, decision.Why,
                         executor.CastUnderChum ? $" [Chum: bit after {executor.SecondsSinceCast(now):0.0} s]" : "");
+                }
+                else if (hooked == ExecResult.Unavailable && decision.Kind is HookKind.DoubleHook or HookKind.TripleHook)
+                {
+                    // The game won't take the multi hook on this bite: drop it until the next catch, so the next frame
+                    // decides again without it (a plain hook) instead of asking again while the fish gets away.
+                    var id = decision.Kind == HookKind.TripleHook ? Core.Game.FishingIds.TripleHook : Core.Game.FishingIds.DoubleHook;
+                    reader.ActionRefused(id);
+                    DebugLog.Write("{Tug} bite: the game refused {Kind}; deciding again without it", hooks.LastTug, decision.Kind);
                 }
                 break;
             }

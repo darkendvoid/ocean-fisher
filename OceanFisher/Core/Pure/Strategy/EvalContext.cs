@@ -9,7 +9,8 @@ namespace OceanFisher.Core.Pure;
 /// synthesised per stop by <see cref="RouteScorer"/>. <see cref="TriggerValue"/>: what a catch of the zone's trigger
 /// fish adds for the spectral current it may start (0 when none can come; see <see cref="SpectralTrigger"/>).
 /// <see cref="MissionChances"/>: mission id → chance the voyage can still finish it (<see cref="MissionPlanner"/>);
-/// null when not looked ahead.
+/// null when not looked ahead. <see cref="MissionCatchable"/>: mission id → its fish the rest of the voyage could
+/// supply (the look-ahead's expected count), for what landing a few more of them now does to that chance.
 /// </summary>
 internal sealed record EvalContext(
     uint SpotId,
@@ -27,7 +28,8 @@ internal sealed record EvalContext(
     bool UseBonuses = true,
     IReadOnlyDictionary<uint, int>? IntuitionEarnedBy = null,
     double TriggerValue = 0,
-    IReadOnlyDictionary<uint, double>? MissionChances = null)
+    IReadOnlyDictionary<uint, double>? MissionChances = null,
+    IReadOnlyDictionary<uint, double>? MissionCatchable = null)
 {
     /// <summary>Planning as if intuition were up for any fish (the chase being weighed would earn it).</summary>
     public EvalContext WithIntuition() =>

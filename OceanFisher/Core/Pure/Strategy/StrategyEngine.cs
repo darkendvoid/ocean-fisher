@@ -36,6 +36,7 @@ public sealed class StrategyEngine : IFishingStrategy
     // The mission look-ahead only changes with the stop, the missions' progress, the bag and the clock: kept between frames.
     private (int Stop, bool Spectral, bool SpectralDone, int Progress, int Bag, int Tens) outlookKey = (-1, false, false, 0, 0, 0);
     private IReadOnlyDictionary<uint, double> outlook = new Dictionary<uint, double>();
+    private IReadOnlyDictionary<uint, double> catchable = new Dictionary<uint, double>();
 
     /// <summary>The evaluation context of a snapshot, with the chance each open mission can still be finished.</summary>
     private EvalContext Context(FishingSnapshot s)
@@ -46,10 +47,12 @@ public sealed class StrategyEngine : IFishingStrategy
             s.Missions.Aggregate(17, (h, m) => unchecked(h * 31 + m.Progress * 101 + (int)m.Id)), s.Inventory.Count(kv => kv.Value > 0), (int)(s.SecondsLeftInZone / 10));
         if (key != outlookKey)
         {
-            outlook = missions.Outlook(s);
+            var look = missions.Look(s);
+            outlook = look.ToDictionary(o => o.Mission.Id, o => o.Chance);
+            catchable = look.ToDictionary(o => o.Mission.Id, o => o.Catchable);
             outlookKey = key;
         }
-        return c with { MissionChances = outlook };
+        return c with { MissionChances = outlook, MissionCatchable = catchable };
     }
 
     /// <summary>The mission look-ahead in words, for the log: "crabs: 9 more, about 14 to be had (worth 100%)".</summary>

@@ -103,6 +103,13 @@ internal static class BonusPlanner
     /// the expected score / fish still needed, times the chance the mission can still be finished
     /// (<see cref="EvalContext.MissionChances"/>, from <see cref="MissionPlanner"/>). Without that look-ahead, a mission
     /// needing more than 80% of all the catches left counts as lost and any other as sure.
+    /// <para>
+    /// With the look-ahead's count of the fish still to be had (<see cref="EvalContext.MissionCatchable"/>), it is at
+    /// least what landing these <paramref name="yield"/> fish now adds to the chance of finishing: late in a voyage,
+    /// when the fish left are about what is needed, a Double or Triple Hook can turn a mission from a long shot into a
+    /// sure thing, which the even share undercounts (10:00 voyage of 2026-12-16: 5 weak bites short with 2 minutes
+    /// left, full GP, and two single hooks).
+    /// </para>
     /// </summary>
     public static double MissionBonus(IFishData data, EvalContext c, FishInfo f, int yield, double expectedScore)
     {
@@ -117,10 +124,25 @@ internal static class BonusPlanner
             var chance = c.MissionChances is { } chances
                 ? chances.GetValueOrDefault(m.Id)
                 : need > CatchCapacity(c) * 0.8 ? 0 : 1;
-            if (chance <= 0) continue;
-            sum += chance * step * expectedScore / need * Math.Min(yield, need);
+            var share = chance / need * Math.Min(yield, need);
+            if (c.MissionCatchable?.TryGetValue(m.Id, out var catchable) == true)
+                share = Math.Max(share, ChanceGain(catchable, need, Math.Min(yield, need)));
+            if (share <= 0) continue;
+            sum += share * step * expectedScore;
         }
         return sum;
+    }
+
+    /// <summary>
+    /// How much landing <paramref name="landed"/> mission fish now raises the chance of finishing, when
+    /// <paramref name="catchable"/> are expected from the rest of the voyage (this cast among them) and
+    /// <paramref name="need"/> are still needed.
+    /// </summary>
+    public static double ChanceGain(double catchable, int need, int landed)
+    {
+        var rest = Math.Max(0, catchable - 1);
+        double Finished(int n) => n <= 0 ? 1 : MissionPlanner.Chance(rest, n);
+        return Math.Max(0, Finished(need - landed) - Finished(need));
     }
 
     private static double Ramp(double expected, double target) => Math.Clamp((expected / target - 0.5) / 0.5, 0, 1);
