@@ -70,7 +70,8 @@ internal static class MoochPlanner
 
     /// <summary>
     /// The plan is expected to land its first catch (the fish to mooch) before it is given up: a chase is dropped once
-    /// it no longer fits the time left with <see cref="TargetPlanner.SafetyFactor"/>'s margin, an intuition chase
+    /// it no longer fits the time left with <see cref="TargetPlanner.SafetyFactor"/>'s margin (a missing fish's long
+    /// shot, kept past it, as a missing-fish plan), an intuition chase
     /// when the intuition ends, and a missing-fish plan only when its fish can no longer bite. Makeshift Bait spent on a plan dropped a few casts later is wasted (2026-12-13: used
     /// with 19 s of slack for a Ghoul Barracuda expected in about a minute, chase dropped 28 s later).
     /// </summary>
@@ -82,7 +83,12 @@ internal static class MoochPlanner
         // A missing-fish plan isn't given up for time: it lasts while the fish can bite (this stop, or this current).
         // It only needs the fish to mooch, then one cast of each step after it (Roguesaurus in a 2-minute current,
         // 14:00 voyage of 2026-12-13: an average Hi-aetherlouse went unmooched with Makeshift Bait to hand).
-        if (!plan.Chase) return budget >= first + plan.Path.Steps.Skip(1).Sum(x => x.Cycle);
+        var firstMooched = budget >= first + plan.Path.Steps.Skip(1).Sum(x => x.Cycle);
+        if (!plan.Chase) return firstMooched;
+        // A chase past the margin is only kept as a long shot for a missing fish, until it can't land: likewise
+        // (16:00 voyage of 2026-12-16: a Coral Manta chase with 81 s of current left kept casting for Hi-aetherlouse,
+        // but two average-sized ones went unmooched with Mooch II recharging and GP full for Prize Catch).
+        if (plan.TotalSeconds * TargetPlanner.SafetyFactor > budget) return firstMooched;
         return budget - plan.TotalSeconds * TargetPlanner.SafetyFactor >= first;
     }
 
