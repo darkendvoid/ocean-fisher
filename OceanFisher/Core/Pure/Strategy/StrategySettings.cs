@@ -20,6 +20,8 @@ public sealed record StrategySettings
     public bool UseThaliaksFavor { get; init; } = true;
     public bool UseCordials { get; init; } = true;
     public bool ChaseBlueFishInPointsMode { get; init; } = true;
+    /// <summary>Value mission catches by the chance the rest of the voyage can finish the mission (<see cref="MissionPlanner"/>).</summary>
+    public bool UseMissionLookAhead { get; init; } = true;
     /// <summary>
     /// Before a stop's spectral current, fish for the zone's "Spectral" fish, whose catch can start one, and hold off
     /// intuition chases for points until the current has come (missing fish always come first).

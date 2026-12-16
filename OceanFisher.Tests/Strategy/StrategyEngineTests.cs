@@ -571,8 +571,8 @@ public class StrategyEngineTests
         var ctx = new EvalContext(237, TimeOfDay.Day, 1, false, false, Goal.Points, false, false, missions, _ => true);
         Assert.Equal(2, evaluator.MissionsAdvanced(ctx, shark));
         Assert.Equal(0, evaluator.MissionsAdvanced(ctx, goby));
-        // Real multipliers: 34 points plus the marginal bonus value (capped at 1.5x the points + 20).
-        Assert.InRange(evaluator.Value(ctx, shark, 1), 34 * 1.2, 34 + 1.5 * 34 + 20 + 1e-6);
+        // Real multipliers, not capped: 34 points plus 5% of 12,000 over 2 sharks and over 3 ferocious bites.
+        Assert.Equal(34 + 600.0 / 2 + 600.0 / 3, evaluator.Value(ctx, shark, 1), 6);
         Assert.Equal(10.0, evaluator.Value(ctx, goby, 1), 6);
     }
 

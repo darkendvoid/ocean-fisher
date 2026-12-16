@@ -163,6 +163,9 @@ public sealed record FishingSnapshot(
 
     /// <summary>Prize Catch is up: the next fish hooked is large-sized (so Mooch takes it). It ends when a fish is hooked.</summary>
     public bool PrizeCatchActive { get; init; }
+
+    /// <summary>The route's stops after this one (for the mission look-ahead). Their baits are in <see cref="Inventory"/> too.</summary>
+    public IReadOnlyList<StopInfo> LaterStops { get; init; } = Array.Empty<StopInfo>();
 }
 
 public enum HookKind { Hook, DoubleHook, TripleHook, PrecisionHookset, PowerfulHookset, LetGo }

@@ -15,8 +15,8 @@ internal sealed class RouteBonusStats
 
 /// <summary>
 /// The end-of-voyage bonus multipliers a solo player can reach (pf-n "bonuses", IKDContentBonus) and what a single
-/// catch is worth towards them: (multiplier - 1) x expected voyage score / catches still needed, capped so the
-/// bonus never dwarfs the fish's own points.
+/// catch is worth towards them: (multiplier - 1) x expected voyage score / catches still needed. The count bonuses are
+/// capped so they never dwarf the fish's own points; missions are not (see <see cref="MissionBonus"/>).
 /// </summary>
 internal static class BonusPlanner
 {
@@ -63,18 +63,8 @@ internal static class BonusPlanner
     public static double CatchBonus(IFishData data, EvalContext c, FishInfo f, int yield)
     {
         var e = ExpectedScore(c.Progress);
+        var missions = MissionBonus(data, c, f, yield, e);
         double sum = 0;
-
-        // Missions need no progress info: the snapshot carries them.
-        var done = Math.Min(3, c.Missions.Count(m => m.Done));
-        var step = MissionMult[Math.Min(3, done + 1)] - MissionMult[done];
-        foreach (var m in c.Missions)
-        {
-            if (!Advances(data, m, f)) continue;
-            var need = m.Target - m.Progress;
-            if (need <= 0 || need > CatchCapacity(c) * 0.8) continue;
-            sum += step * e / need * Math.Min(yield, need);
-        }
 
         if (c.Progress is { } p)
         {
@@ -96,7 +86,8 @@ internal static class BonusPlanner
         }
 
         var basePts = (double)f.Points * yield;
-        var capped = Math.Min(sum, 1.5 * basePts + 20 * yield);
+        // Missions aren't capped: their fish are often worth few points, and the bonus is what they are caught for.
+        var capped = Math.Min(sum, 1.5 * basePts + 20 * yield) + missions;
 
         // One-off bonuses: "A Rare Catch" / "Catch of a Lifetime" (unknown progress = not caught yet). Only counted
         // for intuition fish (the deliberate chases): a routine bait choice must not count a once-only bonus per cast.
@@ -105,6 +96,31 @@ internal static class BonusPlanner
         if (f.Stars == 4 && c.Progress is not { Caught4Star: true }) oneOff = (RareCatchMult - 1) * e;
         else if (f.Stars == 5 && c.Progress is not { Caught5Star: true }) oneOff = (LifetimeMult - 1) * e;
         return capped + Math.Min(oneOff, 4 * f.Points + 20);
+    }
+
+    /// <summary>
+    /// The missions' share of the catch: each open mission it advances is worth its step of the mission multiplier x
+    /// the expected score / fish still needed, times the chance the mission can still be finished
+    /// (<see cref="EvalContext.MissionChances"/>, from <see cref="MissionPlanner"/>). Without that look-ahead, a mission
+    /// needing more than 80% of all the catches left counts as lost and any other as sure.
+    /// </summary>
+    public static double MissionBonus(IFishData data, EvalContext c, FishInfo f, int yield, double expectedScore)
+    {
+        var done = Math.Min(3, c.Missions.Count(m => m.Done));
+        var step = MissionMult[Math.Min(3, done + 1)] - MissionMult[done];
+        double sum = 0;
+        foreach (var m in c.Missions)
+        {
+            if (!Advances(data, m, f)) continue;
+            var need = m.Target - m.Progress;
+            if (need <= 0) continue;
+            var chance = c.MissionChances is { } chances
+                ? chances.GetValueOrDefault(m.Id)
+                : need > CatchCapacity(c) * 0.8 ? 0 : 1;
+            if (chance <= 0) continue;
+            sum += chance * step * expectedScore / need * Math.Min(yield, need);
+        }
+        return sum;
     }
 
     private static double Ramp(double expected, double target) => Math.Clamp((expected / target - 0.5) / 0.5, 0, 1);

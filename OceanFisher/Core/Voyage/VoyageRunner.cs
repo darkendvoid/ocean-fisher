@@ -143,6 +143,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private int zoneAtEntry = -1;
     private uint? lastWeatherLogged;
     private int missionsLoggedZone = -1;
+    private int outlookLoggedZone = -1;
     // The goal the fishing plays for: the chosen one, but the Missing goal at a stop with nothing missing falls back on
     // points (experience below the level cap). Re-checked every few seconds, since a catch can take the last one.
     private Goal fishingGoal;
@@ -440,7 +441,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         buyQueue.Clear();
         Plan = "";
         Snapshot = null;
-        zoneAtEntry = lastZoneLogged = missionsLoggedZone = -1;
+        zoneAtEntry = lastZoneLogged = missionsLoggedZone = outlookLoggedZone = -1;
         fishingSeen = null;
         resultsClosed = false;
         ashoreSince = null;
@@ -1161,6 +1162,11 @@ public sealed unsafe class VoyageRunner : IDisposable
         if (snap == null) return;
         snap = snap with { Progress = BuildProgress() };
         Snapshot = snap;
+        if (outlookLoggedZone != zoneAtEntry && strategy is StrategyEngine engine)
+        {
+            outlookLoggedZone = zoneAtEntry;
+            DebugLog.Write("Mission outlook: {Outlook}", engine.MissionOutlookText(snap));
+        }
         CheckUnconfirmed(snap, now);
         if (config.StrategyKey() != strategyKey)
         {

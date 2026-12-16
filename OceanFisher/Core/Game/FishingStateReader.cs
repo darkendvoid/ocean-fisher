@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Event;
@@ -162,10 +163,11 @@ public sealed unsafe class FishingStateReader : IDisposable
 
         var handler = Handler();
         var player = GamePlayerState.Instance();
+        var laterStops = ocean.Route is { } route ? route.Stops.Skip(zone + 1).ToArray() : Array.Empty<StopInfo>();
         return new FishingSnapshot(
             goal, stop, ocean.Spectral, ocean.WeatherId, ocean.SecondsLeftInZone, ocean.SecondsLeftInSpectral(now),
             (int)me.CurrentGp, (int)me.MaxGp, me.Level,
-            ReadInventory(stop),
+            ReadInventory(stop, laterStops),
             player == null ? 0 : player->FishingBait,
             intuitive, intuitionLeft,
             new Dictionary<uint, int>(caught),
@@ -188,6 +190,7 @@ public sealed unsafe class FishingStateReader : IDisposable
             NextSpectralSeconds = ocean.NextSpectralSeconds,
             ChumActive = chum,
             PrizeCatchActive = prize,
+            LaterStops = laterStops,
         };
     }
 
@@ -219,7 +222,7 @@ public sealed unsafe class FishingStateReader : IDisposable
         return set;
     }
 
-    private Dictionary<uint, int> ReadInventory(StopInfo stop)
+    private Dictionary<uint, int> ReadInventory(StopInfo stop, IReadOnlyList<StopInfo> laterStops)
     {
         var ids = new HashSet<uint>(options.ExtraItemIds);
         foreach (var id in options.CordialIds)
@@ -227,7 +230,8 @@ public sealed unsafe class FishingStateReader : IDisposable
             ids.Add(id);
             ids.Add(id + FishingIds.HqOffset);
         }
-        foreach (var spot in new[] { stop.MainSpotId, stop.SpectralSpotId })
+        // The later stops' baits too: the mission look-ahead counts what they can catch.
+        foreach (var spot in laterStops.Prepend(stop).SelectMany(x => new[] { x.MainSpotId, x.SpectralSpotId }))
         {
             foreach (var f in fishData.FishAt(spot))
                 foreach (var b in f.Baits)

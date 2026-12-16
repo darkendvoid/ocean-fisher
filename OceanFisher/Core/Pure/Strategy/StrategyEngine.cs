@@ -19,6 +19,7 @@ public sealed class StrategyEngine : IFishingStrategy
     private readonly PathFinder paths;
     private readonly TargetPlanner targets;
     private readonly HookAdvisor hooks;
+    private readonly MissionPlanner missions;
 
     public StrategyEngine(IFishData data, StrategySettings? settings = null)
     {
@@ -29,6 +30,35 @@ public sealed class StrategyEngine : IFishingStrategy
         paths = new PathFinder(data, ev, st);
         targets = new TargetPlanner(data, av, ev, paths, st);
         hooks = new HookAdvisor(data, av, ev, st);
+        missions = new MissionPlanner(data, av, ev);
+    }
+
+    // The mission look-ahead only changes with the stop, the missions' progress, the bag and the clock: kept between frames.
+    private (int Stop, bool Spectral, bool SpectralDone, int Progress, int Bag, int Tens) outlookKey = (-1, false, false, 0, 0, 0);
+    private IReadOnlyDictionary<uint, double> outlook = new Dictionary<uint, double>();
+
+    /// <summary>The evaluation context of a snapshot, with the chance each open mission can still be finished.</summary>
+    private EvalContext Context(FishingSnapshot s)
+    {
+        var c = EvalContext.From(s, st);
+        if (!st.UseMissionLookAhead || s.Missions.Count == 0) return c;
+        var key = (s.Stop.Index, s.Spectral, s.SpectralDoneThisStop,
+            s.Missions.Aggregate(17, (h, m) => unchecked(h * 31 + m.Progress * 101 + (int)m.Id)), s.Inventory.Count(kv => kv.Value > 0), (int)(s.SecondsLeftInZone / 10));
+        if (key != outlookKey)
+        {
+            outlook = missions.Outlook(s);
+            outlookKey = key;
+        }
+        return c with { MissionChances = outlook };
+    }
+
+    /// <summary>The mission look-ahead in words, for the log: "crabs: 9 more, about 14 to be had (worth 100%)".</summary>
+    public string MissionOutlookText(FishingSnapshot s)
+    {
+        var look = missions.Look(s);
+        if (look.Count == 0) return "no open missions";
+        return string.Join("; ", look.Select(o =>
+            $"{o.Mission.Text}: {o.Need} more, about {o.Catchable:0} to be had (counted at {o.Chance:0%})"));
     }
 
     private sealed record Decision(FishingAction Action, string Plan, uint? StalledTarget = null);
@@ -104,7 +134,7 @@ public sealed class StrategyEngine : IFishingStrategy
     /// <param name="keepStacks">Angler's Art Thaliak's Favor must leave: kept for Makeshift Bait when the plan needs it.</param>
     private Decision DecideFishing(FishingSnapshot s, out int keepStacks)
     {
-        var c = WithTrigger(s, EvalContext.From(s, st));
+        var c = WithTrigger(s, Context(s));
         keepStacks = 0;
 
         if (s.IdenticalCastActive)
@@ -429,7 +459,7 @@ public sealed class StrategyEngine : IFishingStrategy
 
     public HookDecision OnBite(FishingSnapshot s, Tug tug, float secondsSinceCast, uint castBaitOrMoochFish, float spread = 0)
     {
-        var c = EvalContext.From(s, st);
+        var c = Context(s);
         var cast = FishingIds.Norm(castBaitOrMoochFish);
         var plan = s.IdenticalCastActive ? null : PlanFor(s, c, cast);
         return hooks.Decide(s, c, tug, secondsSinceCast, cast, plan, spread);
@@ -443,7 +473,7 @@ public sealed class StrategyEngine : IFishingStrategy
         if (s.Spectral && !castInSpectral) return true;
 
         // 6. Chasing a specific fish: leave once its bite window has passed.
-        var c = EvalContext.From(s, st);
+        var c = Context(s);
         var bait = FishingIds.Norm(castBaitOrMoochFish);
         var wanted = new List<FishInfo>();
         if (s.Goal == Goal.MissingFish)
