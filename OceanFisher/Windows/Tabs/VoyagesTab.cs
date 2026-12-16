@@ -22,12 +22,13 @@ internal sealed class VoyagesTab
             _ => "Points",
         };
         ImGui.TextDisabled($"Goal: {goal}. The highlighted voyage is the one Auto-join (and Start) would take.");
+        ImGui.TextDisabled("Uncaught: fish of these stops missing from your log, at any time of day. Available: those this voyage can catch (its times of day, your baits).");
         ImGui.Spacing();
 
         var options = plugin.Scheduler.Options(12);
         const ImGuiTableFlags flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.SizingStretchProp
                                       | ImGuiTableFlags.ScrollY;
-        using var table = ImRaii.Table("##voyages", 7, flags, new Vector2(0, -1));
+        using var table = ImRaii.Table("##voyages", 8, flags, new Vector2(0, -1));
         if (!table) return;
         ImGui.TableSetupScrollFreeze(0, 1);
         ImGui.TableSetupColumn("Boarding", ImGuiTableColumnFlags.WidthFixed, 110f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale);
@@ -36,6 +37,7 @@ internal sealed class VoyagesTab
         ImGui.TableSetupColumn("Stops", ImGuiTableColumnFlags.WidthStretch, 1.6f);
         ImGui.TableSetupColumn("Blue fish", ImGuiTableColumnFlags.WidthStretch, 1f);
         ImGui.TableSetupColumn("Uncaught", ImGuiTableColumnFlags.WidthFixed, 70f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale);
+        ImGui.TableSetupColumn("Available", ImGuiTableColumnFlags.WidthFixed, 70f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale);
         ImGui.TableSetupColumn("Score", ImGuiTableColumnFlags.WidthFixed, 70f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale);
         ImGui.TableHeadersRow();
 
@@ -56,6 +58,10 @@ internal sealed class VoyagesTab
             ImGui.TableNextColumn();
             Text(v.Route.Name, dim);
             if (o.Note != null) ImGui.TextColored(Theme.Warning, o.Note);
+            else if (o.Fallback == Core.Pure.Goal.Points)
+                ImGui.TextColored(Theme.TextDim, o.Best is { } best
+                    ? $"No missing fish: best so far {best:N0} (the lowest is picked)"
+                    : "No missing fish: no score recorded yet (picked first)");
             else if (o.Fallback is { } fb) ImGui.TextColored(Theme.TextDim, $"No missing fish: scored for {Core.Pure.GoalFallback.Name(fb)}");
 
             ImGui.TableNextColumn();
@@ -67,6 +73,11 @@ internal sealed class VoyagesTab
 
             ImGui.TableNextColumn();
             Text(o.Eligible ? o.Uncaught.ToString() : "-", dim);
+
+            ImGui.TableNextColumn();
+            if (!o.Eligible) Text("-", dim);
+            else if (o.Available > 0 && !dim) ImGui.TextColored(Theme.Success, o.Available.ToString());
+            else Text(o.Available.ToString(), dim);
 
             ImGui.TableNextColumn();
             Text(o.Eligible ? o.Score.ToString("N0") : "-", dim);

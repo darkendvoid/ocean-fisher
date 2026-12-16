@@ -1338,6 +1338,18 @@ public sealed unsafe class VoyageRunner : IDisposable
 
     // ----------------------------------------------------------------------------------------------------- results
 
+    /// <summary>Keeps the route's best voyage total (the voyage picker's points fallback goes for the lowest one).</summary>
+    private void RecordBest(uint routeId, int total)
+    {
+        if (routeId == 0) return;
+        var had = config.RouteBestPoints.TryGetValue(routeId, out var best);
+        if (had && best >= total) return;
+        config.RouteBestPoints[routeId] = total;
+        config.Save();
+        var name = gameData.Route(routeId)?.Name ?? $"route {routeId}";
+        Info(had ? $"New best on {name}: {total:N0} points (was {best:N0})." : $"First score recorded on {name}: {total:N0} points.");
+    }
+
     private void TickResults(DateTime now)
     {
         UpdateStats();
@@ -1351,7 +1363,11 @@ public sealed unsafe class VoyageRunner : IDisposable
             {
                 resultsRead = shown;
                 DebugLog.Write("Results window: score {Score}, total {Total}, exp {Exp}", shown.Score, shown.Total, shown.Exp);
-                if (shown.Total > 0) Stats.Points = shown.Total;
+                if (shown.Total > 0)
+                {
+                    Stats.Points = shown.Total;
+                    RecordBest(ocean.RouteId, shown.Total);
+                }
                 if (shown.Exp > 0) Stats.Exp = shown.Exp;
             }
             // Leave the results up for a while so they can be read; it only has to close before the ship docks.

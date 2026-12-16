@@ -72,6 +72,21 @@ public static class RouteScorer
         return missing.Count;
     }
 
+    /// <summary>
+    /// Number of fish missing from the log at these stops' spots at any time of day, whatever the baits: what the
+    /// route has left, of which <see cref="MissingOn"/> is what this voyage can catch.
+    /// </summary>
+    public static int UncaughtOn(IEnumerable<StopInfo> stops, IFishData data, Func<uint, bool> isCaught)
+    {
+        var av = new Availability(data);
+        var missing = new HashSet<uint>();
+        foreach (var stop in stops)
+            foreach (var spot in new[] { stop.MainSpotId, stop.SpectralSpotId })
+                foreach (var f in av.AtSpot(spot))
+                    if (!isCaught(f.ItemId)) missing.Add(f.ItemId);
+        return missing.Count;
+    }
+
     /// <summary>Points of the best bait in the bag for this stop and current type over its duration; feeds <paramref name="stats"/>.</summary>
     private static double BestEv(IFishData data, Availability av, BaitEvaluator ev, Goal goal, StopInfo stop,
         bool spectral, Func<uint, bool> has, Func<uint, bool> isCaught, StrategySettings st, RouteBonusStats stats)

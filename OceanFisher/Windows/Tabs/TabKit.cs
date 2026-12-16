@@ -29,7 +29,14 @@ internal static class TabKit
         if (plugin.Runner.IsBusy) return plugin.Runner.Status;
         var scheduler = plugin.Scheduler;
         if (scheduler.NextPick is not { } next) return "No suitable voyage is open or coming up.";
-        var forWhat = scheduler.NextPickFallback is { } g ? $", for {Core.Pure.GoalFallback.Name(g)} (nothing missing)" : "";
+        var forWhat = scheduler.NextPickFallback switch
+        {
+            Core.Pure.Goal.Points => scheduler.NextPickBest is { } best
+                ? $", for points (nothing missing; lowest best, {best:N0})"
+                : ", for points (nothing missing; no score recorded yet)",
+            { } g => $", for {Core.Pure.GoalFallback.Name(g)} (nothing missing)",
+            _ => "",
+        };
         var line = $"Next: {next.Route.Name}, boarding {Local(next.BoardingStartUnix, "HH:mm")} ({Until(next.BoardingStartUnix)}){forWhat}";
         // Auto-join's own word (when it sets off, or what it's waiting for) goes on the next line.
         return plugin.Configuration.AutoJoin && scheduler.AutoDetail is { } detail ? line + "\n" + detail : line;

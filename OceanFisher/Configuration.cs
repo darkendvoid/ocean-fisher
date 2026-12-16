@@ -93,6 +93,12 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Points and yields observed in play, by fish item id.</summary>
     public Dictionary<uint, LearnedFishEntry> LearnedFish { get; set; } = new();
 
+    /// <summary>
+    /// The best voyage total (the results window's) by route id: with no missing fish available, the Missing goal's
+    /// points fallback takes the route with the lowest one, or one never recorded.
+    /// </summary>
+    public Dictionary<uint, int> RouteBestPoints { get; set; } = new();
+
     /// <summary>A key that changes when any setting the fishing strategy reads changes (the settings record itself compares by reference).</summary>
     public string StrategyKey()
         => $"{UseDoubleHook}{UseTripleHook}{UseIdenticalCast}{UseMakeshiftBait}{UsePrizeCatch}{UseChum}{UseThaliaksFavor}{UseCordials}{ChaseBlueFishInPointsMode}{FishForSpectralCurrent}|{TripleHookMinValue}|{DoubleHookMinValue}";
