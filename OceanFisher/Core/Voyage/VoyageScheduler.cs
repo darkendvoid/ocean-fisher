@@ -309,24 +309,24 @@ public sealed class VoyageScheduler
                 { } g => $" (no missing fish: for {GoalFallback.Name(g)})",
                 _ => "",
             };
-            AutoStatus = $"Next: {voyage.Route.Name} at {local:HH:mm}{forWhat}, leaving in {FormatWait(start - unix)}";
+            AutoStatus = $"Next: {voyage.Route.Label} at {local:HH:mm}{forWhat}, leaving in {FormatWait(start - unix)}";
             AutoDetail = $"Auto-join sets off in {FormatWait(start - unix)}.";
             return;
         }
         var blocked = CurrentBlocker;
         if (blocked != null)
         {
-            AutoStatus = $"Waiting to join {voyage.Route.Name}: {blocked}";
+            AutoStatus = $"Waiting to join {voyage.Route.Label}: {blocked}";
             AutoDetail = $"Auto-join is waiting: {blocked}.";
             return;
         }
         if (voyage.BoardingStartUnix == autoSlot && now < retryAt)
         {
-            AutoStatus = $"Trying {voyage.Route.Name} again in {FormatWait((long)Math.Ceiling((retryAt - now).TotalSeconds))}";
+            AutoStatus = $"Trying {voyage.Route.Label} again in {FormatWait((long)Math.Ceiling((retryAt - now).TotalSeconds))}";
             AutoDetail = AutoStatus + ".";
             return;
         }
-        AutoStatus = $"Joining {voyage.Route.Name}";
+        AutoStatus = $"Joining {voyage.Route.Label}";
         if (runner.Start(voyage, out var error))
         {
             if (autoSlot != voyage.BoardingStartUnix)
@@ -341,7 +341,7 @@ public sealed class VoyageScheduler
         {
             // Don't retry this slot every second (and log every time): the next one is tried.
             failedSlot = voyage.BoardingStartUnix;
-            activity.Add(LogLevel.Warning, $"Auto-join couldn't start {voyage.Route.Name}: {error}");
+            activity.Add(LogLevel.Warning, $"Auto-join couldn't start {voyage.Route.Label}: {error}");
             AutoStatus = error;
             AutoDetail = $"Auto-join couldn't start it: {error}";
             Refresh(unix);

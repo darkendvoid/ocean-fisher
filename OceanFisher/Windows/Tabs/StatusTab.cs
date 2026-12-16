@@ -113,7 +113,7 @@ internal sealed class StatusTab
     private static void DrawVoyageInfo(string title, Core.Pure.Voyage voyage)
     {
         Widgets.SectionHeader(title);
-        Widgets.KeyValue("Route", voyage.Route.Name);
+        Widgets.KeyValue("Route", voyage.Route.Label);
         Widgets.KeyValue("Line", voyage.Route.IndigoLine ? "Indigo" : "Second line");
         Widgets.KeyValue("Boarding", $"{TabKit.Local(voyage.BoardingStartUnix)} ({TabKit.Until(voyage.BoardingStartUnix)})");
         foreach (var stop in voyage.Route.Stops)

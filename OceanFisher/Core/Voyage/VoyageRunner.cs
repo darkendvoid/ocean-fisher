@@ -373,9 +373,9 @@ public sealed unsafe class VoyageRunner : IDisposable
         if (!CanStart(true, out error)) return false;
         mode = Mode.Full;
         Voyage = voyage;
-        BeginRun(voyage.Route.Name);
+        BeginRun(voyage.Route.Label);
         var local = DateTimeOffset.FromUnixTimeSeconds(voyage.BoardingStartUnix).ToLocalTime();
-        Info($"Starting {voyage.Route.Name} ({(voyage.Route.IndigoLine ? "Indigo line" : "second line")}), boarding at {local:HH:mm}.");
+        Info($"Starting {voyage.Route.Label} ({(voyage.Route.IndigoLine ? "Indigo line" : "second line")}), boarding at {local:HH:mm}.");
         if (ocean.Aboard)
         {
             Info("Already aboard: going straight to fishing.");
@@ -1363,7 +1363,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         if (had && best >= total) return;
         config.RouteBestPoints[routeId] = total;
         config.Save();
-        var name = gameData.Route(routeId)?.Name ?? $"route {routeId}";
+        var name = gameData.Route(routeId)?.Label ?? $"route {routeId}";
         Info(had ? $"New best on {name}: {total:N0} points (was {best:N0})." : $"First score recorded on {name}: {total:N0} points.");
     }
 

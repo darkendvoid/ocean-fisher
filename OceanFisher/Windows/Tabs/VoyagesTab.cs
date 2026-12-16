@@ -56,7 +56,7 @@ internal sealed class VoyagesTab
             Text(v.Route.IndigoLine ? "Indigo" : "Second", dim);
 
             ImGui.TableNextColumn();
-            Text(v.Route.Name, dim);
+            Text(v.Route.Label, dim);
             if (o.Note != null) ImGui.TextColored(Theme.Warning, o.Note);
             else if (o.Fallback == Core.Pure.Goal.Points)
                 ImGui.TextColored(Theme.TextDim, o.Best is { } best

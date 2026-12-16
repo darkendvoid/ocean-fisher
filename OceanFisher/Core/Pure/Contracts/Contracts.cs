@@ -64,7 +64,14 @@ public sealed record BaitPool(uint FishingSpotId, uint BaitId, IReadOnlyDictiona
 /// <summary>One stop of a route.</summary>
 public sealed record StopInfo(int Index, uint IkdSpotId, uint MainSpotId, uint SpectralSpotId, TimeOfDay Time, string Name);
 
-public sealed record RouteInfo(uint Id, string Name, bool IndigoLine, IReadOnlyList<StopInfo> Stops, uint PrerequisiteQuest);
+public sealed record RouteInfo(uint Id, string Name, bool IndigoLine, IReadOnlyList<StopInfo> Stops, uint PrerequisiteQuest)
+{
+    /// <summary>
+    /// The name with the time of day at the destination: two routes can share a name ("Bloodbrine Sea" at day and at
+    /// sunset), and each keeps its own best score.
+    /// </summary>
+    public string Label => Stops.Count == 0 ? Name : $"{Name} ({Stops[^1].Time.ToString().ToLowerInvariant()})";
+}
 
 public sealed record Voyage(long BoardingStartUnix, RouteInfo Route)
 {
