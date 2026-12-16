@@ -74,6 +74,16 @@ internal sealed class HookAdvisor
             if (stone != null)
                 return new HookDecision(HookKind.Hook,
                     $"Hook: {stone.Catch.Name} is the next step of the plan ({plan.Text})", stone.Catch.ItemId);
+            // Unless the bite is worth more than the intuition loses while it is landed: a missing fish, or one a
+            // mission still needs (08:00 voyage of 2026-12-16: 6 fugu let go for Ginkgo Fin with the third mission 7 short).
+            // Only the fish it can be (tug and bite window), never the target: with no such fish its worth is unknown.
+            var could = cand.Where(x => x.Fish.ItemId != plan.Target.ItemId && CouldBe(x.Fish, tug, t, castBait, slack)).ToArray();
+            var p = could.Sum(x => x.P);
+            var worth = p <= 0 ? 0 : could.Sum(x => x.P * ev.Value(c, x.Fish, 1)) / p;
+            var cost = ev.Evaluate(c, castBait).EvPerSec * IntuitionLandingSeconds;
+            if (worth > cost)
+                return new HookDecision(HookKind.Hook,
+                    $"Hook: {(could.Length == 1 ? could[0].Fish.Name : Name())} can't be {plan.Target.Name} but is worth about {worth:0}, more than the {cost:0} the intuition loses while it is landed", likely);
             return new HookDecision(HookKind.LetGo,
                 $"Let go: {Name()} can't be {plan.Target.Name} ({TabTug(tug)} at {t:0} s) and intuition is running", likely);
         }
@@ -120,6 +130,9 @@ internal sealed class HookAdvisor
             : $"Hook: {Name()}";
         return new HookDecision(HookKind.Hook, why, likely);
     }
+
+    /// <summary>Seconds of an intuition a bite costs when landed rather than let go (about 8 s to land, 2 s to let go and recast).</summary>
+    public const double IntuitionLandingSeconds = 6;
 
     /// <summary>GP left after a Triple Hook on a requirement fish, for the chase that follows (Mooch II, Surface Slap).</summary>
     private const int KeepForChaseGp = FishingIds.SurfaceSlapGp;

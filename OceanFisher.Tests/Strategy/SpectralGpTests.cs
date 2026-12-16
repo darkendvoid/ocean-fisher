@@ -140,11 +140,11 @@ public class IdenticalCastRestorableGpTests
 /// <summary>Chum's effect on the bite time is known within a range: a bite under it is matched against the whole range.</summary>
 public class ChumRangeTests
 {
-    private static Snap LittleLeviathanIntuition() => new()
+    private static Snap LittleLeviathanIntuition() => new Snap
     {
-        Goal = Goal.MissingFish, Main = 239, Spectral = 240, Time = TimeOfDay.Day, CurrentBait = Kit.Plump,
+        Main = 239, Spectral = 240, Time = TimeOfDay.Day, CurrentBait = Kit.Plump,
         Intuition = true, IntuitionLeft = 44, EarnedBy = new() { [Kit.Id("Gladius")] = 1 }, ChumActive = false,
-    };
+    }.MissingOnly("Little Leviathan");
 
     [Fact]
     public void A_ferocious_bite_under_chum_that_may_be_the_target_is_hooked()

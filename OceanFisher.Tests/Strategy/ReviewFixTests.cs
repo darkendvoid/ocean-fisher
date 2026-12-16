@@ -336,11 +336,11 @@ public class ReviewFixTests
         Assert.Contains("Mizuhiki", mizuhiki.Why);
     }
 
-    private static Snap ShootingStarIntuition() => new()
+    private static Snap ShootingStarIntuition() => new Snap
     {
-        Goal = Goal.MissingFish, Main = 243, Spectral = 244, Time = TimeOfDay.Day, CurrentBait = Kit.Ragworm,
+        Main = 243, Spectral = 244, Time = TimeOfDay.Day, CurrentBait = Kit.Ragworm,
         Intuition = true, IntuitionLeft = 50, EarnedBy = new() { [Kit.Id("Elder Dinichthys")] = 1 },
-    };
+    }.MissingOnly("Shooting Star");
 
     [Fact]
     public void Intuition_lets_go_of_bites_that_cant_be_the_target()
@@ -352,6 +352,11 @@ public class ReviewFixTests
         Assert.Equal(HookKind.LetGo, engine.OnBite(snap.Build(), Tug.Weak, 8f, Kit.Ragworm).Kind);
         Assert.Equal(HookKind.LetGo, engine.OnBite(snap.Build(), Tug.Ferocious, 6f, Kit.Ragworm).Kind);
         Assert.NotEqual(HookKind.LetGo, engine.OnBite(snap.Build(), Tug.Ferocious, 23f, Kit.Ragworm).Kind);
+        // But a bite that may be a fish missing from the log is worth more than the seconds it costs the chase.
+        var alsoMissing = ShootingStarIntuition();
+        alsoMissing.Logged.Remove(Kit.Id("Floefish"));
+        alsoMissing.Logged.Remove(Kit.Id("Tossed Dagger"));
+        Assert.Equal(HookKind.Hook, engine.OnBite(alsoMissing.Build(), Tug.Weak, 8f, Kit.Ragworm).Kind);
     }
 
     [Fact]

@@ -100,6 +100,37 @@ public class MissionLookAheadTests
         Assert.Equal(none, BaitOf(Kit.Engine().NextAction(LastStop(60, Crabs(4), Done(2), Done(3)))));
     }
 
+    private static Snap GinkgoChase(params Mission[] missions)
+    {
+        // Outer Rothlyt Sound by day, Ginkgo Fin's intuition (3 Rothlyt Kelp) up, Ragworm cast under Chum.
+        var s = new Snap
+        {
+            Main = 250, Spectral = 251, Time = TimeOfDay.Day, Weather = 4, ZoneLeft = 300, SpectralDone = true,
+            Intuition = true, IntuitionLeft = 40, EarnedBy = new() { [Kit.Id("Rothlyt Kelp")] = 3 },
+            CurrentBait = Kit.Ragworm, ChumActive = true,
+        };
+        s.Missions.AddRange(missions);
+        return s;
+    }
+
+    private static Mission Fugu(int progress) =>
+        new(1, "Catch fugu", MissionKind.Category, Tug.Unknown, 0, new uint[] { 20 }, 13, progress);
+
+    [Fact]
+    public void A_fish_the_last_mission_needs_is_kept_during_an_intuition_it_cannot_be_for()
+    {
+        // 08:00 voyage of 2026-12-16: Crow Puffer (fugu, ! at 3-6 s) let go 4 times while Ginkgo Fin (!!!) was chased,
+        // with the third mission 7 fugu short.
+        var with = Kit.Engine().OnBite(GinkgoChase(Fugu(6), Done(2), Done(3)).Build(), Tug.Weak, 4f, Kit.Ragworm);
+        Assert.Equal(HookKind.Hook, with.Kind);
+        Assert.Contains("can't be Ginkgo Fin but is worth", with.Why);
+        // No mission for it (or one already done): let go as before.
+        Assert.Equal(HookKind.LetGo, Kit.Engine().OnBite(GinkgoChase().Build(), Tug.Weak, 4f, Kit.Ragworm).Kind);
+        Assert.Equal(HookKind.LetGo, Kit.Engine().OnBite(GinkgoChase(Fugu(13), Done(2), Done(3)).Build(), Tug.Weak, 4f, Kit.Ragworm).Kind);
+        // A fish no mission wants is still let go with the mission open (Living Lantern, !!).
+        Assert.Equal(HookKind.LetGo, Kit.Engine().OnBite(GinkgoChase(Fugu(6), Done(2), Done(3)).Build(), Tug.Strong, 9f, Kit.Ragworm).Kind);
+    }
+
     private static uint BaitOf(FishingAction a) => a switch
     {
         ChangeBait c => c.BaitId,

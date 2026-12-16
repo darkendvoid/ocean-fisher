@@ -133,9 +133,7 @@ public sealed unsafe class DesynthRun : IStepRun
                 if (inv != null && inv->GetEmptySlotsInBag() == 0)
                 {
                     bagsFull = true;
-                    var text = "The bags are full: stopped desynthesizing (make room and run it again).";
-                    log(LogLevel.Warning, text);
-                    return Finish(text);
+                    return Finish(null);
                 }
                 current = item.Value;
                 var name = gameData.ItemName(current);
@@ -276,6 +274,13 @@ public sealed unsafe class DesynthRun : IStepRun
         => gameData.FishOf(itemId) is { } fish && !fish.Legendary && fish.Desynth > 0 && !fish.Untradable && !keep.Contains(itemId) && !skipped.Contains(itemId);
 
     /// <summary>The item id of the first desynthesizable fish in the bags, or null.</summary>
+    /// <summary>Empty slots in the four bags, or -1 when the inventory can't be read.</summary>
+    public static int FreeBagSlots()
+    {
+        var inv = InventoryManager.Instance();
+        return inv == null ? -1 : (int)inv->GetEmptySlotsInBag();
+    }
+
     private uint? NextItem()
     {
         var inventory = InventoryManager.Instance();
@@ -339,8 +344,9 @@ public sealed unsafe class DesynthRun : IStepRun
         done = true;
         var kinds = counts.Count;
         Message = total == 0
-            ? "No fish to desynthesize."
-            : $"Desynthesized {total} fish ({kinds} kinds){(skipped.Count > 0 ? $", {skipped.Count} kinds skipped" : "")}.";
+            ? bagsFull ? "Didn't desynthesize: the bags are full (make room and run it again)." : "No fish to desynthesize."
+            : $"Desynthesized {total} fish ({kinds} kinds){(skipped.Count > 0 ? $", {skipped.Count} kinds skipped" : "")}." +
+              (bagsFull ? " The bags filled up, so it stopped there (make room and run it again)." : "");
         if (note != null) Message += " " + note;
         return skipped.Count > 0 || bagsFull ? StepOutcome.DoneWithWarning : StepOutcome.Done;
     }

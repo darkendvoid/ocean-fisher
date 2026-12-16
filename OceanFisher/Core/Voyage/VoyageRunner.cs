@@ -666,6 +666,8 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             case VoyagePhase.Repair:
+                if (DesynthRun.FreeBagSlots() is var free and >= 0 and < LowBagSlots)
+                    Warn($"Only {free} bag slots are free: a voyage's fish take about 30 to 40, and desynthesis needs room for what it gives. Make room before the voyage ends.");
                 if (!config.RepairGear) { Enter(VoyagePhase.BuyBait, now); return; }
                 Begin(new RepairRun(RepairPlanner.DefaultThreshold, MerchantId, "the bait merchant", RegisterRun.DryskthotaPosition,
                     ui, screens, vnavmesh, objects, data, Add), now);
@@ -1554,6 +1556,9 @@ public sealed unsafe class VoyageRunner : IDisposable
 
     private void Add(LogLevel level, string message) => activity.Add(level, message);
     private void Info(string message) => activity.Add(LogLevel.Info, message);
+    /// <summary>Free bag slots below which the voyage starts with a warning (2026-12-16 06:00: full bags, no desynthesis).</summary>
+    private const int LowBagSlots = 30;
+
     private void Warn(string message) => activity.Add(LogLevel.Warning, message);
 
     private static string FormatSeconds(long seconds)
