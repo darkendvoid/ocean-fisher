@@ -59,4 +59,14 @@ public static class BagPlanner
             .Take(short_)
             .ToList();
     }
+
+    /// <summary>The stacks to sell ashore so the desynthesis can start and keep going: the smallest, up to <see cref="AshoreFree"/> free slots.</summary>
+    public static IReadOnlyList<BagStack> AshorePlan(int free, IEnumerable<BagStack> sellable)
+        => ToSell(free, AshoreFree, sellable, new HashSet<uint>(), null);
+
+    /// <summary>Free slots wanted ashore: a desynthesis can give several items, and a stack desynthesized frees its slot as it goes.</summary>
+    public const int AshoreFree = 5;
+
+    /// <summary>Fewer free slots than this ashore and fish are sold first (the desynthesis needs a free slot for each result).</summary>
+    public const int AshoreLow = 3;
 }

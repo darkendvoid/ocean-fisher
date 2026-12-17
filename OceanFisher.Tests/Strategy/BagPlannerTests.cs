@@ -79,4 +79,19 @@ public class BagPlannerTests
         Assert.True(9 + plan.Count >= 10 + 1, $"wanted {wanted}, selling {plan.Count}");
         Assert.DoesNotContain(plan, s => s.ItemId == Id("Little Leviathan"));
     }
+
+    [Fact]
+    public void Ashore_full_bags_sell_the_smallest_stacks_up_to_room_for_the_desynthesis()
+    {
+        var sellable = new[]
+        {
+            Stack(0, "Ghost Shark", 12), Stack(1, "Heavenskey", 4), Stack(2, "Little Leviathan", 1),
+            Stack(3, "Sunfly", 2), Stack(4, "Lampfish", 1), Stack(5, "Gladius", 3), Stack(6, "Rosy Bream", 7),
+        };
+        var plan = BagPlanner.AshorePlan(0, sellable);
+        Assert.Equal(BagPlanner.AshoreFree, plan.Count);
+        Assert.DoesNotContain(plan, s => s.ItemId == Id("Ghost Shark") || s.ItemId == Id("Rosy Bream"));
+        Assert.Empty(BagPlanner.AshorePlan(BagPlanner.AshoreFree, sellable));
+        Assert.Equal(2, BagPlanner.AshorePlan(BagPlanner.AshoreFree - 2, sellable).Count);
+    }
 }

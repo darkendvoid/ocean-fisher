@@ -161,7 +161,8 @@ internal sealed class SettingsTab
         Toggle("Sell fish aboard when the bags run short", "The game won't cast with no free bag slot. Between stops, when the next stop could " +
                                                           "bring more new kinds of fish than there are free slots (or at once, when the bags are full), " +
                                                           "walk to the ship's Merchant & Mender and sell stacks the desynthesis would take anyway (never " +
-                                                          "legendary fish or those on the keep list), then go back to the railing.",
+                                                          "legendary fish or those on the keep list), then go back to the railing. Ashore, when the bags are too full for " +
+                                                          "the desynthesis, sell a few stacks to the bait merchant on the dock first.",
             C.SellFishForRoom, v => C.SellFishForRoom = v);
         var results = C.ResultsSeconds;
         if (Int("Show the results for (seconds)", ref results, 0, 60,

@@ -33,6 +33,7 @@ public enum VoyagePhase
     FishZone,
     Results,
     WaitAshore,
+    SellAshore,
     Desynth,
     RestoreGearset,
     HandBack,
@@ -139,6 +140,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private bool fromMerchant;
     private DateTime nextBagCheck;
     private IReadOnlyList<BagStack> pendingSale = Array.Empty<BagStack>();
+    private int ashoreSales;
     private bool positionedWarned;
     private string strategyKey = "";
     private readonly Dictionary<uint, int> individualCounts = new();
@@ -367,6 +369,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         VoyagePhase.SellFish => "Selling fish to make room",
         VoyagePhase.FishZone => "Fishing",
         VoyagePhase.WaitAshore => "Waiting ashore",
+        VoyagePhase.SellAshore => "Selling fish to make room for desynthesis",
         VoyagePhase.RestoreGearset => "Restoring gearset",
         VoyagePhase.HandBack => "Hand-back",
         _ => phase.ToString(),
@@ -446,6 +449,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         saleCheckedZone = fullBagsZone = zoneEndedFor = -1;
         fromMerchant = false;
         pendingSale = Array.Empty<BagStack>();
+        ashoreSales = 0;
         individualCounts.Clear();
         spectralCatches = 0;
         caught4Star = caught5Star = false;
@@ -640,9 +644,19 @@ public sealed unsafe class VoyageRunner : IDisposable
                 TickAshore(now);
                 break;
 
-            case VoyagePhase.Desynth:
-                if (RunEnded(now, fatal: false)) Enter(VoyagePhase.RestoreGearset, now);
+            case VoyagePhase.SellAshore:
+                if (RunEnded(now, fatal: false)) Enter(VoyagePhase.Desynth, now);
                 break;
+
+            case VoyagePhase.Desynth:
+            {
+                var desynth = run as DesynthRun;
+                if (!RunEnded(now, fatal: false)) break;
+                // It filled the bags on the way: sell a few more stacks and carry on (once).
+                if (desynth?.BagsFull == true && ashoreSales < 2 && StartAshoreSale(now)) break;
+                Enter(VoyagePhase.RestoreGearset, now);
+                break;
+            }
 
             case VoyagePhase.RestoreGearset:
                 if (RunEnded(now, fatal: false)) Enter(VoyagePhase.HandBack, now);
@@ -731,7 +745,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             case VoyagePhase.SellFish:
-                Begin(new FishSaleRun(pendingSale, condition, vnavmesh, objects, screens, data, gameData.ItemName, Add), now);
+                Begin(new FishSaleRun(pendingSale, FishSaleRun.Ship, condition, vnavmesh, objects, screens, data, gameData.ItemName, Add), now);
                 pendingSale = Array.Empty<BagStack>();
                 break;
 
@@ -767,8 +781,15 @@ public sealed unsafe class VoyageRunner : IDisposable
                 Plan = "";
                 break;
 
+            case VoyagePhase.SellAshore:
+                Begin(new FishSaleRun(pendingSale, DockMerchant, condition, vnavmesh, objects, screens, data, gameData.ItemName, Add), now);
+                pendingSale = Array.Empty<BagStack>();
+                break;
+
             case VoyagePhase.Desynth:
                 if (!config.DesynthAfterVoyage) { Enter(VoyagePhase.RestoreGearset, now); return; }
+                // The desynthesis needs a free slot for each result: with the bags (nearly) full, sell some fish first.
+                if (ashoreSales == 0 && DesynthRun.FreeBagSlots() is >= 0 and < BagPlanner.AshoreLow && StartAshoreSale(now)) return;
                 Begin(new DesynthRun(ui, condition, gameData, new HashSet<uint>(config.KeepItemIds), Add), now);
                 break;
 
@@ -1354,6 +1375,28 @@ public sealed unsafe class VoyageRunner : IDisposable
         if (castingOver) ZoneEnded();
         pendingSale = plan;
         Enter(VoyagePhase.SellFish, now);
+        return true;
+    }
+
+    /// <summary>The bait merchant on the Limsa dock, by Dryskthota, where a voyage comes ashore.</summary>
+    private static readonly MerchantSpot DockMerchant = new(MerchantId, "the bait merchant", RegisterRun.DryskthotaPosition, false);
+
+    /// <summary>
+    /// Ashore, with too few free slots for the desynthesis: sells the smallest stacks it would take to the dock's
+    /// merchant, then desynthesizes. False (nothing started) when it's off, not in Limsa, or there's nothing to sell.
+    /// </summary>
+    private bool StartAshoreSale(DateTime now)
+    {
+        if (!config.SellFishForRoom || clientState.TerritoryType != LimsaTerritory) return false;
+        var free = DesynthRun.FreeBagSlots();
+        if (free < 0 || free >= BagPlanner.AshoreFree) return false;
+        var keep = new HashSet<uint>(config.KeepItemIds);
+        var plan = BagPlanner.AshorePlan(free, FishSaleRun.Sellable(id => DesynthRun.WouldTake(gameData, keep, id)));
+        if (plan.Count == 0) return false;
+        ashoreSales++;
+        Info($"Only {free} bag slot{(free == 1 ? "" : "s")} free for the desynthesis: selling {plan.Count} stack{(plan.Count == 1 ? "" : "s")} of fish to the bait merchant first.");
+        pendingSale = plan;
+        Enter(VoyagePhase.SellAshore, now);
         return true;
     }
 

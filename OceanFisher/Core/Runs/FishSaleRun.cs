@@ -17,22 +17,25 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace OceanFisher.Core.Runs;
 
+/// <summary>A merchant to sell to: who, what to call them, where they stand, and whether it's aboard (no navmesh there).</summary>
+public sealed record MerchantSpot(uint NpcId, string Label, Vector3 Position, bool OnShip);
+
 /// <summary>
-/// Makes room in the bags aboard: puts the rod away, walks across the deck to the ship's Merchant &amp; Mender (straight
-/// there: the ship has no navmesh), opens their shop and sells the given stacks one by one through each item's
-/// right-click "Sell", then leaves the shop. Going back to the railing is the caller's (the voyage's positioning).
+/// Makes room in the bags by selling fish to a merchant: aboard, puts the rod away and walks across the deck to the
+/// ship's Merchant &amp; Mender (straight there: the ship has no navmesh); ashore, walks to the dock's merchant with
+/// vnavmesh. Opens their gil shop and sells the given stacks one by one through each item's right-click "Sell", then
+/// leaves the shop. Going back to the railing is the caller's (the voyage's positioning).
 /// A stack that has moved or won't sell is skipped; the run fails only when the merchant can't be reached or opened.
 /// </summary>
 public sealed unsafe class FishSaleRun : IStepRun
 {
-    /// <summary>The ship's Merchant &amp; Mender (ENpcBase), the same on both ships (territories 900 and 1163).</summary>
-    public const uint MerchantId = 1032822;
+    /// <summary>
+    /// The ship's Merchant &amp; Mender (ENpcBase 1032822), the same on both ships (territories 900 and 1163): the middle of
+    /// the deck, at the railing's height (planevent layout of both ships).
+    /// </summary>
+    public static readonly MerchantSpot Ship = new(1032822, "the ship's merchant", new Vector3(-0.01f, 6.71f, 0.55f), true);
 
-    /// <summary>Where the merchant stands: the middle of the deck, at the railing's height (planevent layout of both ships).</summary>
-    public static readonly Vector3 MerchantPosition = new(-0.01f, 6.71f, 0.55f);
-
-    /// <summary>The merchant's gil shop ("Purchase Items"): its name is the menu entry that opens it.</summary>
-    private const uint MerchantShopId = 263015;
+    private static readonly TimeSpan LandWalkTimeout = TimeSpan.FromMinutes(1);
 
     private const float InteractRange = 3.5f;
     private const float StandOff = 2.2f;
@@ -55,7 +58,10 @@ public sealed unsafe class FishSaleRun : IStepRun
     private readonly NpcScreens screens;
     private readonly Func<uint, string> itemName;
     private readonly Action<LogLevel, string> log;
-    private readonly string shopName;
+    private readonly MerchantSpot spot;
+    private readonly string label;
+    private readonly Walker walker;
+    private readonly HashSet<string> shopNames;
     private readonly HashSet<string> sellTexts;
 
     private Phase phase;
@@ -78,17 +84,20 @@ public sealed unsafe class FishSaleRun : IStepRun
     private bool done;
     private readonly List<string> skipped = new();
 
-    public FishSaleRun(IReadOnlyList<BagStack> stacks, ICondition condition, VnavmeshIpc vnavmesh, IObjectTable objects, NpcScreens screens,
+    public FishSaleRun(IReadOnlyList<BagStack> stacks, MerchantSpot spot, ICondition condition, VnavmeshIpc vnavmesh, IObjectTable objects, NpcScreens screens,
         IDataManager data, Func<uint, string> itemName, Action<LogLevel, string> log)
     {
         this.stacks = stacks;
+        this.spot = spot;
+        label = spot.Label.Length > 0 ? char.ToUpperInvariant(spot.Label[0]) + spot.Label[1..] : "The merchant";
+        walker = new Walker(vnavmesh, objects);
         this.condition = condition;
         this.vnavmesh = vnavmesh;
         this.objects = objects;
         this.screens = screens;
         this.itemName = itemName;
         this.log = log;
-        shopName = NpcScreens.Clean(data.GetExcelSheet<GilShop>().GetRowOrDefault(MerchantShopId)?.Name.ExtractText() ?? "");
+        shopNames = ShopNames(data, spot.NpcId);
         // The item menu's "Sell" (two rows of the Addon sheet carry it, in the client's language).
         var addon = data.GetExcelSheet<Addon>();
         sellTexts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Sell" };
@@ -148,17 +157,26 @@ public sealed unsafe class FishSaleRun : IStepRun
             case Phase.Walk:
             {
                 var npc = Merchant(me.Position);
-                if (npc == null) return now - phaseSince > TimeSpan.FromSeconds(3) ? Fail(now, "The ship's merchant isn't on deck.") : StepOutcome.Running;
-                var distance = Vector3.Distance(me.Position, npc.Position);
-                Status = $"Walking to the ship's merchant ({distance:0} y)";
-                if (distance <= InteractRange)
+                if (npc != null && Vector3.Distance(me.Position, npc.Position) <= InteractRange)
                 {
                     vnavmesh.StopMoving();
                     Enter(Phase.Talk, now);
                     Wait(now, 300);
                     return StepOutcome.Running;
                 }
-                if (now - phaseSince > WalkTimeout) return Fail(now, "Couldn't walk to the ship's merchant in time.");
+                if (!spot.OnShip)
+                {
+                    // Ashore there is a navmesh: walk to them (to where they stand until they load in).
+                    var result = walker.Tick(now, npc?.Position ?? spot.Position, InteractRange - 1f, LandWalkTimeout, spot.Label);
+                    if (result == WalkResult.Failed) return Fail(now, walker.Message ?? $"Couldn't walk to {spot.Label}.");
+                    if (result == WalkResult.Arrived && npc == null) return Fail(now, $"{label} isn't where the game data puts them.");
+                    Status = walker.Status.Length > 0 ? walker.Status : $"Walking to {spot.Label}";
+                    return StepOutcome.Running;
+                }
+                if (npc == null) return now - phaseSince > TimeSpan.FromSeconds(3) ? Fail(now, $"{label} isn't on deck.") : StepOutcome.Running;
+                var distance = Vector3.Distance(me.Position, npc.Position);
+                Status = $"Walking to {spot.Label} ({distance:0} y)";
+                if (now - phaseSince > WalkTimeout) return Fail(now, $"Couldn't walk to {spot.Label} in time.");
                 if (Vector3.Distance(me.Position, lastPosition) > 0.05f)
                 {
                     lastPosition = me.Position;
@@ -166,13 +184,13 @@ public sealed unsafe class FishSaleRun : IStepRun
                 }
                 if (!walkIssued || (now - lastMoved > StuckAfter && !vnavmesh.PathIsRunning))
                 {
-                    if (walkIssues >= 3) return Fail(now, "The walk to the ship's merchant got nowhere.");
+                    if (walkIssues >= 3) return Fail(now, $"The walk to {spot.Label} got nowhere.");
                     // Straight across the deck, stopping a little short of them, on our side.
                     var away = me.Position - npc.Position;
                     away.Y = 0;
                     var target = away.LengthSquared() < 0.01f ? npc.Position : npc.Position + Vector3.Normalize(away) * StandOff;
                     target.Y = npc.Position.Y;
-                    if (!vnavmesh.MoveTo([target])) return Fail(now, "vnavmesh didn't take the walk to the ship's merchant.");
+                    if (!vnavmesh.MoveTo([target])) return Fail(now, $"vnavmesh didn't take the walk to {spot.Label}.");
                     walkIssued = true;
                     walkIssues++;
                     lastMoved = now;
@@ -190,21 +208,21 @@ public sealed unsafe class FishSaleRun : IStepRun
                     item = ItemStep.Idle;
                     return StepOutcome.Running;
                 }
-                Status = "Talking to the ship's merchant";
-                if (now - phaseSince > OpenTimeout) return Fail(now, "The ship's merchant's shop didn't open.");
+                Status = $"Talking to {spot.Label}";
+                if (now - phaseSince > OpenTimeout) return Fail(now, $"{label}'s shop didn't open.");
                 if (screens.AdvanceTalk(now)) return StepOutcome.Running;
                 if (screens.Menu() is { } menu)
                 {
                     var pick = PickShop(menu.Entries);
-                    if (pick < 0) return Fail(now, $"The ship's merchant's menu has no shop (it offers: {string.Join(" | ", menu.Entries)}).");
+                    if (pick < 0) return Fail(now, $"{label}'s menu has no shop (it offers: {string.Join(" | ", menu.Entries)}).");
                     GameUi.Fire(menu.Addon.Value, pick);
                     Wait(now, 700);
                     return StepOutcome.Running;
                 }
                 if (screens.InEvent) return StepOutcome.Running;
-                if (interactTries >= MaxInteractTries) return Fail(now, "The ship's merchant didn't answer.");
+                if (interactTries >= MaxInteractTries) return Fail(now, $"{label} didn't answer.");
                 var npc = Merchant(me.Position);
-                if (npc == null) return Fail(now, "The ship's merchant isn't on deck.");
+                if (npc == null) return Fail(now, $"{label} isn't here.");
                 if (Vector3.Distance(me.Position, npc.Position) > InteractRange + 1f)
                 {
                     walkIssued = false;
@@ -222,7 +240,7 @@ public sealed unsafe class FishSaleRun : IStepRun
 
             default: // Leave
             {
-                Status = "Leaving the ship's merchant";
+                Status = $"Leaving {spot.Label}";
                 if (screens.Leave(now) != null && now - phaseSince < LeaveLimit) return StepOutcome.Running;
                 if (sold > 0 || failMessage == null) log(LogLevel.Info, Summary());
                 if (failMessage != null)
@@ -247,7 +265,7 @@ public sealed unsafe class FishSaleRun : IStepRun
         if (screens.Shop() == null && item == ItemStep.Idle)
         {
             // The shop closed under us (another player can't close it; a cutscene can): talk again, twice at most.
-            if (++reopens > 2) return Fail(now, "The ship's merchant's shop kept closing.");
+            if (++reopens > 2) return Fail(now, $"{label}'s shop kept closing.");
             interactTries = 0;
             Enter(Phase.Talk, now);
             return StepOutcome.Running;
@@ -308,11 +326,8 @@ public sealed unsafe class FishSaleRun : IStepRun
     /// <summary>The menu entry that opens the shop: the shop's name from the game data, or one that sounds like buying.</summary>
     private int PickShop(List<string> entries)
     {
-        if (shopName.Length > 0)
-        {
-            var exact = entries.FindIndex(e => string.Equals(NpcScreens.Clean(e), shopName, StringComparison.OrdinalIgnoreCase));
-            if (exact >= 0) return exact;
-        }
+        var exact = entries.FindIndex(e => shopNames.Contains(NpcScreens.Clean(e)));
+        if (exact >= 0) return exact;
         return entries.FindIndex(e => e.Contains("purchase", StringComparison.OrdinalIgnoreCase)
                                       || e.Contains("buy", StringComparison.OrdinalIgnoreCase)
                                       || e.Contains("shop", StringComparison.OrdinalIgnoreCase));
@@ -374,8 +389,35 @@ public sealed unsafe class FishSaleRun : IStepRun
 
     public void Stop() => vnavmesh.StopMoving();
 
+
+    /// <summary>The names of the NPC's gil shops (and the topics above them): the menu entries that open a shop.</summary>
+    private static HashSet<string> ShopNames(IDataManager data, uint npcId)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var shops = data.GetExcelSheet<GilShop>();
+        void Collect(Lumina.Excel.RowRef r, int depth)
+        {
+            if (r.RowId == 0 || depth > 2) return;
+            if (r.Is<GilShop>())
+            {
+                var name = NpcScreens.Clean(shops.GetRowOrDefault(r.RowId)?.Name.ExtractText() ?? "");
+                if (name.Length > 0) names.Add(name);
+            }
+            else if (r.TryGetValue<PreHandler>(out var pre)) Collect(pre.Target, depth + 1);
+            else if (r.TryGetValue<TopicSelect>(out var topic))
+            {
+                var name = NpcScreens.Clean(topic.Name.ExtractText());
+                if (name.Length > 0) names.Add(name);
+                foreach (var shop in topic.Shop) Collect(shop, depth + 1);
+            }
+        }
+        if (data.GetExcelSheet<ENpcBase>().TryGetRow(npcId, out var npc))
+            foreach (var r in npc.ENpcData) Collect(r, 0);
+        return names;
+    }
+
     private IGameObject? Merchant(Vector3 from)
-        => objects.Where(o => o.ObjectKind == ObjectKind.EventNpc && o.IsTargetable && o.BaseId == MerchantId)
+        => objects.Where(o => o.ObjectKind == ObjectKind.EventNpc && o.IsTargetable && o.BaseId == spot.NpcId)
             .OrderBy(o => Vector3.DistanceSquared(o.Position, from))
             .FirstOrDefault();
 
@@ -395,8 +437,8 @@ public sealed unsafe class FishSaleRun : IStepRun
     {
         var gil = NpcScreens.Gil() - gilBefore;
         return sold == 0
-            ? "Sold nothing to the ship's merchant."
-            : $"Sold {fishSold} fish ({sold} stack{(sold == 1 ? "" : "s")}) to the ship's merchant{(gil > 0 ? $" for {gil:N0} gil" : "")}: " +
+            ? $"Sold nothing to {spot.Label}."
+            : $"Sold {fishSold} fish ({sold} stack{(sold == 1 ? "" : "s")}) to {spot.Label}{(gil > 0 ? $" for {gil:N0} gil" : "")}: " +
               $"{DesynthRun.FreeBagSlots()} bag slots free.";
     }
 
@@ -429,6 +471,7 @@ public sealed unsafe class FishSaleRun : IStepRun
         nextAction = DateTime.MinValue;
         if (next == Phase.Walk)
         {
+            walker.Begin(now);
             lastMoved = now;
             lastPosition = objects.LocalPlayer?.Position ?? Vector3.Zero;
         }

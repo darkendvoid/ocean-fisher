@@ -97,6 +97,9 @@ public sealed unsafe class DesynthRun : IStepRun
     private bool skippedUnlock;
     private bool bagsFull;
 
+    /// <summary>It stopped because the bags had no free slot left for what a desynthesis gives.</summary>
+    public bool BagsFull => bagsFull;
+
     public StepOutcome Tick(DateTime now)
     {
         if (failed) return StepOutcome.Failed;
