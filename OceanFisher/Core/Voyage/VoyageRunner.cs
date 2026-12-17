@@ -1152,7 +1152,10 @@ public sealed unsafe class VoyageRunner : IDisposable
         UpdateStats();
         Status = ocean.Zone >= 0 ? $"Waiting for stop {ocean.Zone + 1} to start" : "Waiting for the next stop";
         if (CutsceneOrLoading()) return;
-        if (ocean.Fishing && executor.CanAct()) { Enter(VoyagePhase.FishZone, now); return; }
+        // Back from the ship's merchant in a stop's last seconds: that stop's fishing is over, so wait for the next one
+        // (00:00 voyage of 2026-12-17: it went back to fishing stop 2 for its last 8 s, announcing the goal again).
+        var stopDone = zoneEndedFor >= 0 && ocean.Zone == zoneEndedFor;
+        if (ocean.Fishing && !stopDone && executor.CanAct()) { Enter(VoyagePhase.FishZone, now); return; }
         if (now - phaseSince > TimeSpan.FromMinutes(10)) Abort("The voyage never reached the fishing stage.");
     }
 
