@@ -174,6 +174,8 @@ public sealed unsafe class VoyageRunner : IDisposable
     private static readonly TimeSpan ConfirmWindow = TimeSpan.FromSeconds(3);
     // A cordial sent to the game: the call's answer can't be trusted, the cordial count can (HQ ones are counted with the NQ id).
     private (uint Id, DateTime At, int Count, int Gp)? cordialSent;
+    // A cordial the count shows was used: logged once the GP it gave shows too (the count drops a moment before the GP).
+    private (int Before, int After, int Gp, DateTime At)? cordialUsed;
 
     private static string AbilityName(uint id) => Core.Game.FishingIds.AbilityName(id);
 
@@ -182,11 +184,16 @@ public sealed unsafe class VoyageRunner : IDisposable
 
     private void CheckCordial(FishingSnapshot snap, DateTime now)
     {
+        if (cordialUsed is { } used && (snap.Gp > used.Gp || now - used.At > ConfirmWindow))
+        {
+            DebugLog.Write("Used a cordial ({Before} -> {After} left, GP {GpBefore} -> {GpAfter})", used.Before, used.After, used.Gp, snap.Gp);
+            cordialUsed = null;
+        }
         if (cordialSent is not { } c) return;
         var count = CordialCount(snap, c.Id);
         if (count < c.Count)
         {
-            DebugLog.Write("Used a cordial ({Before} -> {After} left, GP {GpBefore} -> {GpAfter})", c.Count, count, c.Gp, snap.Gp);
+            cordialUsed = (c.Count, count, c.Gp, now);
             cordialSent = null;
         }
         else if (now - c.At > ConfirmWindow)
@@ -789,7 +796,9 @@ public sealed unsafe class VoyageRunner : IDisposable
             case VoyagePhase.Desynth:
                 if (!config.DesynthAfterVoyage) { Enter(VoyagePhase.RestoreGearset, now); return; }
                 // The desynthesis needs a free slot for each result: with the bags (nearly) full, sell some fish first.
-                if (ashoreSales == 0 && DesynthRun.FreeBagSlots() is >= 0 and < BagPlanner.AshoreLow && StartAshoreSale(now)) return;
+                var freeSlots = DesynthRun.FreeBagSlots();
+                if (ashoreSales == 0) DebugLog.Write("Bags: {Free} free before the desynthesis", freeSlots);
+                if (ashoreSales == 0 && freeSlots is >= 0 and < BagPlanner.AshoreLow && StartAshoreSale(now)) return;
                 Begin(new DesynthRun(ui, condition, gameData, new HashSet<uint>(config.KeepItemIds), Add), now);
                 break;
 
@@ -1362,7 +1371,12 @@ public sealed unsafe class VoyageRunner : IDisposable
 
         var inBags = FishSaleRun.InBags();
         var wanted = BagPlanner.SlotsWanted(fishData, coming, inBags);
-        if (free >= wanted) return false;
+        if (free >= wanted)
+        {
+            DebugLog.Write("Bags: {Free} free, {Wanted} wanted for stop {Stop}: no sale needed", free, wanted,
+                zoneAtEntry + (castingOver ? 2 : 1));
+            return false;
+        }
         var keep = new HashSet<uint>(config.KeepItemIds);
         var sellable = FishSaleRun.Sellable(id => DesynthRun.WouldTake(gameData, keep, id));
         var plan = BagPlanner.ToSell(free, wanted, sellable, BagPlanner.FishOf(fishData, coming), snap.LastCatch);
