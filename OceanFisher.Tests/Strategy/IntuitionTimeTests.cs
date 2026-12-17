@@ -1,0 +1,48 @@
+using OceanFisher.Core.Pure;
+using Xunit;
+
+namespace OceanFisher.Tests.Strategy;
+
+/// <summary>
+/// 04:00 voyage of 2026-12-17, Open Bloodbrine Sea's current: Seafaring Toad (Pill Bug, a !!! at 9 s or later) has a
+/// 15 s intuition. With too little of it left for the toad to bite, a cast for it and a let-go for it are wasted.
+/// </summary>
+public class IntuitionTimeTests
+{
+    private const uint PillBug = 2587;
+
+    private static Snap Toad(float left, int gp = 400) => new Snap
+    {
+        Main = 248, Spectral = 249, Time = TimeOfDay.Day, Goal = Goal.MissingFish, Gp = gp, MaxGp = 1032,
+        CurrentBait = Kit.Krill, Intuition = true, IntuitionLeft = left,
+        EarnedBy = new() { [Kit.Id("Beatific Vision")] = 5 }, Last = Kit.Id("Beatific Vision"),
+    }.Spectralize(150).With(PillBug, 20).MissingOnly("Seafaring Toad");
+
+    private static bool ForPillBug(FishingAction a) => a is ChangeBait { BaitId: PillBug };
+
+    [Fact]
+    public void Pill_bug_goes_on_while_the_toad_can_still_bite()
+    {
+        Assert.True(ForPillBug(Kit.Engine().NextAction(Toad(13).Build())));
+    }
+
+    [Fact]
+    public void No_cast_for_the_toad_once_its_earliest_bite_is_past_the_intuition()
+    {
+        // 6 s left: even under Chum the toad bites at 5.7 s at the earliest, plus a second to cast.
+        Assert.False(ForPillBug(Kit.Engine().NextAction(Toad(6).Build())));
+        Assert.False(ForPillBug(Kit.Engine().NextAction(Toad(2).Build())));
+    }
+
+    [Fact]
+    public void A_wrong_bite_is_let_go_only_while_a_recast_can_still_bring_the_toad()
+    {
+        var early = Toad(13);
+        early.CurrentBait = PillBug;
+        Assert.Equal(HookKind.LetGo, Kit.Engine().OnBite(early.Build(), Tug.Ferocious, 4, PillBug).Kind);
+        // 04:18:07: a Ticinepomis let go with about 3 s of the intuition left.
+        var late = Toad(3);
+        late.CurrentBait = PillBug;
+        Assert.NotEqual(HookKind.LetGo, Kit.Engine().OnBite(late.Build(), Tug.Ferocious, 4, PillBug).Kind);
+    }
+}

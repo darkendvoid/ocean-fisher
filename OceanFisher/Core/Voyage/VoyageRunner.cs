@@ -176,6 +176,8 @@ public sealed unsafe class VoyageRunner : IDisposable
     private (uint Id, DateTime At, int Count, int Gp)? cordialSent;
     // A cordial the count shows was used: logged once the GP it gave shows too (the count drops a moment before the GP).
     private (int Before, int After, int Gp, DateTime At)? cordialUsed;
+    // More than the GP that comes back on its own meanwhile (04:00 voyage of 2026-12-17 logged "GP 246 -> 254").
+    private const int CordialGpSeen = 100;
 
     private static string AbilityName(uint id) => Core.Game.FishingIds.AbilityName(id);
 
@@ -184,7 +186,7 @@ public sealed unsafe class VoyageRunner : IDisposable
 
     private void CheckCordial(FishingSnapshot snap, DateTime now)
     {
-        if (cordialUsed is { } used && (snap.Gp > used.Gp || now - used.At > ConfirmWindow))
+        if (cordialUsed is { } used && (snap.Gp >= used.Gp + CordialGpSeen || now - used.At > ConfirmWindow))
         {
             DebugLog.Write("Used a cordial ({Before} -> {After} left, GP {GpBefore} -> {GpAfter})", used.Before, used.After, used.Gp, snap.Gp);
             cordialUsed = null;

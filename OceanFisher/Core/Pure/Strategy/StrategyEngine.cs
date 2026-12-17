@@ -137,7 +137,8 @@ public sealed class StrategyEngine : IFishingStrategy
     /// <param name="keepStacks">Angler's Art Thaliak's Favor must leave: kept for Makeshift Bait when the plan needs it.</param>
     private Decision DecideFishing(FishingSnapshot s, out int keepStacks)
     {
-        var c = WithTrigger(s, Context(s));
+        // A fresh cast is chosen here: an intuition fish whose earliest bite no longer fits the intuition left is out.
+        var c = WithTrigger(s, Context(s).ForCast(s, s.ChumActive || GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp)));
         keepStacks = 0;
 
         if (s.IdenticalCastActive)

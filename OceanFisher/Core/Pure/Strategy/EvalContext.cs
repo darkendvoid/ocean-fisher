@@ -29,11 +29,14 @@ internal sealed record EvalContext(
     IReadOnlyDictionary<uint, int>? IntuitionEarnedBy = null,
     double TriggerValue = 0,
     IReadOnlyDictionary<uint, double>? MissionChances = null,
-    IReadOnlyDictionary<uint, double>? MissionCatchable = null)
+    IReadOnlyDictionary<uint, double>? MissionCatchable = null,
+    float IntuitionSecondsLeft = float.MaxValue,
+    bool ChumAhead = false)
 {
     /// <summary>Planning as if intuition were up for any fish (the chase being weighed would earn it).</summary>
     public EvalContext WithIntuition() =>
-        IntuitionActive && IntuitionEarnedBy == null ? this : this with { IntuitionActive = true, IntuitionEarnedBy = null };
+        IntuitionActive && IntuitionEarnedBy == null && IntuitionSecondsLeft == float.MaxValue ? this
+            : this with { IntuitionActive = true, IntuitionEarnedBy = null, IntuitionSecondsLeft = float.MaxValue };
 
     /// <summary>
     /// Whether the active intuition is for this fish: its requirement is what earned it. With no record of how it
@@ -41,7 +44,25 @@ internal sealed record EvalContext(
     /// </summary>
     public bool IntuitionFor(FishInfo f) =>
         IntuitionActive && (IntuitionEarnedBy is not { } earned ||
-                            f.Intuition.All(r => earned.GetValueOrDefault(r.ItemId) >= r.Count));
+                            f.Intuition.All(r => earned.GetValueOrDefault(r.ItemId) >= r.Count)) && BitesInTime(f);
+
+    /// <summary>
+    /// A fresh cast can still bring the fish while its intuition is up: its earliest bite (under Chum when it will be
+    /// used) plus a second to cast. Only judged for a cast about to be made (<see cref="ForCast"/>); a line already out
+    /// is judged by its own cast time. 04:00 voyage of 2026-12-17: Pill Bug was cast twice for Seafaring Toad (a !!! at
+    /// 9 s or later) with 6 and 2 s of its 15 s intuition left.
+    /// </summary>
+    private bool BitesInTime(FishInfo f)
+    {
+        if (IntuitionSecondsLeft == float.MaxValue) return true;
+        var earliest = f.Baits.Concat(f.Mooches).Select(o => (double)(o.Bite?.Min ?? 0)).DefaultIfEmpty(0).Min();
+        if (ChumAhead) earliest = FishingIds.ChumBite(earliest);
+        return IntuitionSecondsLeft >= earliest + 1;
+    }
+
+    /// <summary>For choosing a fresh cast: an intuition fish counts only while a cast now can still bring it in time.</summary>
+    public EvalContext ForCast(FishingSnapshot s, bool chumAhead) =>
+        s.IntuitionActive ? this with { IntuitionSecondsLeft = s.IntuitionSecondsLeft, ChumAhead = chumAhead } : this;
 
     public static EvalContext From(FishingSnapshot s, StrategySettings st) => new(
         s.Spectral ? s.Stop.SpectralSpotId : s.Stop.MainSpotId,

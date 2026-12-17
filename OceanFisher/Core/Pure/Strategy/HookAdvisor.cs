@@ -67,7 +67,12 @@ internal sealed class HookAdvisor
         // let go at once. Hooking it costs several seconds and lands a fish we don't want. Unless it can be the fish
         // a mooch chain to the target needs off this cast (Snapping Koban for Glass Dragon, Captain's Pen then
         // Cieldalaes Roosterfish for Akupara): that one is hooked, to be mooched.
-        if (s.IntuitionActive && plan is { Chase: true, Building: false } && !CouldBe(plan.Target, tug, t, castBait, slack))
+        // Only while a cast after the let-go can still bring the target in the intuition left: otherwise the bite is
+        // judged like any other (04:00 voyage of 2026-12-17: a Ticinepomis let go for Seafaring Toad, a !!! at 9 s or
+        // later, with 3 s of its intuition left).
+        if (s.IntuitionActive && plan is { Chase: true, Building: false } && !CouldBe(plan.Target, tug, t, castBait, slack) &&
+            TargetPlanner.IntuitionLasts(s with { IntuitionSecondsLeft = s.IntuitionSecondsLeft - LetGoSeconds }, plan.Path, null,
+                s.ChumActive || GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp)))
         {
             var stone = plan.Path.Steps.FirstOrDefault(x => x.BaitOrFishId == castBait &&
                                                              x.Catch.ItemId != plan.Target.ItemId && CouldBe(x.Catch, tug, t, castBait, slack));
@@ -133,6 +138,8 @@ internal sealed class HookAdvisor
 
     /// <summary>Seconds of an intuition a bite costs when landed rather than let go (about 8 s to land, 2 s to let go and recast).</summary>
     public const double IntuitionLandingSeconds = 6;
+    /// <summary>From a bite let go to the next line in the water (logs: about 2 s).</summary>
+    public const float LetGoSeconds = 2;
 
     /// <summary>GP left after a Triple Hook on a requirement fish, for the chase that follows (Mooch II, Surface Slap).</summary>
     private const int KeepForChaseGp = FishingIds.SurfaceSlapGp;
