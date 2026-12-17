@@ -158,6 +158,11 @@ internal sealed class SettingsTab
         Toggle("Desynthesize the catch", "After the voyage (including a voyage you boarded yourself and handed over with /ofish fish), desynthesize every " +
                                           "ocean fish in the bags except legendary ones and those on the keep list (needs desynthesis unlocked: Culinarian).",
             C.DesynthAfterVoyage, v => C.DesynthAfterVoyage = v);
+        Toggle("Sell fish aboard when the bags run short", "The game won't cast with no free bag slot. Between stops, when the next stop could " +
+                                                          "bring more new kinds of fish than there are free slots (or at once, when the bags are full), " +
+                                                          "walk to the ship's Merchant & Mender and sell stacks the desynthesis would take anyway (never " +
+                                                          "legendary fish or those on the keep list), then go back to the railing.",
+            C.SellFishForRoom, v => C.SellFishForRoom = v);
         var results = C.ResultsSeconds;
         if (Int("Show the results for (seconds)", ref results, 0, 60,
                 "How long the end-of-voyage results window stays up before Ocean Fisher closes it and carries on (0 closes it at once)."))

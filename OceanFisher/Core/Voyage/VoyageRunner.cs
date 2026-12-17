@@ -29,6 +29,7 @@ public enum VoyagePhase
     Aboard,
     PositionOnDeck,
     WaitForZone,
+    SellFish,
     FishZone,
     Results,
     WaitAshore,
@@ -131,6 +132,13 @@ public sealed unsafe class VoyageRunner : IDisposable
     private bool abortSkipAshore;
     private DateTime? castBlockedSince;
     private int repositions;
+    // Making room in the bags aboard (see MaybeSell).
+    private int saleCheckedZone = -1;
+    private int fullBagsZone = -1;
+    private int zoneEndedFor = -1;
+    private bool fromMerchant;
+    private DateTime nextBagCheck;
+    private IReadOnlyList<BagStack> pendingSale = Array.Empty<BagStack>();
     private bool positionedWarned;
     private string strategyKey = "";
     private readonly Dictionary<uint, int> individualCounts = new();
@@ -305,8 +313,8 @@ public sealed unsafe class VoyageRunner : IDisposable
         else if (CanPause)
         {
             Paused = true;
-            // A walk to the railing stops where it is; it starts again on Resume if still needed.
-            if (phase == VoyagePhase.PositionOnDeck)
+            // A walk to the railing (or to the ship's merchant) stops where it is; the railing walk starts again on Resume if still needed.
+            if (phase is VoyagePhase.PositionOnDeck or VoyagePhase.SellFish)
             {
                 try { run?.Stop(); } catch (Exception ex) { log.Warning(ex, "Stopping a step failed"); }
                 run = null;
@@ -341,7 +349,8 @@ public sealed unsafe class VoyageRunner : IDisposable
     public FishingSnapshot? Snapshot { get; private set; }
 
     /// <summary>On the ship, from boarding to the results window.</summary>
-    public bool OnDeck => phase is VoyagePhase.Aboard or VoyagePhase.PositionOnDeck or VoyagePhase.WaitForZone or VoyagePhase.FishZone or VoyagePhase.Results;
+    public bool OnDeck => phase is VoyagePhase.Aboard or VoyagePhase.PositionOnDeck or VoyagePhase.WaitForZone or VoyagePhase.SellFish
+        or VoyagePhase.FishZone or VoyagePhase.Results;
 
     /// <summary>The phase's name for the UI and IPC.</summary>
     public string PhaseName => phase switch
@@ -355,6 +364,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         VoyagePhase.WaitForPop => "Waiting for the voyage",
         VoyagePhase.PositionOnDeck => "Taking position",
         VoyagePhase.WaitForZone => "Waiting for the next stop",
+        VoyagePhase.SellFish => "Selling fish to make room",
         VoyagePhase.FishZone => "Fishing",
         VoyagePhase.WaitAshore => "Waiting ashore",
         VoyagePhase.RestoreGearset => "Restoring gearset",
@@ -433,6 +443,9 @@ public sealed unsafe class VoyageRunner : IDisposable
         Paused = false;
         castBlockedSince = null;
         repositions = 0;
+        saleCheckedZone = fullBagsZone = zoneEndedFor = -1;
+        fromMerchant = false;
+        pendingSale = Array.Empty<BagStack>();
         individualCounts.Clear();
         spectralCatches = 0;
         caught4Star = caught5Star = false;
@@ -611,6 +624,10 @@ public sealed unsafe class VoyageRunner : IDisposable
                 TickWaitForZone(now);
                 break;
 
+            case VoyagePhase.SellFish:
+                TickSell(now);
+                break;
+
             case VoyagePhase.FishZone:
                 TickFish(now);
                 break;
@@ -707,6 +724,15 @@ public sealed unsafe class VoyageRunner : IDisposable
                 positionTries = 0;
                 nextPositionAt = now;
                 Status = "Waiting to walk to the railing";
+                break;
+
+            case VoyagePhase.WaitForZone:
+                fromMerchant = false;
+                break;
+
+            case VoyagePhase.SellFish:
+                Begin(new FishSaleRun(pendingSale, condition, vnavmesh, objects, screens, data, gameData.ItemName, Add), now);
+                pendingSale = Array.Empty<BagStack>();
                 break;
 
             case VoyagePhase.FishZone:
@@ -1048,7 +1074,9 @@ public sealed unsafe class VoyageRunner : IDisposable
         if (run == null)
         {
             if (AtRail()) { Enter(VoyagePhase.WaitForZone, now); return; }
-            if (!ocean.Fishing)
+            // At the start of a voyage the deck is closed off until the fishing begins; between stops (back from the
+            // ship's merchant) it is open.
+            if (!ocean.Fishing && !fromMerchant)
             {
                 Status = "Waiting for the ship to set out before walking to the railing";
                 if (now - phaseSince > TimeSpan.FromMinutes(15)) Enter(VoyagePhase.WaitForZone, now);
@@ -1183,6 +1211,7 @@ public sealed unsafe class VoyageRunner : IDisposable
             Status = Plan;
         }
         if (!executor.CanAct()) return;
+        if (MaybeSell(snap, now)) return;
 
         switch (executor.Phase)
         {
@@ -1274,6 +1303,73 @@ public sealed unsafe class VoyageRunner : IDisposable
         }
     }
 
+    /// <summary>The game takes no cast in a stop's last 30 seconds.</summary>
+    private const float CastCutoffSeconds = 30f;
+
+    /// <summary>
+    /// Makes room in the bags when it runs short, by selling fish to the ship's merchant (see <see cref="BagPlanner"/>):
+    /// once a stop's casting is over (its last 30 s and the sail to the next) when the next stop could bring more new
+    /// kinds than there are free slots, and at once whenever the bags are full (no cast is possible then anyway).
+    /// True when it has gone to sell.
+    /// </summary>
+    private bool MaybeSell(FishingSnapshot snap, DateTime now)
+    {
+        if (!config.SellFishForRoom || executor.Phase is not (FishingPhase.Ready or FishingPhase.NotFishing)) return false;
+        if (now < nextBagCheck) return false;
+        nextBagCheck = now + TimeSpan.FromSeconds(1);
+        var free = DesynthRun.FreeBagSlots();
+        if (free < 0) return false;
+        var castingOver = snap.SecondsLeftInZone < CastCutoffSeconds;
+        var later = snap.LaterStops.Count > 0;
+        IReadOnlyList<StopInfo> coming;
+        string why;
+        if (free == 0 && fullBagsZone != zoneAtEntry && (!castingOver || later))
+        {
+            // Mid-stop this makes room for the rest of the stop; the check for the next stop still comes at its end.
+            fullBagsZone = zoneAtEntry;
+            if (castingOver) saleCheckedZone = zoneAtEntry;
+            coming = castingOver ? new[] { snap.LaterStops[0] } : new[] { snap.Stop };
+            why = "The bags are full, so the game won't cast";
+        }
+        else if (castingOver && later && saleCheckedZone != zoneAtEntry)
+        {
+            saleCheckedZone = zoneAtEntry;
+            coming = new[] { snap.LaterStops[0] };
+            why = $"Stop {zoneAtEntry + 2} could bring more new kinds of fish than the {free} free bag slots";
+        }
+        else return false;
+
+        var inBags = FishSaleRun.InBags();
+        var wanted = BagPlanner.SlotsWanted(fishData, coming, inBags);
+        if (free >= wanted) return false;
+        var keep = new HashSet<uint>(config.KeepItemIds);
+        var sellable = FishSaleRun.Sellable(id => DesynthRun.WouldTake(gameData, keep, id));
+        var plan = BagPlanner.ToSell(free, wanted, sellable, BagPlanner.FishOf(fishData, coming), snap.LastCatch);
+        if (plan.Count == 0)
+        {
+            Warn($"{why}, and there are no fish to sell to make room: make room in the bags.");
+            return false;
+        }
+        Info($"{why}: selling {plan.Count} stack{(plan.Count == 1 ? "" : "s")} of fish to the ship's merchant ({free} free, {wanted} wanted).");
+        if (castingOver) ZoneEnded();
+        pendingSale = plan;
+        Enter(VoyagePhase.SellFish, now);
+        return true;
+    }
+
+    /// <summary>Selling to the ship's merchant; then back to the railing (at once, even between stops).</summary>
+    private void TickSell(DateTime now)
+    {
+        if (!ocean.Aboard) { run?.Stop(); run = null; Enter(VoyagePhase.WaitAshore, now); return; }
+        if (ocean.Finished) { run?.Stop(); run = null; Enter(VoyagePhase.Results, now); return; }
+        if (CutsceneOrLoading()) return;
+        if (Paused) { run?.Stop(); run = null; }
+        if (!RunEnded(now, fatal: false)) return;
+        fromMerchant = true;
+        executor.Reset();
+        Enter(VoyagePhase.PositionOnDeck, now);
+    }
+
     /// <summary>Casting keeps being refused while we're away from the railing: go back to positioning (a few times per voyage).</summary>
     private void CastBlocked(DateTime now)
     {
@@ -1291,7 +1387,6 @@ public sealed unsafe class VoyageRunner : IDisposable
         }
         repositions++;
         Warn($"Can't cast away from the railing; walking back to it ({repositions}/{MaxRepositions}).");
-        ZoneEnded();
         Enter(VoyagePhase.PositionOnDeck, now);
     }
 
@@ -1307,6 +1402,9 @@ public sealed unsafe class VoyageRunner : IDisposable
 
     private void ZoneEnded()
     {
+        // Once per stop: a stop whose fishing ended early (sold fish in its last seconds) isn't ended again when the next begins.
+        if (zoneEndedFor == zoneAtEntry && zoneAtEntry >= 0) return;
+        zoneEndedFor = zoneAtEntry;
         UpdateStats();
         try { learner.OnZoneEnd(); }
         catch (Exception ex) { log.Warning(ex, "Learning from the zone failed"); }

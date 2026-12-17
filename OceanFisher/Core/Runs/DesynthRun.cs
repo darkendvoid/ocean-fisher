@@ -270,10 +270,12 @@ public sealed unsafe class DesynthRun : IStepRun
         return null;
     }
 
-    private bool Candidate(uint itemId)
-        => gameData.FishOf(itemId) is { } fish && !fish.Legendary && fish.Desynth > 0 && !fish.Untradable && !keep.Contains(itemId) && !skipped.Contains(itemId);
+    private bool Candidate(uint itemId) => WouldTake(gameData, keep, itemId) && !skipped.Contains(itemId);
 
-    /// <summary>The item id of the first desynthesizable fish in the bags, or null.</summary>
+    /// <summary>Whether the desynthesis takes this item: an ocean fish, not legendary, not untradable, not on the keep list.</summary>
+    public static bool WouldTake(LuminaGameData gameData, IReadOnlySet<uint> keep, uint itemId)
+        => gameData.FishOf(itemId) is { } fish && !fish.Legendary && fish.Desynth > 0 && !fish.Untradable && !keep.Contains(itemId);
+
     /// <summary>Empty slots in the four bags, or -1 when the inventory can't be read.</summary>
     public static int FreeBagSlots()
     {
@@ -281,6 +283,7 @@ public sealed unsafe class DesynthRun : IStepRun
         return inv == null ? -1 : (int)inv->GetEmptySlotsInBag();
     }
 
+    /// <summary>The item id of the first desynthesizable fish in the bags, or null.</summary>
     private uint? NextItem()
     {
         var inventory = InventoryManager.Instance();

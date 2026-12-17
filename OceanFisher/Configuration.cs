@@ -73,6 +73,9 @@ public sealed class Configuration : IPluginConfiguration
     // After the voyage
     public bool DesynthAfterVoyage { get; set; } = true;
 
+    /// <summary>Aboard, sell fish the desynthesis would take to the ship's merchant when the bags run short of room.</summary>
+    public bool SellFishForRoom { get; set; } = true;
+
     /// <summary>Item ids never desynthesized (legendary fish are always kept).</summary>
     public List<uint> KeepItemIds { get; set; } = new();
 
