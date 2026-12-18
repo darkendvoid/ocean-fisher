@@ -118,13 +118,11 @@ internal sealed class HookAdvisor
                 $"Let go: {Name()} can't be {plan.First.Catch.Name} ({TabTug(tug)} at {t:0} s); Prize Catch is kept for it", likely);
 
         var allCaught = cand.All(x => s.IsInFishLog(x.Fish.ItemId));
+        // A bite that can't be the target while its intuition can still bring it was judged above. Here the intuition
+        // is over or too short for another cast to bring the target: letting the bite go gains nothing (16:00 voyage of
+        // 2026-12-17: a Deep-sea Eel, which Stonescale's next intuition needed, let go with 6 s of a 15 s intuition left).
         if (s.Goal == Goal.MissingFish && allCaught && plan is { Chase: true } && plan.Target.Tug != tug)
-        {
-            if (s.IntuitionActive && s.IntuitionSecondsLeft < 10)
-                return new HookDecision(HookKind.LetGo,
-                    $"Let go: {Name()} is not {plan.Target.Name} and intuition has {s.IntuitionSecondsLeft:0} s left", likely);
             return new HookDecision(HookKind.Hook, $"Hook: {Name()} (already logged), free points", likely);
-        }
         if (s.Goal == Goal.MissingFish && !s.IsInFishLog(top.ItemId))
             return new HookDecision(HookKind.Hook, $"Hook: {Name()} is missing from the fish log", likely);
 

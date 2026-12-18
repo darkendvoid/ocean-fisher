@@ -61,8 +61,15 @@ internal sealed record EvalContext(
     }
 
     /// <summary>For choosing a fresh cast: an intuition fish counts only while a cast now can still bring it in time.</summary>
+    /// <remarks>A Chum still to be used takes its second before the cast (<see cref="FishingIds.ChumUseSeconds"/>).</remarks>
     public EvalContext ForCast(FishingSnapshot s, bool chumAhead) =>
-        s.IntuitionActive ? this with { IntuitionSecondsLeft = s.IntuitionSecondsLeft, ChumAhead = chumAhead } : this;
+        s.IntuitionActive
+            ? this with
+            {
+                IntuitionSecondsLeft = s.IntuitionSecondsLeft - (chumAhead && !s.ChumActive ? FishingIds.ChumUseSeconds : 0),
+                ChumAhead = chumAhead,
+            }
+            : this;
 
     public static EvalContext From(FishingSnapshot s, StrategySettings st) => new(
         s.Spectral ? s.Stop.SpectralSpotId : s.Stop.MainSpotId,

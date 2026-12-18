@@ -77,6 +77,7 @@ internal sealed class TargetPlanner
         var earliest = EarliestBite(p);
         if (chum && lineOut == null && !p.First.IsMooch)
         {
+            if (!s.ChumActive) left -= FishingIds.ChumUseSeconds;   // Chum is used first, then the cast
             if (p.Steps.Count == 1) earliest = FishingIds.ChumBite(earliest);
             else if (Availability.Option(p.First.Catch, p.First.BaitOrFishId)?.Bite?.Mid is { } mid) lead -= mid - FishingIds.ChumBite(mid);
         }

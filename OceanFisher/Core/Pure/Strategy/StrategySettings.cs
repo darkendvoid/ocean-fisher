@@ -85,6 +85,13 @@ internal static class FishingIds
     /// </summary>
     public const float ChumUnscaledSeconds = 1.5f;
 
+    /// <summary>
+    /// From using Chum to the line going out (155 Chum casts in the logs of 2026-12-15 to 18: median 1.0 s). An intuition's
+    /// time left is counted from the cast, so a cast that waits for Chum has this much less (02:00 voyage of 2026-12-18:
+    /// Chum used for Cieldalaes Geode with 9 s left, which a chummed bite at 7.9 s fits only without this second).
+    /// </summary>
+    public const float ChumUseSeconds = 1f;
+
     /// <summary>When a fish that usually bites <paramref name="usual"/> s after the cast bites under Chum.</summary>
     public static double ChumBite(double usual) =>
         usual <= ChumUnscaledSeconds ? usual : ChumUnscaledSeconds + (usual - ChumUnscaledSeconds) * ChumBiteFactor;
