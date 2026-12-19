@@ -205,6 +205,8 @@ public sealed class StrategyEngine : IFishingStrategy
     /// <summary>
     /// Before the stop's spectral current: a catch of the zone's trigger fish may start it (<see cref="SpectralTrigger"/>),
     /// so it is worth its chance of doing so times what the current adds over normal water for as long as it would run.
+    /// Missing goal with a missing fish in the current (<see cref="TargetPlanner.MissingInCurrent"/>): as much as a
+    /// missing fish, since the current is the only way to it.
     /// </summary>
     private EvalContext WithTrigger(FishingSnapshot s, EvalContext c)
     {
@@ -220,6 +222,8 @@ public sealed class StrategyEngine : IFishingStrategy
             CanTripleHook = st.UseTripleHook && s.UsableActions.Contains(FishingIds.TripleHook) && gp >= FishingIds.TripleHookGp,
             CanDoubleHook = st.UseDoubleHook && s.UsableActions.Contains(FishingIds.DoubleHook) && gp >= FishingIds.DoubleHookGp,
         };
+        if (targets.MissingInCurrent(s, spectral) is { } missing)
+            return c with { TriggerValue = BaitEvaluator.MissingValue, TriggerFor = missing };
         var inCurrent = BestRate(s, spectral);
         var normal = BestRate(s, c);
         var gain = Math.Max(0, inCurrent - normal) * duration;
@@ -433,7 +437,9 @@ public sealed class StrategyEngine : IFishingStrategy
         var hookTxt = yield > 1 ? $"{top.Points}×{yield}" : $"{top.Points}";
         var what = s.Goal == Goal.MissingFish && !s.IsInFishLog(top.ItemId) ? "most chance of a missing fish"
             : c.TriggerValue > 0 && SpectralTrigger.IsTrigger(top)
-                ? $"best for starting the spectral current ({top.Name} may start it: worth about {c.TriggerValue:0} more)"
+                ? c.TriggerFor is { } missingThere
+                    ? $"best for starting the spectral current ({top.Name} may start it; {missingThere.Name}, missing from the fish log, bites in it)"
+                    : $"best for starting the spectral current ({top.Name} may start it: worth about {c.TriggerValue:0} more)"
                 : s.Goal == Goal.Leveling ? "most catches and points/sec here" : "best points/sec here";
         var why = $"{FishingIds.BaitName(best.BaitId)}: {what} ({top.Name} {hookTxt}, {best.EvPerSec:0.0}/s)";
         var planText = $"{FishingIds.BaitName(best.BaitId)} → {top.Name}{(yield >= 3 ? " (TH)" : yield == 2 ? " (DH)" : "")}";

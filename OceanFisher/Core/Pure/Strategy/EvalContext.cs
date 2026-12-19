@@ -31,7 +31,8 @@ internal sealed record EvalContext(
     IReadOnlyDictionary<uint, double>? MissionChances = null,
     IReadOnlyDictionary<uint, double>? MissionCatchable = null,
     float IntuitionSecondsLeft = float.MaxValue,
-    bool ChumAhead = false)
+    bool ChumAhead = false,
+    FishInfo? TriggerFor = null)
 {
     /// <summary>Planning as if intuition were up for any fish (the chase being weighed would earn it).</summary>
     public EvalContext WithIntuition() =>

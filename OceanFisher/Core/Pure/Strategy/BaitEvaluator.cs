@@ -34,6 +34,8 @@ internal sealed class BaitEvaluator
     /// </summary>
     public const double IntuitionBiteChance = 0.1;
     public const double CastSeconds = 2.0;
+    /// <summary>Missing goal: a catch of a fish missing from the fish log outweighs any points.</summary>
+    public const double MissingValue = 10000;
     public const double HookSeconds = 4.0;
     public const double MultiHookSeconds = 5.0;
     public const double UnknownBiteSeconds = 12.0;
@@ -124,7 +126,7 @@ internal sealed class BaitEvaluator
     /// <summary>Value of one bite of this fish for the goal: points x yield plus the marginal value of the bonus multipliers it advances.</summary>
     public double Value(EvalContext c, FishInfo f, int yield)
     {
-        if (c.Goal == Goal.MissingFish && !c.IsInLog(f.ItemId)) return 10000;
+        if (c.Goal == Goal.MissingFish && !c.IsInLog(f.ItemId)) return MissingValue;
         var per = (double)f.Points + (c.Goal == Goal.Leveling ? st.LevelingValuePerFish : 0);
         var v = per * yield;
         if (c.UseBonuses) v += BonusPlanner.CatchBonus(data, c, f, yield);

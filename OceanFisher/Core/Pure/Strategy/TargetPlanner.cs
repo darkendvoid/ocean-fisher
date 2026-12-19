@@ -145,6 +145,22 @@ internal sealed class TargetPlanner
                PlanChase(s, c, true, banned, lineOut, longShot: true) ?? PlanChase(s, c, false, banned, lineOut);
     }
 
+    /// <summary>
+    /// Missing goal, normal water: a missing fish of this stop's current (it bites there at this time of day, and the bag
+    /// has what it takes). Starting the current is the only way to it, so the fish that may start it is worth as much as
+    /// a missing fish here (10:00 voyage of 2026-12-19: Coral Manta in the Southern Strait of Merlthor's current, while
+    /// the casts went to La Noscean Jelly for points).
+    /// </summary>
+    /// <param name="spectral">The context of the current (its spot, intuition not up).</param>
+    public FishInfo? MissingInCurrent(FishingSnapshot s, EvalContext spectral)
+    {
+        if (s.Goal != Goal.MissingFish) return null;
+        var active = spectral.WithIntuition();
+        return av.Available(spectral).Concat(av.IntuitionFish(spectral))
+            .Where(f => !s.IsInFishLog(f.ItemId))
+            .FirstOrDefault(f => paths.Find(s, f.NeedsIntuition ? active : spectral, f) != null);
+    }
+
     private BaitEval? BestEval(FishingSnapshot s, EvalContext c)
     {
         BaitEval? best = null;
