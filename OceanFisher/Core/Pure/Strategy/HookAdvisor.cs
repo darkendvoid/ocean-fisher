@@ -164,9 +164,13 @@ internal sealed class HookAdvisor
     {
         var top = cand[0].Fish;
         double Per(FishInfo f) => this.Per(s, f);
+        // Under Prize Catch every fish of this bite comes large-sized, worth double (a Triple Hook's three Charlatan
+        // Survivors at 16:02 of 2026-12-20 all came large). Later bites are not under it.
+        var large = s.PrizeCatchActive && s.Goal != Goal.Leveling ? 2 : 1;
+        double Now(FishInfo f) => Per(f) * large;
         // A bite's worth at the yield the hook would give: points, and the bonuses for the fish a multi hook works on.
         double Worth(FishInfo f, int yield) =>
-            Per(f) * yield + (Capable(f) && c.UseBonuses && s.Goal != Goal.Leveling ? BonusPlanner.CatchBonus(data, c, f, yield) : 0);
+            Now(f) * yield + (Capable(f) && c.UseBonuses && s.Goal != Goal.Leveling ? BonusPlanner.CatchBonus(data, c, f, yield) : 0);
         // GP that can't be put to a worthy multi hook before it is lost: spent on any multi hook.
         var spare = s.Goal == Goal.Leveling ? 0 : SpareGp(s, c, castBait, Per, Capable);
         // Triple Hook: 700 GP, high enough expected value.
@@ -174,19 +178,22 @@ internal sealed class HookAdvisor
         {
             int Y(FishInfo f) => Capable(f) && f.TripleHookYield > 1 ? f.TripleHookYield : 1;
             var exp = cand.Sum(x => x.P * Worth(x.Fish, Y(x.Fish)));
-            var bonus = exp - cand.Sum(x => x.P * Per(x.Fish) * Y(x.Fish));
+            var bonus = exp - cand.Sum(x => x.P * Now(x.Fish) * Y(x.Fish));
             var share = cand.Where(x => Capable(x.Fish) && x.Fish.TripleHookYield >= 3).Sum(x => x.P);
             var unknownShare = cand.Where(x => Capable(x.Fish) && !x.Fish.PointsKnown && x.Fish.TripleHookYield >= 3).Sum(x => x.P);
             var spend = spare >= FishingIds.TripleHookGp && top.TripleHookYield > top.DoubleHookYield;
-            if (s.Goal == Goal.Leveling ? share >= 0.5 : exp >= st.TripleHookMinValue || unknownShare >= 0.5 || spend)
+            // Not the 700 GP a far better bite later in the current would need (Identical Cast is there for this one).
+            var keep = !spend && !s.IdenticalCastActive && s.Goal != Goal.Leveling &&
+                       KeepForTripleHook(s, c, castBait, exp - cand.Sum(x => x.P * Worth(x.Fish, 1)), FishingIds.TripleHookGp, Per, Capable);
+            if (!keep && (s.Goal == Goal.Leveling ? share >= 0.5 : exp >= st.TripleHookMinValue || unknownShare >= 0.5 || spend))
                 return new HookDecision(HookKind.TripleHook,
                     s.Goal == Goal.Leveling
                         ? $"Triple Hook: {name} (x{top.TripleHookYield} catches for leveling)"
                         : exp >= st.TripleHookMinValue
-                            ? $"Triple Hook: {name} ({top.Points}x{top.TripleHookYield} = {top.Points * top.TripleHookYield}, expected {exp:0}{BonusNote(bonus)} >= {st.TripleHookMinValue})"
+                            ? $"Triple Hook: {name} ({top.Points * large}x{top.TripleHookYield} = {top.Points * large * top.TripleHookYield}{(large > 1 ? " large" : "")}, expected {exp:0}{BonusNote(bonus)} >= {st.TripleHookMinValue})"
                             : unknownShare >= 0.5
                                 ? $"Triple Hook: {name} (x{top.TripleHookYield}; points not known yet for {unknownShare:P0} of this bite, so it may be worth more than the estimate of {exp:0})"
-                                : $"Triple Hook: {name} ({top.Points}x{top.TripleHookYield}, expected {exp:0}{BonusNote(bonus)}; {SpareNote(s, spare)})",
+                                : $"Triple Hook: {name} ({top.Points * large}x{top.TripleHookYield}, expected {exp:0}{BonusNote(bonus)}; {SpareNote(s, spare)})",
                     likely);
         }
 
@@ -194,17 +201,17 @@ internal sealed class HookAdvisor
         {
             int Y(FishInfo f) => Capable(f) && f.DoubleHookYield > 1 ? f.DoubleHookYield : 1;
             var exp = cand.Sum(x => x.P * Worth(x.Fish, Y(x.Fish)));
-            var bonus = exp - cand.Sum(x => x.P * Per(x.Fish) * Y(x.Fish));
+            var bonus = exp - cand.Sum(x => x.P * Now(x.Fish) * Y(x.Fish));
             var share = cand.Where(x => Capable(x.Fish) && x.Fish.DoubleHookYield >= 2).Sum(x => x.P);
             var spend = spare >= FishingIds.DoubleHookGp;
             if (s.Goal == Goal.Leveling ? share >= 0.5 : exp >= st.DoubleHookMinValue || spend)
             {
                 // Spare GP already leaves the GP for the Triple Hooks to come.
-                if (spend || !KeepForTripleHook(s, c, castBait, exp - cand.Sum(x => x.P * Worth(x.Fish, 1)), Per, Capable))
+                if (spend || !KeepForTripleHook(s, c, castBait, exp - cand.Sum(x => x.P * Worth(x.Fish, 1)), FishingIds.DoubleHookGp, Per, Capable))
                     return new HookDecision(HookKind.DoubleHook,
                         exp >= st.DoubleHookMinValue || s.Goal == Goal.Leveling
-                            ? $"Double Hook: {name} ({top.Points}x{top.DoubleHookYield}, expected {exp:0}{BonusNote(bonus)})"
-                            : $"Double Hook: {name} ({top.Points}x{top.DoubleHookYield}, expected {exp:0}{BonusNote(bonus)}; {SpareNote(s, spare)})",
+                            ? $"Double Hook: {name} ({top.Points * large}x{top.DoubleHookYield}, expected {exp:0}{BonusNote(bonus)})"
+                            : $"Double Hook: {name} ({top.Points * large}x{top.DoubleHookYield}, expected {exp:0}{BonusNote(bonus)}; {SpareNote(s, spare)})",
                         likely);
             }
         }
@@ -266,20 +273,31 @@ internal sealed class HookAdvisor
     }
 
     /// <summary>
-    /// In a spectral current a Double Hook can spend the GP the next Triple Hook needs (e.g. 1000 GP: DH leaves 600).
-    /// Keep the 700 when the bait's pool holds Triple Hook worthy fish, time is left, and the expected Triple Hook is worth more
-    /// than this Double Hook.
+    /// In a spectral current a Double Hook (or a Triple Hook on a lesser fish) spends GP a far better multi hook may need later: a fish worth a Triple Hook
+    /// (points x yield over the minimum, such as Mopbeard 198 x 7) bites now and then. Keep the GP when what it is worth
+    /// to that bite over the rest of the current is more than this Double Hook's gain. The GP counts what regenerates
+    /// and what Thaliak's Favor (and a cordial) can put back: under 700 now can still be a Triple Hook later, and the 400
+    /// spent now can still leave a Double Hook for it.
+    /// <para>
+    /// 16:20 of 2026-12-20, Northern Strait of Merlthor's current: a Double Hook on Coccosteus (79) at 490 GP, then two
+    /// Mopbeards hooked single with 90 GP; in all our logs 14 such fish were hooked single in currents against 6 multi
+    /// hooked, nearly all of them just after GP went on Double Hooks or Prize Catch for lesser fish.
+    /// </para>
     /// </summary>
-    private bool KeepForTripleHook(FishingSnapshot s, EvalContext c, uint castBait, double dhGain,
+    /// <param name="gain">What the multi hook about to be used adds over a plain hook.</param>
+    /// <param name="cost">Its GP: a Double Hook's 400, or a Triple Hook's 700 on a lesser fish.</param>
+    private bool KeepForTripleHook(FishingSnapshot s, EvalContext c, uint castBait, double gain, int cost,
         Func<FishInfo, double> per, Func<FishInfo, bool> capable)
     {
         if (!st.UseTripleHook || !(s.Spectral || s.IdenticalCastActive) || !s.UsableActions.Contains(FishingIds.TripleHook)) return false;
-        // Thaliak's Favor (and a cordial, when allowed) can put back what the Double Hook takes (stop 2 of the One River
-        // voyage of 2026-12-13 kept 1032 GP with 10 Angler's Art).
-        if (s.Gp < FishingIds.TripleHookGp || s.Gp + GpPlanner.RestorableGp(s, st) - FishingIds.DoubleHookGp >= FishingIds.TripleHookGp) return false;
-        if (s.SecondsLeftInSpectral < 20) return false;
+        var left = s.SecondsLeftInSpectral - 5;
+        if (left < 15) return false;
+        // Thaliak's Favor (and a cordial, when allowed) put back what the Double Hook takes at once (stop 2 of the One
+        // River voyage of 2026-12-13 kept 1032 GP with 10 Angler's Art).
+        var restorable = GpPlanner.RestorableGp(s, st);
+        if (s.Gp + restorable - cost >= FishingIds.TripleHookGp) return false;
         var pool = ev.Distribute(c, castBait).Fish;
-        double share = 0, gain = 0;
+        double share = 0, thGain = 0, dhGainLater = 0;
         foreach (var x in pool)
         {
             var f = x.Fish;
@@ -287,14 +305,26 @@ internal sealed class HookAdvisor
             var worthy = s.Goal == Goal.Leveling ? f.TripleHookYield >= 3 : per(f) * f.TripleHookYield >= st.TripleHookMinValue;
             if (!worthy) continue;
             share += x.P;
-            gain += x.P * per(f) * (f.TripleHookYield - 1);
+            thGain += x.P * per(f) * (f.TripleHookYield - 1);
+            dhGainLater += x.P * per(f) * (Math.Max(1, f.DoubleHookYield) - 1);
         }
         if (share < 0.05) return false;
-        // Only one multi hook fits in the GP: compare this Double Hook with the Triple Hook the rest of the current
-        // is likely to offer (chance that a worthy fish bites in the casts left x its average gain).
+        thGain /= share;
+        dhGainLater /= share;
         var cycle = Math.Max(5.0, ev.Evaluate(c, castBait).AvgCycle);
-        var casts = Math.Max(1.0, (s.SecondsLeftInSpectral - 5) / cycle);
-        var chance = 1 - Math.Pow(1 - Math.Min(share, 0.95), casts);
-        return chance * (gain / share) > Math.Max(0, dhGain);
+        var miss = 1 - Math.Min(share, 0.95);
+        // Worth of holding gp for such a bite: the chance it comes once the GP for the hook is there, times its gain.
+        double Hold(double gp)
+        {
+            double Chance(int cost)
+            {
+                var wait = Math.Max(0, cost - gp) / FishingIds.GpRegenPerSecond;
+                var casts = (left - wait) / cycle;
+                return casts <= 0 ? 0 : 1 - Math.Pow(miss, casts);
+            }
+            return Math.Max(Chance(FishingIds.TripleHookGp) * thGain, Chance(FishingIds.DoubleHookGp) * dhGainLater);
+        }
+        var gpNow = s.Gp + restorable;
+        return Hold(gpNow) - Hold(gpNow - cost) > Math.Max(0, gain);
     }
 }
