@@ -129,17 +129,23 @@ public sealed class StrategyEngine : IFishingStrategy
             return new Decision(new WaitAction(why), "zone ending");
         }
 
-        var core = DecideFishing(s, out var keepStacks);
+        var core = DecideFishing(s, out var keepStacks, out var urgentGp);
+        // Intuition up for the plan's target: each Thaliak's Favor or cordial takes about 1.5 s of it, so only for GP the
+        // next cast needs (10:19 of 2026-12-20: three Thaliak's Favors in a row took 3.5 s of Stonescale's 15 s, when one
+        // covered its Surface Slap and Chum). What is left waits until the intuition is over.
+        if (urgentGp >= 0 && s.Gp >= urgentGp) return core;
         if (GpPlanner.Upkeep(s, st, keepStacks) is { } upkeep) return core with { Action = upkeep };
         return core;
     }
 
     /// <param name="keepStacks">Angler's Art Thaliak's Favor must leave: kept for Makeshift Bait when the plan needs it.</param>
-    private Decision DecideFishing(FishingSnapshot s, out int keepStacks)
+    /// <param name="urgentGp">With intuition up for the plan's target, the GP its next cast wants (Surface Slap, Chum); -1 otherwise.</param>
+    private Decision DecideFishing(FishingSnapshot s, out int keepStacks, out int urgentGp)
     {
         // A fresh cast is chosen here: an intuition fish whose earliest bite no longer fits the intuition left is out.
         var c = WithTrigger(s, Context(s).ForCast(s, s.ChumActive || GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp)));
         keepStacks = 0;
+        urgentGp = -1;
 
         if (s.IdenticalCastActive)
         {
@@ -151,6 +157,9 @@ public sealed class StrategyEngine : IFishingStrategy
 
         var plan = PlanFor(s, c);
         if (plan != null) keepStacks = MoochPlanner.KeepStacks(s, st, plan);
+        if (ChumForIntuition(s, plan))
+            urgentGp = (SlapTarget(s, c, plan) != null ? FishingIds.SurfaceSlapGp : 0) +
+                       (st.UseChum && !s.ChumActive && s.UsableActions.Contains(FishingIds.Chum) ? FishingIds.ChumGp : 0);
 
         // 1b. Surface Slap a fish that keeps getting in the way of the intuition fish.
         if (SurfaceSlap(s, c, plan) is { } slap) return slap;

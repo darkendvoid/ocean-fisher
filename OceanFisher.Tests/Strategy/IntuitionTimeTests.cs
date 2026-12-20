@@ -63,4 +63,22 @@ public class IntuitionTimeTests
         Assert.False(ForPillBug(Kit.Engine().NextAction(Toad(7.2f).Build())));
         Assert.True(ForPillBug(Kit.Engine().NextAction(Toad(8.5f).Build())));
     }
+    [Fact]
+    public void Thaliaks_favor_waits_while_the_intuition_has_the_gp_its_cast_needs()
+    {
+        // 10:19 of 2026-12-20 (Stonescale): three Thaliak's Favors in a row took 3.5 s of the 15 s intuition.
+        static bool Thaliak(FishingAction a) => a is UseFishingAction { ActionId: Kit.Thaliak };
+        var enough = Toad(13, gp: 400);
+        enough.Stacks = 9;
+        Assert.False(Thaliak(Kit.Engine().NextAction(enough.Build())));
+        // Short of the GP for Chum: one Thaliak's Favor first.
+        var shortGp = Toad(13, gp: 50);
+        shortGp.Stacks = 9;
+        Assert.True(Thaliak(Kit.Engine().NextAction(shortGp.Build())));
+        // No intuition: upkeep as before.
+        var none = Toad(13, gp: 400);
+        none.Stacks = 9;
+        none.Intuition = false;
+        Assert.True(Thaliak(Kit.Engine().NextAction(none.Build())));
+    }
 }
