@@ -41,7 +41,7 @@ public sealed class StrategyEngine : IFishingStrategy
     /// <summary>The evaluation context of a snapshot, with the chance each open mission can still be finished.</summary>
     private EvalContext Context(FishingSnapshot s)
     {
-        var c = EvalContext.From(s, st);
+        var c = EvalContext.From(s, st) with { GpGuard = GpGuard(s) };
         if (!st.UseMissionLookAhead || s.Missions.Count == 0) return c;
         var key = (s.Stop.Index, s.Spectral, s.SpectralDoneThisStop,
             s.Missions.Aggregate(17, (h, m) => unchecked(h * 31 + m.Progress * 101 + (int)m.Id)), s.Inventory.Count(kv => kv.Value > 0), (int)(s.SecondsLeftInZone / 10));
@@ -54,6 +54,23 @@ public sealed class StrategyEngine : IFishingStrategy
         }
         return c with { MissionChances = outlook, MissionCatchable = catchable };
     }
+
+    /// <summary>
+    /// Whether the GP is guarded for a missing fish (<see cref="EvalContext.GpGuard"/>): the Missing goal with one still
+    /// to be had at this stop, or one at a later stop that would be reached short of a Triple Hook's GP after spending
+    /// that much now. Later stops are looked at whatever the goal: the runner hands over Points at a stop with nothing
+    /// missing, and the snapshot doesn't say which was chosen.
+    /// </summary>
+    private bool GpGuard(FishingSnapshot s) =>
+        s.Goal == Goal.MissingFish && MissingHere(s) ||
+        GpPlanner.GpAtNextStop(s, FishingIds.TripleHookGp) < FishingIds.TripleHookGp && Missing(s, s.LaterStops);
+
+    /// <summary>A missing fish can still be caught at this stop (its current counts until it has gone).</summary>
+    private bool MissingHere(FishingSnapshot s) =>
+        Missing(s, new[] { s.SpectralDoneThisStop && !s.Spectral ? s.Stop with { SpectralSpotId = s.Stop.MainSpotId } : s.Stop });
+
+    private bool Missing(FishingSnapshot s, IReadOnlyList<StopInfo> stops) =>
+        stops.Count > 0 && RouteScorer.MissingOn(stops, data, s.IsInFishLog, b => s.Inventory.TryGetValue(b, out var n) && n > 0) > 0;
 
     /// <summary>The mission look-ahead in words, for the log: "crabs: 9 more, about 14 to be had (worth 100%)".</summary>
     public string MissionOutlookText(FishingSnapshot s)

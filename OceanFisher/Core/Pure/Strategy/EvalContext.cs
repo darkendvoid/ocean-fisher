@@ -11,6 +11,8 @@ namespace OceanFisher.Core.Pure;
 /// <see cref="MissionChances"/>: mission id → chance the voyage can still finish it (<see cref="MissionPlanner"/>);
 /// null when not looked ahead. <see cref="MissionCatchable"/>: mission id → its fish the rest of the voyage could
 /// supply (the look-ahead's expected count), for what landing a few more of them now does to that chance.
+/// <see cref="GpGuard"/>: a chase for a missing fish may need the GP (at this stop, or at a later one it would reach
+/// short), so GP goes on multi hooks only as it did before the looser rules (see <see cref="HookAdvisor.TripleWorthy"/>).
 /// </summary>
 internal sealed record EvalContext(
     uint SpotId,
@@ -32,7 +34,8 @@ internal sealed record EvalContext(
     IReadOnlyDictionary<uint, double>? MissionCatchable = null,
     float IntuitionSecondsLeft = float.MaxValue,
     bool ChumAhead = false,
-    FishInfo? TriggerFor = null)
+    FishInfo? TriggerFor = null,
+    bool GpGuard = false)
 {
     /// <summary>Planning as if intuition were up for any fish (the chase being weighed would earn it).</summary>
     public EvalContext WithIntuition() =>

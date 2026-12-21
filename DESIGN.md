@@ -423,9 +423,17 @@ For the current fishing spot (main, or spectral spot when `Spectral`) and a cand
 - Candidates = available fish for the cast bait/mooch with the observed tug and `window.Contains(t, slack 1.5)`;
   if none, any available fish with that tug; if none, `Hook`.
 - Expected value over candidates (weights p from the pool).
-- **Triple Hook** when spectral (or Identical Cast active), TH usable, GP ≥ 700, and every candidate (weighted) has
-  `Points × TH ≥ TripleHookMinValue` (Leveling: any candidate with TH yield ≥ 3 and GP spare). **Double Hook**
-  likewise with 400 GP and `DoubleHookMinValue`. Never DH/TH a legendary or an intuition fish (yield 1).
+- **Triple Hook** when spectral (or Identical Cast active, or no current can follow at this stop), TH usable, GP ≥ 700,
+  and, weighted over the candidates, one of: points × yield plus the mission bonus ≥ `TripleHookMinValue`; the points
+  added over a plain hook (× 1.31 for large ones, × 2 under Prize Catch) ≥ `0.6 × TripleHookMinValue`; or GP that
+  would go unused. Count bonuses never justify it (Leveling: TH yield ≥ 3 on half the bite). **Double Hook** with
+  400 GP when points × yield plus all bonuses ≥ `DoubleHookMinValue`. Never DH/TH a legendary or an intuition fish.
+- **Count bonuses** (spectral catches, individual categories) are worth `(mult − 1) × expected score × the chance a
+  catch adds` to reaching them: Poisson over the catches to come, for spectral catches mixed over how many later stops
+  get a current (15 catches each). Capped at `1.5 × points × yield + 20 × yield`.
+- **GP guard** (`EvalContext.GpGuard`): with a missing fish still catchable at this stop (Missing goal), or one at a
+  later stop that 700 GP spent now would reach short, the 0.6 rule is off and count bonuses are the even share
+  `1 / need`, as before 2026-12-21.
 - Otherwise `Hook`. (No Patience, so hooksets are never required; `Hookset` is informational.)
 - MissingFish: if every candidate is already caught and a wanted target exists with a different tug, still `Hook`
   (points are free) unless intuition is active and < 10 s remain → `LetGo` (Rest) to recast faster.

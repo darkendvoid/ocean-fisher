@@ -48,7 +48,8 @@ Set on the **Settings** tab (*Goal*):
   cordial only when it is off its recast) when the bite is worth it, chases the legendary
   ("blue") fish when it can (optional in this mode), favours fish that advance your missions, and plans for the
   end-of-voyage bonus multipliers (missions, individual catch counts, spectral catches, rare catches) from how the
-  voyage is going so far.
+  voyage is going so far. A catch-count bonus is worth what a catch adds to the chance of reaching it, so next to
+  nothing once it is all but sure or out of reach.
 - **Missing from fish log**: chases the ocean fish you haven't caught yet: bait changes, mooch chains and Fisher's
   Intuition chains included. A chase that may not fit the time left still goes ahead while it has a fair chance (10%
   or more) of earning the intuition in time, once nothing missing is surer. Auto-join prefers a voyage with fish left
@@ -88,6 +89,12 @@ current has come, that fish is valued for the current it may start (its chance, 
 the current adds over normal water), so the bait goes to the one it bites best, and intuition chases for points wait
 until the current has come or no longer can. Missing fish still come first in the Missing from fish log goal. *Fish
 for spectral currents* turns this off.
+
+A Triple Hook (700 GP) is justified by the fish's own points and the missions, not by the catch-count bonuses: a
+bite reaching the minimum, or one whose Triple Hook adds at least 0.6 times the minimum (420) over a plain hook. That
+takes the fish that come six or seven at a time (Ghost Shark, Gugrusaurus) and leaves the three-at-a-time ones of 70-80
+points. While a missing fish may need the GP (at this stop, or at a later one that would be reached short of 700 GP),
+only the minimum counts and GP is used as before.
 
 In a spectral current, GP the rest of the current can't spend on a hook worth the minimum (counting regeneration and
 Thaliak's Favor until it ends) goes on a Double or Triple Hook of any bite instead of being left unspent when it ends.
@@ -178,7 +185,7 @@ main window back.
 | | Buy special baits, Special bait stock | Syneyhil's baits for the route's chases (default 20 each) |
 | Actions | Double Hook, Triple Hook, Identical Cast, Makeshift Bait, Thaliak's Favor, Cordials | which GP actions it may use |
 | | Chase blue fish in Points mode | |
-| | Triple / Double Hook minimum value | expected points a bite needs before the hook is used (700 / 200); not used by Leveling |
+| | Triple / Double Hook minimum value | expected points a bite needs before the hook is used (700 / 200; a Triple Hook also goes on a bite it adds 0.6 times its minimum to); not used by Leveling |
 | After the voyage | Desynthesize the catch, keep list | after every voyage, on deck-only runs too; the keep list is edited with the Fish tab's **Keep** checkboxes and listed here with Remove buttons; legendary fish are always kept |
 | | Show the results for (seconds) | how long the end-of-voyage results window stays up before it's closed (default 15) |
 | Advanced | Prevent going AFK during a run | on by default: while a run is under way (including the wait at the dock) the game's inactivity timer is kept at zero, so there's no 5-minute AFK warning or removal for inactivity |
