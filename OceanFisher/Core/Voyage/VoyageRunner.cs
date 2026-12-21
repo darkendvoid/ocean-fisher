@@ -77,11 +77,6 @@ public sealed unsafe class VoyageRunner : IDisposable
     /// <summary>The hand-off may wait for the character to be free until this long before boarding closes (travel and walking need it).</summary>
     private const long TripSeconds = 150;
     private static readonly TimeSpan HandOffLimit = TimeSpan.FromMinutes(6);
-    /// <summary>
-    /// How long the hand-off waits for AutoRetainer to finish before stopping it (a Grand Company delivery took about
-    /// 2 minutes on 2026-12-14; IsBusy may also stay true while its multi mode is on).
-    /// </summary>
-    private static readonly TimeSpan AutoRetainerWaitLimit = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan AbortAshoreLimit = TimeSpan.FromMinutes(45);
     private const int MaxDeckErrors = 10;
     private const int MaxRepositions = 3;
@@ -255,8 +250,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private bool abortWasAboard;
     private int lastZoneLogged = -1;
     private readonly AutoRetainerIpc autoRetainer;
-    private DateTime? autoRetainerBusySince;
-    private bool autoRetainerStopped;
+    private readonly AutoRetainerWait autoRetainerWait = new();
 
     public VoyageRunner(Configuration config, ActivityLog activity, IPluginLog log, ICondition condition, IClientState clientState,
         IObjectTable objects, IDataManager data, LifestreamIpc lifestream, VnavmeshIpc vnavmesh, AutomatorClient automator,
@@ -449,8 +443,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     {
         Stats = new VoyageStats { Route = route, StartedAt = DateTime.Now };
         handOffStarted = holdsAutomator = watchAutomator = turnedOffAutoHook = switchedGearset = repause = false;
-        autoRetainerStopped = false;
-        autoRetainerBusySince = null;
+        autoRetainerWait.Reset();
         errorStreak = 0;
         abortByUser = abortSkipAshore = positionedWarned = false;
         LastEndedByUser = false;
@@ -892,7 +885,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         // Automator 1.5.6+ reports "Pausing" while it finishes the gathering node in hand and closes its windows:
         // closing anything under it then is what left the game stuck in its gathering state. Once it says Paused, close
         // whatever is still open (an older Automator leaves that to us).
-        var blocker = AutomatorPausing() ?? windows.CloseCraftingAndGathering(now) ?? AutoRetainerBlocker(now) ?? AutomatorBlocker() ??
+        var blocker = AutomatorPausing() ?? windows.CloseCraftingAndGathering(now) ?? AutoRetainerBlocker(now) ??
                       readiness.Blocker(now);
         if (blocker == null)
         {
@@ -916,38 +909,47 @@ public sealed unsafe class VoyageRunner : IDisposable
     }
 
     /// <summary>
-    /// AutoRetainer is still at work (pausing Automator doesn't stop a Grand Company delivery it asked for): wait for it,
-    /// or past <see cref="AutoRetainerWaitLimit"/> stop its tasks and go on, so the voyage isn't missed.
+    /// AutoRetainer is still at work (pausing Automator doesn't stop a Grand Company delivery it asked for), has multi
+    /// mode on, or Automator holds itself paused while it works the character: wait, or past the limit (see
+    /// <see cref="AutoRetainerWait"/>) stop its tasks and go on, so the voyage isn't missed.
     /// </summary>
     private string? AutoRetainerBlocker(DateTime now)
     {
-        if (autoRetainerStopped || !autoRetainer.IsBusy())
+        if (autoRetainerWait.GivenUp) return null;
+        var busy = autoRetainer.IsBusy();
+        var multi = autoRetainer.MultiModeEnabled();
+        var held = AutomatorHeld();
+        var secondsUntilLate = Voyage != null
+            ? Voyage.BoardingEndUnix - TripSeconds - DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+            : long.MaxValue;
+        var what = held ? "Automator is waiting for AutoRetainer"
+            : busy ? "AutoRetainer is busy"
+            : "AutoRetainer's multi mode is on";
+        switch (autoRetainerWait.Check(now, busy, multi, held, secondsUntilLate))
         {
-            autoRetainerBusySince = null;
-            return null;
+            case AutoRetainerStep.Clear:
+                return null;
+            case AutoRetainerStep.Started:
+                Info($"{what}: waiting up to {autoRetainerWait.CurrentLimit.TotalMinutes:0} minutes for it before setting off.");
+                return what;
+            case AutoRetainerStep.Waiting:
+                return what;
         }
-        if (autoRetainerBusySince is not { } since)
+        // Multi mode is left as the user set it.
+        var still = multi ? " Its multi mode is still on: it may move the character or switch characters during the voyage." : "";
+        if (busy || held)
         {
-            autoRetainerBusySince = now;
-            Info("AutoRetainer is still at work: waiting for it to finish before setting off.");
-            return "AutoRetainer is busy";
+            autoRetainer.AbortAllTasks();
+            Warn($"{what} and the wait is over: stopped AutoRetainer's tasks to make the voyage.{still}");
+            return "AutoRetainer is stopping";
         }
-        if (now - since < AutoRetainerWaitLimit) return "AutoRetainer is busy";
-        autoRetainerStopped = true;
-        autoRetainer.AbortAllTasks();
-        Warn($"AutoRetainer was still at work after {AutoRetainerWaitLimit.TotalMinutes:0} minutes: stopped its tasks to make the voyage.");
-        return "AutoRetainer is stopping";
+        Warn($"Done waiting for AutoRetainer; setting off.{still}");
+        return null;
     }
 
     /// <summary>Automator holds itself paused while AutoRetainer works the character: that's not ours to take over.</summary>
-    private string? AutomatorBlocker()
-    {
-        if (!config.PauseAutomator || !watchAutomator || holdsAutomator) return null;
-        var status = automatorStatus.Read();
-        return status != null && status.StartsWith("Paused: Waiting for AutoRetainer", StringComparison.OrdinalIgnoreCase)
-            ? "Automator is waiting for AutoRetainer"
-            : null;
-    }
+    private bool AutomatorHeld() =>
+        config.PauseAutomator && watchAutomator && !holdsAutomator && AutoRetainerHold.Matches(automator.State, automatorStatus.Read());
 
     private void OnAutomatorChanged(string state, string reason)
     {
