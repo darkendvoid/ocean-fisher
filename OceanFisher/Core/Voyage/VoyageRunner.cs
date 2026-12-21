@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Game;
+using Dalamud.Game.Chat;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
 using OceanFisher.Core.Game;
@@ -110,6 +111,10 @@ public sealed unsafe class VoyageRunner : IDisposable
     private readonly Action<string> chat;
     private readonly GameWindows windows;
     private readonly AutomatorStatus automatorStatus;
+    private readonly IChatGui chatGui;
+    private readonly LostFish lostFish = new();
+    /// <summary>The latest hook we used, for the line logged when the fish is lost all the same.</summary>
+    private (HookKind Kind, DateTime At, bool PrizeCatch)? lastHook;
 
     private VoyagePhase phase = VoyagePhase.Idle;
     private Mode mode;
@@ -257,8 +262,9 @@ public sealed unsafe class VoyageRunner : IDisposable
         AutoHookClient autoHook, GameUi ui, NpcScreens screens, PlayerReadiness readiness, LuminaGameData gameData,
         FishDatabase fishData, OceanState ocean, FishingHooks hooks, FishingStateReader reader, FishingExecutor executor,
         FishLearner learner, Func<StrategySettings> settingsFactory, Func<string, bool> pluginLoaded, Action<string> chat,
-        GameWindows windows, AutomatorStatus automatorStatus, AutoRetainerIpc autoRetainer)
+        GameWindows windows, AutomatorStatus automatorStatus, AutoRetainerIpc autoRetainer, IChatGui chatGui)
     {
+        this.chatGui = chatGui;
         this.windows = windows;
         this.autoRetainer = autoRetainer;
         this.automatorStatus = automatorStatus;
@@ -289,6 +295,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         automator.StateChanged += OnAutomatorChanged;
         automator.PluginChanged += automatorHold.Reloaded;
         hooks.Caught += OnCaught;
+        chatGui.LogMessage += OnLogMessage;
     }
 
     // ----------------------------------------------------------------------------------------------- state for the UI
@@ -457,6 +464,8 @@ public sealed unsafe class VoyageRunner : IDisposable
         pendingSale = Array.Empty<BagStack>();
         ashoreSales = 0;
         individualCounts.Clear();
+        lostFish.StartStop();
+        lastHook = null;
         spectralCatches = 0;
         caught4Star = caught5Star = false;
         previousGearset = -1;
@@ -524,6 +533,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         try { automator.StateChanged -= OnAutomatorChanged; } catch { /* unloading */ }
         try { automator.PluginChanged -= automatorHold.Reloaded; } catch { /* unloading */ }
         try { hooks.Caught -= OnCaught; } catch { /* unloading */ }
+        try { chatGui.LogMessage -= OnLogMessage; } catch { /* unloading */ }
         if (phase == VoyagePhase.Idle) return;
         try { run?.Stop(); } catch { /* unloading */ }
         try { vnavmesh.StopMoving(); } catch { /* unloading */ }
@@ -769,6 +779,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 if (lastZoneLogged != zoneAtEntry)
                 {
                     lastZoneLogged = zoneAtEntry;
+                    lostFish.StartStop();
                     learner.OnZoneStart(zoneAtEntry);
                     var stop = ocean.Stop;
                     if (stop != null) Info($"Stop {zoneAtEntry + 1}: {stop.Name} ({stop.Time.ToString().ToLowerInvariant()}).");
@@ -1277,6 +1288,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 if (hooked == ExecResult.Issued)
                 {
                     learner.NoteHook(decision.Kind);
+                    lastHook = (decision.Kind, now, snap.PrizeCatchActive);
                     DebugLog.Write("{Tug} bite: {Kind} ({Why}){Chum}", hooks.LastTug, decision.Kind, decision.Why,
                         executor.CastUnderChum ? $" [Chum: bit after {executor.SecondsSinceCast(now):0.0} s]" : "");
                 }
@@ -1490,7 +1502,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         UpdateStats();
         try { learner.OnZoneEnd(); }
         catch (Exception ex) { log.Warning(ex, "Learning from the zone failed"); }
-        if (ocean.Aboard) DebugLog.Write("Stop {Zone} ended; {Points} points so far", zoneAtEntry + 1, Stats.Points);
+        if (ocean.Aboard) DebugLog.Write("Stop {Zone} ended; {Points} points so far, {Lost} fish lost at this stop", zoneAtEntry + 1, Stats.Points, lostFish.ThisStop);
     }
 
     private void UpdateStats()
@@ -1548,6 +1560,35 @@ public sealed unsafe class VoyageRunner : IDisposable
             Stats.BlueFish++;
             Stats.BlueFishNames.Add(meta.Name);
             Info($"Caught a legendary fish: {meta.Name}!");
+        }
+    }
+
+    /// <summary>Logs the game's message for a fish that got away, with what we did on that cast. Changes nothing.</summary>
+    private void OnLogMessage(ILogMessage message)
+    {
+        try
+        {
+            if (phase is not (>= VoyagePhase.Aboard and <= VoyagePhase.FishZone) || !LostFish.IsLoss(message.LogMessageId)) return;
+            var now = DateTime.Now;
+            var castAt = executor.LastCastAt;
+            lostFish.Lost(castAt);
+            if (!DebugLog.On) return;
+            var bait = executor.CastBaitOrMoochFish;
+            // A hook from an earlier cast says nothing about this one.
+            var hook = lastHook is { } h && h.At >= castAt ? lastHook : null;
+            DebugLog.Write("Fish lost: \"{Message}\" (tug {Tug}, bait {Bait}, hook {Hook}, {SinceCast} since the cast, {SinceHook} since the hook, " +
+                           "Prize Catch {Prize}, spectral {Spectral})",
+                message.FormatLogMessageForDebugging().ExtractText(), hooks.LastTug,
+                fishData.Fish(bait)?.Name ?? PureIds.BaitName(bait),
+                hook?.Kind.ToString() ?? "none of ours",
+                castAt is { } c ? $"{(now - c).TotalSeconds:0.0} s" : "?",
+                hook is { } k ? $"{(now - k.At).TotalSeconds:0.0} s" : "?",
+                (hook?.PrizeCatch ?? Snapshot?.PrizeCatchActive) == true ? "on" : "off",
+                ocean.Spectral ? "on" : "off");
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Throttled(ex, "lost-fish", "Logging a lost fish failed");
         }
     }
 

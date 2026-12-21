@@ -86,6 +86,9 @@ public sealed unsafe class FishingExecutor : IDisposable
     /// <summary>When the line was last cast (null when it is not out, or never).</summary>
     public DateTime? CastAt { get; private set; }
 
+    /// <summary>When the latest cast went out, kept after the line is back (for the game's messages about it).</summary>
+    public DateTime? LastCastAt { get; private set; }
+
     /// <summary>The bait id, or for a mooch the item id of the fish mooched from, of the cast in the water.</summary>
     public uint CastBaitOrMoochFish { get; private set; }
 
@@ -177,7 +180,7 @@ public sealed unsafe class FishingExecutor : IDisposable
     /// <summary>Takes over a cast somebody else made: its start, bait (or mooch fish) and whether the current was on.</summary>
     private void AdoptCast(DateTime now, FishingEventHandler* h)
     {
-        CastAt = now;
+        CastAt = LastCastAt = now;
         CastInSpectral = ocean.Spectral;
         CastUnderChum = false;
         var mooch = h != null && (h->CurrentCastBaitFlags & FishingBaitFlags.Mooch) != 0;
@@ -295,7 +298,7 @@ public sealed unsafe class FishingExecutor : IDisposable
         LastCommand = name;
         if (cast)
         {
-            CastAt = now;
+            CastAt = LastCastAt = now;
             lastOwnCastAt = now;
             LineInWaterAt = null;
             CastBaitOrMoochFish = moochFish != 0 ? moochFish : bait;
