@@ -21,15 +21,15 @@ internal sealed class Availability
     public static bool WeatherOk(FishInfo f, EvalContext c) =>
         c.Spectral || c.WeatherId is not { } w || f.Weather.Allows(w);
 
-    /// <summary>Fish that can bite now: right time (or the intuition time test, see <see cref="EvalContext.IntuitionTimeTest"/>) and weather, and intuition fish only while intuition is active.</summary>
+    /// <summary>Fish that can bite now: right time and weather, and intuition fish only while intuition is active.</summary>
     public IReadOnlyList<FishInfo> Available(EvalContext c) =>
         AtSpot(c.SpotId)
-            .Where(f => (TimeOk(f, c.Time) || c.IntuitionTimeTest(f)) && WeatherOk(f, c) && (!f.NeedsIntuition || c.IntuitionFor(f)))
+            .Where(f => TimeOk(f, c.Time) && WeatherOk(f, c) && (!f.NeedsIntuition || c.IntuitionFor(f)))
             .ToArray();
 
     /// <summary>Intuition fish whose time and weather fit (whether or not intuition is active).</summary>
     public IReadOnlyList<FishInfo> IntuitionFish(EvalContext c) =>
-        AtSpot(c.SpotId).Where(f => f.NeedsIntuition && (TimeOk(f, c.Time) || c.IntuitionTimeTest(f)) && WeatherOk(f, c)).ToArray();
+        AtSpot(c.SpotId).Where(f => f.NeedsIntuition && TimeOk(f, c.Time) && WeatherOk(f, c)).ToArray();
 
     public static BaitOption? Option(FishInfo f, uint baitOrFish)
     {

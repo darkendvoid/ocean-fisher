@@ -5,14 +5,6 @@ using System.Linq;
 namespace OceanFisher.Core.Pure;
 
 /// <summary>
-/// What the planner made of a Fisher's Intuition that just started (<see cref="StrategyEngine.IntuitionReport"/>).
-/// <see cref="Text"/> is the whole line for the debug log; <see cref="TestFish"/> names a missing fish that the
-/// intuition is for at a time its data says it can't bite (null when none), with <see cref="TestTimes"/> its listed
-/// times and <see cref="TestChased"/> whether it is being chased; <see cref="TestWhy"/> says why not.
-/// </summary>
-public sealed record IntuitionReport(string Text, string? TestFish, string TestTimes, bool TestChased, string TestWhy, uint TestItemId = 0);
-
-/// <summary>
 /// The fishing brain (DESIGN.md section 5). Pure and stateless: every call recomputes from the snapshot.
 /// Classes: <see cref="Availability"/> (what can bite), <see cref="BaitEvaluator"/> (EV/s per bait),
 /// <see cref="PathFinder"/> and <see cref="TargetPlanner"/> (chases, missing fish, mooch chains),
@@ -87,47 +79,31 @@ public sealed class StrategyEngine : IFishingStrategy
     }
 
     /// <summary>
-    /// Says which fish the intuition that just started is for, how long it lasts, and whether it is chased, with the
-    /// planner's own reason when not (the plan is made from the same context as the next cast's).
+    /// The debug-log line for a Fisher's Intuition that just started: which fish it is for, how long it lasts, and
+    /// whether it is chased, with the planner's own reason when not (the plan is made from the same context as the next
+    /// cast's). A fish outside its listed time of day can't bite whatever the intuition says: that is the reason given.
     /// </summary>
-    public IntuitionReport IntuitionReport(FishingSnapshot s)
+    public string IntuitionReport(FishingSnapshot s)
     {
         var c = WithTrigger(s, Context(s).ForCast(s, s.ChumActive || GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp)));
         var plan = PlanFor(s, c);
         var who = new List<string>();
-        string? testFish = null, testTimes = "", testWhy = "";
-        uint testId = 0;
-        var testChased = false;
         foreach (var f in av.AtSpot(c.SpotId).Where(f => f.NeedsIntuition && c.IntuitionEarnedFor(f) && Availability.WeatherOk(f, c)))
         {
-            var chased = plan is { Chase: true } && plan.Target.ItemId == f.ItemId;
-            var inLog = s.IsInFishLog(f.ItemId);
-            var timeOk = Availability.TimeOk(f, c.Time);
-            var times = TimesText(f);
-            var test = c.IntuitionTimeTest(f);
             string why;
-            if (chased) why = $"chasing it ({TargetPlanner.Via(plan!.Path)})" + (test ? $", a test: outside its listed time ({times}), missing from the fish log" : "");
+            if (!Availability.TimeOk(f, c.Time)) why = "not chasing it: bites " + RouteScorer.OnlyAt(f);
+            else if (plan is { Chase: true } && plan.Target.ItemId == f.ItemId) why = $"chasing it ({TargetPlanner.Via(plan.Path)})";
             else
-            {
-                why = targets.Verdicts.TryGetValue(f.ItemId, out var v) ? v
-                    : !timeOk ? $"outside its time ({times})" + (inLog ? " and in the fish log" : ", and no record of what earned the intuition")
+                why = "not chasing it: " + (targets.Verdicts.TryGetValue(f.ItemId, out var v) ? v
                     : plan is { Chase: true } ? $"{plan.Target.Name} was chosen instead"
-                    : "no chase planned";
-                why = "not chasing it: " + why;
-            }
+                    : "no chase planned");
             who.Add($"{f.Name}: {why}");
-            if (test) { testFish = f.Name; testId = f.ItemId; testTimes = times; testChased = chased; testWhy = chased ? "" : why["not chasing it: ".Length..]; }
         }
         var lasts = s.IntuitionSecondsLeft;
-        var text = who.Count == 0
+        return who.Count == 0
             ? $"Fisher's Intuition started ({lasts:0} s): no intuition fish here matches what was caught"
             : $"Fisher's Intuition started ({lasts:0} s) for {string.Join("; or ", who)}";
-        return new IntuitionReport(text, testFish, testTimes ?? "", testChased, testWhy ?? "", testId);
     }
-
-    /// <summary>"sunset only", "sunset or night only", "any time".</summary>
-    public static string TimesText(FishInfo f) =>
-        f.Times is not { Count: > 0 } ? "any time" : string.Join(" or ", f.Times.Select(x => x.ToString().ToLowerInvariant())) + " only";
 
     public FishingAction NextAction(FishingSnapshot s)
     {

@@ -94,7 +94,7 @@ public static class RouteScorer
     }
 
     /// <summary>"only at sunset", "only at sunset or night".</summary>
-    private static string OnlyAt(FishInfo f) => "only at " + string.Join(" or ", f.Times!.Select(x => x.ToString().ToLowerInvariant()));
+    internal static string OnlyAt(FishInfo f) => "only at " + string.Join(" or ", f.Times!.Select(x => x.ToString().ToLowerInvariant()));
 
     /// <summary>
     /// Number of fish missing from the log at these stops' spots at any time of day, whatever the baits: what the

@@ -216,8 +216,6 @@ internal sealed class TargetPlanner
     /// </summary>
     private bool Wanted(FishingSnapshot s, EvalContext c, FishInfo f)
     {
-        // The game's intuition for a missing fish at a time its data says it can't bite: tested in any mode.
-        if (c.IntuitionTimeTest(f)) return true;
         if (f.Legendary) return s.Spectral && st.ChaseBlueFishInPointsMode;
         if (f.Stars != 4 || s.Spectral) return false;
         // Once its intuition is up, the time left is all that matters.
@@ -233,8 +231,7 @@ internal sealed class TargetPlanner
         var candidates = all
             .Where(f => !(banned?.Contains(f.ItemId) ?? false) || s.IntuitionActive && c.IntuitionFor(f))
             .Where(f => uncaughtOnly ? !s.IsInFishLog(f.ItemId) : Wanted(s, c, f))
-            .OrderBy(f => c.IntuitionTimeTest(f) ? 0 : 1)
-            .ThenBy(f => s.IsInFishLog(f.ItemId) ? 1 : 0)
+            .OrderBy(f => s.IsInFishLog(f.ItemId) ? 1 : 0)
             .ThenByDescending(f => f.Points)
             .ToArray();
         if (s.IntuitionActive)
@@ -264,7 +261,7 @@ internal sealed class TargetPlanner
                 continue;
             }
             var uncaught = !s.IsInFishLog(f.ItemId);
-            var kind = (f.Legendary ? "blue " : "") + (uncaught && (s.Goal == Goal.MissingFish || c.IntuitionTimeTest(f)) ? "missing fish" : "fish");
+            var kind = (f.Legendary ? "blue " : "") + (uncaught && s.Goal == Goal.MissingFish ? "missing fish" : "fish");
 
             if (s.IntuitionActive)
             {
