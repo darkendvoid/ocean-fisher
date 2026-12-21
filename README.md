@@ -117,7 +117,9 @@ when it is greyed out. Number boxes are saved a second after you stop typing.
    when the bite window has passed, cordials and Thaliak's Favor for GP, and spectral currents at full tilt.
 7. **Results**: closes the results window, waits to be back ashore.
 8. **After**: desynthesizes the ocean fish (not legendary ones, not your keep list), restores the gearset, switches
-   AutoHook back on and resumes Automator.
+   AutoHook back on and resumes Automator. If Automator was stopped during the voyage it stays stopped; if it was
+   reloaded (an update, say), which loses the paused run, it is started again from the beginning of its selected
+   sequence, or you are told to start it.
 
 Any failure ends the voyage cleanly: it stops moving, closes the NPC windows, puts everything back and says why in the
 Activity log and in chat. A failure on the ship waits there (Automator stays paused, AutoHook off) until you are back

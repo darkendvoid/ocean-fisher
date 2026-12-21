@@ -181,7 +181,8 @@ ocean-fisher/
 ### Other plugins (IPC)
 - **Automator**: `Automator.GetState` → string (`Idle`/`Running`/`Paused`), `Automator.Pause` → bool,
   `Automator.Resume` → bool, `Automator.StateChanged` event `(string state, string reason)`. Pause stops
-  Artisan/GBR cleanly mid-step.
+  Artisan/GBR cleanly mid-step. A reload (seen by the reason `Plugin unloaded`, an unanswered `GetState` or Dalamud's
+  `ActivePluginsChanged`) loses the paused run: at hand-back `Automator.Start` runs it again (`AutomatorHold`).
 - **AutoHook**: `AutoHook.GetPluginState` → bool, `AutoHook.SetPluginState(bool)`.
 - **Lifestream** / **vnavmesh**: as in Automator's `Integrations/` (copy & adapt), plus vnavmesh
   `vnavmesh.Path.MoveTo` (`List<Vector3>, bool`) and `vnavmesh.Path.IsRunning`. Both required for travel.

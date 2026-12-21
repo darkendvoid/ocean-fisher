@@ -119,7 +119,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private IStepRun? run;
     private readonly Queue<(IStepRun Run, string Label)> buyQueue = new();
     private IFishingStrategy strategy = new StrategyEngine(new NullFishData());
-    private bool holdsAutomator;
+    private readonly AutomatorHold automatorHold = new();
     private bool watchAutomator;
     private bool repause;
     private DateTime nextAutomatorPoll;
@@ -287,6 +287,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         this.pluginLoaded = pluginLoaded;
         this.chat = chat;
         automator.StateChanged += OnAutomatorChanged;
+        automator.PluginChanged += automatorHold.Reloaded;
         hooks.Caught += OnCaught;
     }
 
@@ -442,7 +443,8 @@ public sealed unsafe class VoyageRunner : IDisposable
     private void BeginRun(string route)
     {
         Stats = new VoyageStats { Route = route, StartedAt = DateTime.Now };
-        handOffStarted = holdsAutomator = watchAutomator = turnedOffAutoHook = switchedGearset = repause = false;
+        automatorHold.Reset();
+        handOffStarted = watchAutomator = turnedOffAutoHook = switchedGearset = repause = false;
         autoRetainerWait.Reset();
         errorStreak = 0;
         abortByUser = abortSkipAshore = positionedWarned = false;
@@ -520,11 +522,12 @@ public sealed unsafe class VoyageRunner : IDisposable
     public void Dispose()
     {
         try { automator.StateChanged -= OnAutomatorChanged; } catch { /* unloading */ }
+        try { automator.PluginChanged -= automatorHold.Reloaded; } catch { /* unloading */ }
         try { hooks.Caught -= OnCaught; } catch { /* unloading */ }
         if (phase == VoyagePhase.Idle) return;
         try { run?.Stop(); } catch { /* unloading */ }
         try { vnavmesh.StopMoving(); } catch { /* unloading */ }
-        try { HandBackNow(); } catch (Exception ex) { log.Warning(ex, "Handing back failed while unloading"); }
+        try { HandBackNow(mayStart: false); } catch (Exception ex) { log.Warning(ex, "Handing back failed while unloading"); }
         phase = VoyagePhase.Idle;
         Status = "Idle";
         try { StateChanged?.Invoke(PhaseName); } catch { /* unloading */ }
@@ -863,9 +866,10 @@ public sealed unsafe class VoyageRunner : IDisposable
         {
             if (state == "Running")
             {
+                var name = automator.RunName;
                 if (automator.TryPause())
                 {
-                    holdsAutomator = true;
+                    automatorHold.Paused(name);
                     Info("Paused Automator for the voyage.");
                 }
                 else Warn("Couldn't pause Automator; going on anyway.");
@@ -903,7 +907,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     /// <summary>Automator is still coming to rest after our pause (finishing a node, closing windows), or null.</summary>
     private string? AutomatorPausing()
     {
-        if (!holdsAutomator || automator.State != "Pausing") return null;
+        if (!automatorHold.Holding || automator.State != "Pausing") return null;
         var status = automatorStatus.Read();
         return status is { Length: > 0 } s ? $"Automator: {s}" : "Automator is pausing";
     }
@@ -949,11 +953,12 @@ public sealed unsafe class VoyageRunner : IDisposable
 
     /// <summary>Automator holds itself paused while AutoRetainer works the character: that's not ours to take over.</summary>
     private bool AutomatorHeld() =>
-        config.PauseAutomator && watchAutomator && !holdsAutomator && AutoRetainerHold.Matches(automator.State, automatorStatus.Read());
+        config.PauseAutomator && watchAutomator && !automatorHold.Holding && AutoRetainerHold.Matches(automator.State, automatorStatus.Read());
 
     private void OnAutomatorChanged(string state, string reason)
     {
-        if ((holdsAutomator || watchAutomator) && state == "Running") repause = true;
+        automatorHold.Changed(state, reason);
+        if ((automatorHold.Holding || watchAutomator) && state == "Running") repause = true;
     }
 
     /// <summary>
@@ -962,17 +967,20 @@ public sealed unsafe class VoyageRunner : IDisposable
     /// </summary>
     private void PollAutomator(DateTime now)
     {
-        if (!holdsAutomator && !watchAutomator) return;
+        if (!automatorHold.Holding && !watchAutomator) return;
         if (!repause && now >= nextAutomatorPoll)
         {
             nextAutomatorPoll = now + TimeSpan.FromSeconds(1);
-            if (automator.State == "Running") repause = true;
+            var state = automator.State;
+            automatorHold.Polled(state);
+            if (state == "Running") repause = true;
         }
         if (!repause) return;
         repause = false;
+        var name = automator.RunName;
         if (automator.TryPause())
         {
-            holdsAutomator = true;
+            automatorHold.Paused(name);
             Warn("Automator was running during a voyage; paused it again.");
         }
     }
@@ -1617,7 +1625,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     // ---------------------------------------------------------------------------------------------- hand-back / end
 
     /// <summary>Gives AutoHook and Automator back. Idempotent; each part is isolated so one failing can't skip the other.</summary>
-    private void HandBackNow()
+    private void HandBackNow(bool mayStart = true)
     {
         if (turnedOffAutoHook)
         {
@@ -1633,25 +1641,60 @@ public sealed unsafe class VoyageRunner : IDisposable
                 Warn("Couldn't switch AutoHook back on.");
             }
         }
-        var held = holdsAutomator;
-        holdsAutomator = false;
         watchAutomator = false;
         repause = false;
-        if (held)
+        if (!automatorHold.Holding) return;
+        try
         {
-            try
+            var state = automator.State;
+            switch (automatorHold.Release(state, mayStart))
             {
                 // Stopped by hand while we held it (from its window, say): leave it stopped, that was the user's call.
-                if (automator.State == "Idle") Info("Automator was stopped during the voyage, so it stays stopped.");
-                else if (automator.TryResume()) Info("Resumed Automator.");
-                else Warn("Couldn't resume Automator; resume it yourself.");
-            }
-            catch (Exception ex)
-            {
-                log.Warning(ex, "Resuming Automator failed");
-                Warn("Couldn't resume Automator; resume it yourself.");
+                case HandBack.LeaveStopped:
+                    Info("Automator was stopped during the voyage, so it stays stopped.");
+                    break;
+                case HandBack.Resume:
+                    if (automator.TryResume()) Info("Resumed Automator.");
+                    else Warn("Couldn't resume Automator; resume it yourself.");
+                    break;
+                case HandBack.Start:
+                    StartAutomatorAgain(automatorHold.RunName);
+                    break;
+                case HandBack.Tell:
+                    AutomatorNeedsStarting(automatorHold.RunName);
+                    break;
             }
         }
+        catch (Exception ex)
+        {
+            log.Warning(ex, "Resuming Automator failed");
+            automatorHold.Reset();
+            Warn("Couldn't resume Automator; resume it yourself.");
+        }
+    }
+
+    /// <summary>
+    /// Automator was reloaded under us and lost the run we paused: start it again, which runs its selected sequence
+    /// from the beginning.
+    /// </summary>
+    private void StartAutomatorAgain(string was)
+    {
+        if (!automator.TryStart())
+        {
+            AutomatorNeedsStarting(was);
+            return;
+        }
+        Info("Automator reloaded during the voyage: started it again, from the beginning of its sequence.");
+        var now = automator.RunName;
+        if (was.Length > 0 && !string.IsNullOrEmpty(now) && now != was)
+            Warn($"Automator started \"{now}\", but it was running \"{was}\" before the voyage: check its selected sequence.");
+    }
+
+    private void AutomatorNeedsStarting(string was)
+    {
+        var message = "Automator reloaded during the voyage and needs starting" + (was.Length > 0 ? $" (it was running \"{was}\")." : ".");
+        Warn(message);
+        chat(message);
     }
 
     /// <summary>Ends the voyage: always hands back first (even if the rest of the clean-up throws).</summary>
