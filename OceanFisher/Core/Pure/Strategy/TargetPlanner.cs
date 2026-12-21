@@ -32,6 +32,16 @@ internal sealed class TargetPlanner
         this.st = st;
     }
 
+    private readonly Dictionary<uint, string> verdicts = new();
+
+    /// <summary>
+    /// With intuition up: why each intuition fish of the last <see cref="Plan"/> was not chased (item id → reason; the
+    /// first reason found wins). A fish with no entry was chased, or was not a candidate at all.
+    /// </summary>
+    public IReadOnlyDictionary<uint, string> Verdicts => verdicts;
+
+    private void Verdict(FishInfo f, string why) => verdicts.TryAdd(f.ItemId, why);
+
     /// <summary>A chase must fit in the time left with this much margin (expected times are only averages).</summary>
     public const double SafetyFactor = 1.2;
     /// <summary>
@@ -55,9 +65,15 @@ internal sealed class TargetPlanner
     /// <param name="lineOut">The line is already in the water, cast with this bait or fish: when that cast is a step
     /// of <paramref name="p"/>, only the steps after it are still to come (its own catch is to be landed first).</param>
     /// <param name="chum">A fresh cast will go out under Chum: its first fish bites sooner (<see cref="FishingIds.ChumBite"/>).</param>
-    public static bool IntuitionLasts(FishingSnapshot s, CatchPath p, uint? lineOut = null, bool chum = false)
+    public static bool IntuitionLasts(FishingSnapshot s, CatchPath p, uint? lineOut = null, bool chum = false) =>
+        IntuitionLasts(s, p, lineOut, chum, out _, out _);
+
+    /// <param name="left">Seconds the intuition and the water have left.</param>
+    /// <param name="need">Seconds the chase takes (the intuition's minimum is not in it).</param>
+    public static bool IntuitionLasts(FishingSnapshot s, CatchPath p, uint? lineOut, bool chum, out double left, out double need)
     {
-        var left = Math.Min(s.IntuitionSecondsLeft, s.Spectral ? s.SecondsLeftInSpectral : s.SecondsLeftInZone);
+        need = 0;
+        left = Math.Min(s.IntuitionSecondsLeft, s.Spectral ? s.SecondsLeftInSpectral : s.SecondsLeftInZone);
         var from = 0;
         var landing = 0.0;
         if (lineOut is { } cast)
@@ -81,7 +97,7 @@ internal sealed class TargetPlanner
             if (p.Steps.Count == 1) earliest = FishingIds.ChumBite(earliest);
             else if (Availability.Option(p.First.Catch, p.First.BaitOrFishId)?.Bite?.Mid is { } mid) lead -= mid - FishingIds.ChumBite(mid);
         }
-        var need = lead + earliest + CastSeconds;
+        need = lead + earliest + CastSeconds;
         return left >= (lineOut == null ? Math.Max(MinIntuitionSeconds, need) : need);
     }
 
@@ -137,6 +153,7 @@ internal sealed class TargetPlanner
     /// reel in): a chase under intuition is then judged from that cast, not from a new one.</param>
     public TargetPlan? Plan(FishingSnapshot s, EvalContext c, ISet<uint>? banned = null, uint? lineOut = null)
     {
+        verdicts.Clear();
         if (s.Goal == Goal.Leveling) return null;
         if (s.Goal != Goal.MissingFish) return PlanChase(s, c, false, banned, lineOut);
         // Missing fish first (uncaught intuition fish, then any uncaught fish, then an intuition fish whose chase may not
@@ -199,6 +216,8 @@ internal sealed class TargetPlanner
     /// </summary>
     private bool Wanted(FishingSnapshot s, EvalContext c, FishInfo f)
     {
+        // The game's intuition for a missing fish at a time its data says it can't bite: tested in any mode.
+        if (c.IntuitionTimeTest(f)) return true;
         if (f.Legendary) return s.Spectral && st.ChaseBlueFishInPointsMode;
         if (f.Stars != 4 || s.Spectral) return false;
         // Once its intuition is up, the time left is all that matters.
@@ -210,15 +229,27 @@ internal sealed class TargetPlanner
     private TargetPlan? PlanChase(FishingSnapshot s, EvalContext c, bool uncaughtOnly, ISet<uint>? banned, uint? lineOut, bool longShot = false)
     {
         // A chase given up on (requirements counted as met, no intuition came) is back once its intuition does come.
-        var candidates = av.IntuitionFish(c)
+        var all = av.IntuitionFish(c);
+        var candidates = all
             .Where(f => !(banned?.Contains(f.ItemId) ?? false) || s.IntuitionActive && c.IntuitionFor(f))
             .Where(f => uncaughtOnly ? !s.IsInFishLog(f.ItemId) : Wanted(s, c, f))
-            .OrderBy(f => s.IsInFishLog(f.ItemId) ? 1 : 0)
+            .OrderBy(f => c.IntuitionTimeTest(f) ? 0 : 1)
+            .ThenBy(f => s.IsInFishLog(f.ItemId) ? 1 : 0)
             .ThenByDescending(f => f.Points)
             .ToArray();
-        // Intuition is up: only the fish whose requirement earned it can be chased (two Shoshitsuki give Glass
-        // Dragon's intuition, not Mizuhiki's). When we didn't see it being earned, any candidate may be the one.
-        if (s.IntuitionActive) candidates = candidates.Where(c.IntuitionFor).ToArray();
+        if (s.IntuitionActive)
+        {
+            // A pass for missing fish says nothing of the others: the points pass that follows does.
+            if (!uncaughtOnly)
+                foreach (var f in all.Where(f => c.IntuitionEarnedFor(f) && !candidates.Contains(f)))
+                    Verdict(f, banned?.Contains(f.ItemId) == true ? "given up on after its intuition never came"
+                        : f.Legendary && !st.ChaseBlueFishInPointsMode ? "blue fish are off in points mode" : "not wanted in points mode");
+            // Intuition is up: only the fish whose requirement earned it can be chased (two Shoshitsuki give Glass
+            // Dragon's intuition, not Mizuhiki's). When we didn't see it being earned, any candidate may be the one.
+            foreach (var f in candidates.Where(f => c.IntuitionEarnedFor(f) && !c.IntuitionFor(f)))
+                Verdict(f, $"too little time left: its earliest bite no longer fits the intuition ({s.IntuitionSecondsLeft:0} s left)");
+            candidates = candidates.Where(c.IntuitionFor).ToArray();
+        }
         if (candidates.Length == 0) return null;
 
         var budget = s.Spectral ? s.SecondsLeftInSpectral : s.SecondsLeftInZone;
@@ -227,13 +258,22 @@ internal sealed class TargetPlanner
         foreach (var f in candidates)
         {
             var targetPath = paths.Find(s, active, f);
-            if (targetPath == null) continue;
+            if (targetPath == null)
+            {
+                if (s.IntuitionActive) Verdict(f, "no bait for it: " + NoBaitFor(s, f));
+                continue;
+            }
             var uncaught = !s.IsInFishLog(f.ItemId);
-            var kind = (f.Legendary ? "blue " : "") + (uncaught && s.Goal == Goal.MissingFish ? "missing fish" : "fish");
+            var kind = (f.Legendary ? "blue " : "") + (uncaught && (s.Goal == Goal.MissingFish || c.IntuitionTimeTest(f)) ? "missing fish" : "fish");
 
             if (s.IntuitionActive)
             {
-                if (!IntuitionLasts(s, targetPath, lineOut, ChumAhead(s))) continue;
+                var chum = ChumAhead(s);
+                if (!IntuitionLasts(s, targetPath, lineOut, chum, out var left, out var need))
+                {
+                    Verdict(f, $"too little time left: needs about {Math.Max(need, MinIntuitionSeconds):0} s{(chum ? " even under Chum" : "")}, has {left:0} s");
+                    continue;
+                }
                 return new TargetPlan(f, true, false, targetPath, targetPath.Seconds,
                     $"Chase {f.Name} ({Via(targetPath)})",
                     $"Intuition active: going for {kind} {f.Name} {Via(targetPath)}");
@@ -334,6 +374,14 @@ internal sealed class TargetPlanner
                 $"{f.Name} is not in the fish log: {Via(p)} (~{p.Seconds:0} s per catch)");
         }
         return best;
+    }
+
+    /// <summary>The baits the fish bites on, and which of them the bag lacks.</summary>
+    private static string NoBaitFor(FishingSnapshot s, FishInfo f)
+    {
+        var baits = f.Baits.Select(b => b.BaitId).Distinct().ToArray();
+        if (baits.Length == 0) return "it takes a mooch only";
+        return string.Join(", ", baits.Select(b => FishingIds.BaitName(b) + (s.Inventory.TryGetValue(b, out var n) && n > 0 ? "" : " (none in the bags)")));
     }
 
     /// <summary>"Krill" or "Ragworm (Captain's Pen) > mooch Cieldalaes Roosterfish > mooch Akupara".</summary>

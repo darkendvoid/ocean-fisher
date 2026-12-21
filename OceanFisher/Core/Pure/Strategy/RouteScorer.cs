@@ -73,6 +73,30 @@ public static class RouteScorer
     }
 
     /// <summary>
+    /// The fish missing from the log at these stops that only the time of day keeps from <see cref="MissingOn"/>: the
+    /// bait could catch them, but they bite at other times ("Hells' Claw is missing but bites only at sunset"). 18:16 of
+    /// 2026-12-20: Open Ruby Sea at night had only Hells' Claw (sunset only) missing, and the log said nothing of it.
+    /// </summary>
+    public static IReadOnlyList<string> MissingOutsideTime(IEnumerable<StopInfo> stops, IFishData data, Func<uint, bool> isCaught, Func<uint, bool>? hasBait = null)
+    {
+        var has = hasBait ?? DefaultHasBait;
+        var av = new Availability(data);
+        var names = new List<string>();
+        foreach (var stop in stops)
+            foreach (var spot in new[] { stop.MainSpotId, stop.SpectralSpotId })
+                foreach (var f in av.AtSpot(spot))
+                    if (!Availability.TimeOk(f, stop.Time) && !isCaught(f.ItemId) && Reachable(data, f, has, new HashSet<uint>(), 0))
+                    {
+                        var text = $"{f.Name} is missing but bites {OnlyAt(f)}";
+                        if (!names.Contains(text)) names.Add(text);
+                    }
+        return names;
+    }
+
+    /// <summary>"only at sunset", "only at sunset or night".</summary>
+    private static string OnlyAt(FishInfo f) => "only at " + string.Join(" or ", f.Times!.Select(x => x.ToString().ToLowerInvariant()));
+
+    /// <summary>
     /// Number of fish missing from the log at these stops' spots at any time of day, whatever the baits: what the
     /// route has left, of which <see cref="MissingOn"/> is what this voyage can catch.
     /// </summary>

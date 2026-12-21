@@ -32,20 +32,37 @@ internal sealed record EvalContext(
     IReadOnlyDictionary<uint, double>? MissionCatchable = null,
     float IntuitionSecondsLeft = float.MaxValue,
     bool ChumAhead = false,
-    FishInfo? TriggerFor = null)
+    FishInfo? TriggerFor = null,
+    IReadOnlyDictionary<uint, int>? TestEarnedBy = null)
 {
     /// <summary>Planning as if intuition were up for any fish (the chase being weighed would earn it).</summary>
     public EvalContext WithIntuition() =>
         IntuitionActive && IntuitionEarnedBy == null && IntuitionSecondsLeft == float.MaxValue ? this
-            : this with { IntuitionActive = true, IntuitionEarnedBy = null, IntuitionSecondsLeft = float.MaxValue };
+            : this with { IntuitionActive = true, IntuitionEarnedBy = null, IntuitionSecondsLeft = float.MaxValue,
+                          TestEarnedBy = IntuitionEarnedBy ?? TestEarnedBy };
 
     /// <summary>
     /// Whether the active intuition is for this fish: its requirement is what earned it. With no record of how it
     /// was earned (null), any intuition fish may be the one.
     /// </summary>
-    public bool IntuitionFor(FishInfo f) =>
+    public bool IntuitionFor(FishInfo f) => IntuitionEarnedFor(f) && BitesInTime(f);
+
+    /// <summary>The active intuition was earned by this fish's requirement (the time left is not looked at).</summary>
+    public bool IntuitionEarnedFor(FishInfo f) =>
         IntuitionActive && (IntuitionEarnedBy is not { } earned ||
-                            f.Intuition.All(r => earned.GetValueOrDefault(r.ItemId) >= r.Count)) && BitesInTime(f);
+                            f.Intuition.All(r => earned.GetValueOrDefault(r.ItemId) >= r.Count));
+
+    /// <summary>
+    /// The narrow time-of-day exception: the game gave the intuition for this fish (we saw its requirement earn it), and
+    /// the fish is missing from the log, so it is chased whatever time of day its data says. The game's own intuition
+    /// is the evidence being tested. 18:22 voyage of 2026-12-20: Hells' Claw (listed at sunset only) got its
+    /// intuition ("The sea temperature rises") in Open Ruby Sea's spectral current at night. Needs a known record of
+    /// what earned it (kept by <see cref="WithIntuition"/> as <see cref="TestEarnedBy"/>), so planning ahead with no
+    /// intuition up never counts.
+    /// </summary>
+    public bool IntuitionTimeTest(FishInfo f) =>
+        IntuitionActive && (IntuitionEarnedBy ?? TestEarnedBy) is { } earned && f.NeedsIntuition && !IsInLog(f.ItemId) &&
+        !Availability.TimeOk(f, Time) && f.Intuition.All(r => earned.GetValueOrDefault(r.ItemId) >= r.Count);
 
     /// <summary>
     /// A fresh cast can still bring the fish while its intuition is up: its earliest bite (under Chum when it will be

@@ -142,6 +142,12 @@ public sealed record FishingSnapshot(
     /// </summary>
     public IReadOnlyDictionary<uint, int>? IntuitionEarnedBy { get; init; }
 
+    /// <summary>
+    /// False in the moments after Fisher's Intuition shows up: the catch that earned it can be reported a little later,
+    /// so <see cref="IntuitionEarnedBy"/> may still lack it (the reader's race window).
+    /// </summary>
+    public bool IntuitionSettled { get; init; } = true;
+
     /// <summary>Surface Slap can be used on the last catch (the game's flag; GP and level are checked separately).</summary>
     public bool CanSurfaceSlap { get; init; }
 

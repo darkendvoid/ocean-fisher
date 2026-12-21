@@ -181,6 +181,7 @@ public sealed unsafe class FishingStateReader : IDisposable
             IsInFishLog)
         {
             IntuitionEarnedBy = earnedBy == null ? null : new Dictionary<uint, int>(earnedBy),
+            IntuitionSettled = !intuitive || now - intuitionGainedAt >= GainRace + TimeSpan.FromMilliseconds(150),
             CanSurfaceSlap = handler != null && handler->CanSurfaceSlapPreviousCatch,
             SurfaceSlapActive = slapped,
             MakeshiftBaitActive = makeshift,

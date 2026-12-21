@@ -154,6 +154,22 @@ public sealed unsafe class VoyageRunner : IDisposable
     private uint? lastWeatherLogged;
     private int missionsLoggedZone = -1;
     private int outlookLoggedZone = -1;
+    /// <summary>The intuition now up has been reported (see <see cref="TrackIntuition"/>).</summary>
+    private bool intuitionReported;
+    private IntuitionTest? intuitionTest;
+    /// <summary>A missing fish chased on the game's intuition at a time its data says it can't bite, and what came of it.</summary>
+    private sealed class IntuitionTest
+    {
+        public string Fish = "";
+        public uint ItemId;
+        public int Casts;
+        /// <summary>The intuition (or stop) ended with a fish on the line: when, why, and the casts then; the landing is waited for.</summary>
+        public DateTime? EndedAt;
+        public string EndReason = "";
+        public int CastsAtEnd;
+        public DateTime? ClearedAt;
+        public readonly Dictionary<string, int> Bites = new();
+    }
     // The goal the fishing plays for: the chosen one, but the Missing goal at a stop with nothing missing falls back on
     // points (experience below the level cap). Re-checked every few seconds, since a catch can take the last one.
     private Goal fishingGoal;
@@ -468,6 +484,8 @@ public sealed unsafe class VoyageRunner : IDisposable
         Plan = "";
         Snapshot = null;
         zoneAtEntry = lastZoneLogged = missionsLoggedZone = outlookLoggedZone = -1;
+        intuitionTest = null;
+        intuitionReported = false;
         fishingSeen = null;
         resultsClosed = false;
         ashoreSince = null;
@@ -1149,6 +1167,7 @@ public sealed unsafe class VoyageRunner : IDisposable
 
     private void TickWaitForZone(DateTime now)
     {
+        FlushIntuitionTest(now);
         if (!ocean.Aboard) { Enter(VoyagePhase.WaitAshore, now); return; }
         if (ocean.Finished) { Enter(VoyagePhase.Results, now); return; }
         UpdateStats();
@@ -1173,12 +1192,18 @@ public sealed unsafe class VoyageRunner : IDisposable
     private void UpdateFishingGoal(DateTime now)
     {
         if (now < nextGoalCheck) return;
-        nextGoalCheck = now + TimeSpan.FromSeconds(5);
+        nextGoalCheck = now + TimeSpan.FromSeconds(30);
         var goal = ocean.Stop is { } stop ? GoalFor(new[] { stop }) : config.Goal;
         if (goal == fishingGoal) return;
         fishingGoal = goal;
         if (goal == config.Goal) DebugLog.Write("A missing fish can be caught here again: back to the Missing goal");
-        else Info($"Nothing here is missing from your fish log: fishing for {GoalFallback.Name(goal)} instead.");
+        else
+        {
+            var late = ocean.Stop is { } here ? RouteScorer.MissingOutsideTime(new[] { here }, fishData, reader.IsInFishLog, HasBait) : Array.Empty<string>();
+            Info(late.Count == 0
+                ? $"Nothing here is missing from your fish log: fishing for {GoalFallback.Name(goal)} instead."
+                : $"Nothing here can be caught for the fish log now ({string.Join("; ", late)}): fishing for {GoalFallback.Name(goal)} instead.");
+        }
     }
 
     /// <summary>
@@ -1211,6 +1236,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         if (CutsceneOrLoading()) return;
         if (now < nextFishTick) return;
         LogStopContext();
+        FlushIntuitionTest(now);
         if (Paused)
         {
             Status = "Paused: fish by hand, or Resume to carry on";
@@ -1232,6 +1258,7 @@ public sealed unsafe class VoyageRunner : IDisposable
             outlookLoggedZone = zoneAtEntry;
             DebugLog.Write("Mission outlook: {Outlook}", engine.MissionOutlookText(snap));
         }
+        TrackIntuition(snap, now);
         CheckUnconfirmed(snap, now);
         if (config.StrategyKey() != strategyKey)
         {
@@ -1257,6 +1284,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 if (hooked == ExecResult.Issued)
                 {
                     learner.NoteHook(decision.Kind);
+                    if (intuitionTest is { } test) test.Bites[hooks.LastTug.ToString()] = test.Bites.GetValueOrDefault(hooks.LastTug.ToString()) + 1;
                     DebugLog.Write("{Tug} bite: {Kind} ({Why}){Chum}", hooks.LastTug, decision.Kind, decision.Why,
                         executor.CastUnderChum ? $" [Chum: bit after {executor.SecondsSinceCast(now):0.0} s]" : "");
                 }
@@ -1289,6 +1317,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                     if (action is Cast or Mooch) executor.CastUnderChum = action is Cast && snap.ChumActive;
                     if (action is UseItem item) cordialSent = (item.ItemId, now, CordialCount(snap, item.ItemId), snap.Gp);
                     strategy.Issued(action);
+                    if (action is Cast && intuitionTest != null) intuitionTest.Casts++;
                     DebugLog.Write("{Action}: {Why}", action.GetType().Name, action.Why);
                 }
                 else if (result == ExecResult.Failed && action is UseFishingAction refused)
@@ -1467,6 +1496,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         // Once per stop: a stop whose fishing ended early (sold fish in its last seconds) isn't ended again when the next begins.
         if (zoneEndedFor == zoneAtEntry && zoneAtEntry >= 0) return;
         zoneEndedFor = zoneAtEntry;
+        EndIntuitionTest("the stop ended", DateTime.Now);
         UpdateStats();
         try { learner.OnZoneEnd(); }
         catch (Exception ex) { log.Warning(ex, "Learning from the zone failed"); }
@@ -1485,9 +1515,76 @@ public sealed unsafe class VoyageRunner : IDisposable
         }
     }
 
+    /// <summary>
+    /// When Fisher's Intuition starts: logs which fish it is for and whether it is chased (and why not) once, and when the
+    /// fish is a missing one outside its listed time, tells the user it is a test of the time data. When the intuition
+    /// ends without the fish, logs the result (a catch is reported by <see cref="OnCaught"/>).
+    /// </summary>
+    private void TrackIntuition(FishingSnapshot snap, DateTime now)
+    {
+        if (!snap.IntuitionActive)
+        {
+            intuitionReported = false;
+            EndIntuitionTest("the intuition ended", now);
+            return;
+        }
+        // The catch that earned it may still be on its way to the record (see FishingSnapshot.IntuitionSettled).
+        if (!snap.IntuitionSettled) return;
+        if (intuitionReported || strategy is not StrategyEngine engine) return;
+        intuitionReported = true;
+        var report = engine.IntuitionReport(snap);
+        DebugLog.Write("{Report}", report.Text);
+        if (report.TestFish == null) return;
+        if (report.TestChased)
+        {
+            EndIntuitionTest("a new intuition began", now, deferIfHooked: false);
+            intuitionTest = new IntuitionTest { Fish = report.TestFish, ItemId = report.TestItemId };
+            Info($"Intuition test: chasing {report.TestFish} outside its listed time ({report.TestTimes}) to check the data.");
+        }
+        else Info($"Intuition test: not chasing {report.TestFish} outside its listed time ({report.TestTimes}): {report.TestWhy}.");
+    }
+
+    /// <summary>
+    /// The test's fish did not come: says so with what the casts brought. With a fish hooked or being reeled in, the
+    /// landing is waited for (a few seconds, or until the next cast): that fish may be the one.
+    /// </summary>
+    private void EndIntuitionTest(string reason, DateTime now, bool deferIfHooked = true)
+    {
+        if (intuitionTest is not { } test) return;
+        if (deferIfHooked)
+        {
+            var busy = executor.Phase is FishingPhase.Bite or FishingPhase.Busy;
+            if (test.EndedAt == null && busy) { test.EndedAt = now; test.EndReason = reason; test.CastsAtEnd = test.Casts; }
+            if (test.EndedAt != null && test.Casts == test.CastsAtEnd)
+            {
+                // A fish still being hooked or reeled (a heavy one takes 10 s or more) may be the one: wait, up to a cap.
+                if (busy) { test.ClearedAt = null; if (now - test.EndedAt < IntuitionLandingWait) return; }
+                // The line is clear: the catch event follows the reel by a moment.
+                else if (now - (test.ClearedAt ??= now) < IntuitionCatchGrace) return;
+            }
+        }
+        intuitionTest = null;
+        var bites = test.Bites.Count == 0 ? "none" : string.Join(", ", test.Bites.Select(b => $"{b.Key} x{b.Value}"));
+        Info($"Intuition test result: {test.Fish} not caught ({test.Casts} cast{(test.Casts == 1 ? "" : "s")}, bites: {bites}; {reason}).");
+    }
+
+    /// <summary>The most a result waits for a fish being reeled; then a short grace after the line clears for the catch event.</summary>
+    private static readonly TimeSpan IntuitionLandingWait = TimeSpan.FromSeconds(30), IntuitionCatchGrace = TimeSpan.FromSeconds(1);
+
+    /// <summary>Writes a result that was held back for a landing, once the line is clear or the wait is over.</summary>
+    private void FlushIntuitionTest(DateTime now)
+    {
+        if (intuitionTest is { EndedAt: not null } test) EndIntuitionTest(test.EndReason, now);
+    }
+
     private void OnCaught(uint itemId, int amount, bool isLarge)
     {
         if (!OnDeck && phase != VoyagePhase.FishZone) return;
+        if (intuitionTest is { } test && PureIds.Norm(itemId) == test.ItemId)
+        {
+            intuitionTest = null;
+            Info($"Intuition test result: {test.Fish} caught at {ocean.Stop?.Time.ToString().ToLowerInvariant() ?? "this time"}: the time data is wrong.");
+        }
         var landed = Math.Max(1, amount);
         Stats.Catches += landed;
         try
