@@ -31,7 +31,7 @@ Updates arrive through `/xlplugins` like any other plugin. Releases and changelo
 | vnavmesh | **required**: walking to the NPCs and to the railing on deck |
 | Automator | optional: paused before a voyage and resumed afterwards, so the two can share one character |
 | AutoHook | optional: switched off while Ocean Fisher fishes and back on afterwards |
-| AutoRetainer | optional: a task it is still running (a Grand Company delivery, say) is waited for before setting off |
+| AutoRetainer | optional: a task it is still running (a Grand Company delivery, say) or its multi mode is waited for before setting off |
 
 You also need a Fisher gearset, and the Ocean Fishing quest done (the Ruby Sea / One River line and the Thavnairian
 coast have their own unlock quests; voyages on a line you haven't unlocked are skipped). Desynthesis needs
@@ -108,8 +108,9 @@ when it is greyed out. Number boxes are saved a second after you stop typing.
 1. **Hand-off**: pauses Automator if it is running, closes the crafting log or gathering window it left open, and waits
    for the character to be free (not crafting, gathering, in combat, casting or in a menu). It keeps waiting for as long
    as boarding still leaves time to reach the dock. If AutoRetainer is at work (a Grand Company delivery Automator
-   asked for, or Automator's own hold while AutoRetainer works) it waits for it to finish, and after 3 minutes stops
-   AutoRetainer's tasks so the voyage isn't missed. Automator is paused again whenever it runs during the voyage. With
+   asked for, say), has multi mode on, or Automator holds itself paused for it, it waits: up to 3 minutes (8 for
+   Automator's hold), and never so long that the voyage would be missed. Then it stops AutoRetainer's tasks and sets
+   off; multi mode is left on, with a warning. Automator is paused again whenever it runs during the voyage. With
    *Pause Automator* off and Automator running, it won't start (both would drive the character).
 2. **Gearset**: switches to the Fisher gearset (remembering the one you wore).
 3. **Travel**: teleports to Limsa Lominsa and takes the aethernet to the shard nearest Dryskthota.
@@ -123,7 +124,9 @@ when it is greyed out. Number boxes are saved a second after you stop typing.
    when the bite window has passed, cordials and Thaliak's Favor for GP, and spectral currents at full tilt.
 7. **Results**: closes the results window, waits to be back ashore.
 8. **After**: desynthesizes the ocean fish (not legendary ones, not your keep list), restores the gearset, switches
-   AutoHook back on and resumes Automator.
+   AutoHook back on and resumes Automator. If Automator was stopped during the voyage it stays stopped; if it was
+   reloaded (an update, say), which loses the paused run, it is started again from the beginning of its selected
+   sequence, or you are told to start it.
 
 Any failure ends the voyage cleanly: it stops moving, closes the NPC windows, puts everything back and says why in the
 Activity log and in chat. A failure on the ship waits there (Automator stays paused, AutoHook off) until you are back

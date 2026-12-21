@@ -118,7 +118,7 @@ public sealed class Plugin : IDalamudPlugin
             Runner = new VoyageRunner(Configuration, Activity, Log, Condition, ClientState, ObjectTable, DataManager, Lifestream, Vnavmesh,
                 Automator, AutoHook, GameUi, screens, readiness, GameData, FishData, Ocean, Hooks, Reader, Executor, Learner,
                 BuildStrategySettings, IsPluginLoaded, message => ChatGui.Print(message, ChatTag), windows, new AutomatorStatus(PluginInterface, Log),
-                new AutoRetainerIpc(PluginInterface, Log));
+                new AutoRetainerIpc(PluginInterface, Log), ChatGui);
             Scheduler = new VoyageScheduler(Configuration, GameData, FishData, Reader, Runner, Hooks, Condition, ObjectTable,
                 BuildStrategySettings, IsPluginLoaded, Activity);
             ipc = new OceanFisherIpc(PluginInterface, Framework, Log, () => Runner.IsBusy, () => Runner.PhaseName,

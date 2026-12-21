@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Services;
@@ -7,14 +8,17 @@ using OceanFisher.Core;
 namespace OceanFisher.Integrations;
 
 /// <summary>
-/// Client for Automator's IPC: pause it before a voyage and resume it afterwards. Every call is guarded; with
-/// Automator absent the answers are "not available" (false / null) and nothing throws.
+/// Client for Automator's IPC: pause it before a voyage and resume it (or, after a reload, start it) afterwards. Every
+/// call is guarded; with Automator absent the answers are "not available" (false / null) and nothing throws.
 /// </summary>
 public sealed class AutomatorClient : IDisposable
 {
     private readonly ICallGateSubscriber<string> getState;
     private readonly ICallGateSubscriber<bool> pause;
     private readonly ICallGateSubscriber<bool> resume;
+    private readonly ICallGateSubscriber<bool> start;
+    private readonly ICallGateSubscriber<string> getRunName;
+    private readonly IDalamudPluginInterface pi;
     private readonly ICallGateSubscriber<string, string, object> stateChanged;
     private readonly IPluginLog log;
     private bool subscribed;
@@ -22,6 +26,9 @@ public sealed class AutomatorClient : IDisposable
     public AutomatorClient(IDalamudPluginInterface pi, IPluginLog log)
     {
         this.log = log;
+        this.pi = pi;
+        start = pi.GetIpcSubscriber<bool>("Automator.Start");
+        getRunName = pi.GetIpcSubscriber<string>("Automator.GetRunName");
         getState = pi.GetIpcSubscriber<string>("Automator.GetState");
         pause = pi.GetIpcSubscriber<bool>("Automator.Pause");
         resume = pi.GetIpcSubscriber<bool>("Automator.Resume");
@@ -34,6 +41,27 @@ public sealed class AutomatorClient : IDisposable
         catch (Exception ex)
         {
             log.Verbose("Automator.StateChanged subscribe failed: {Message}", ex.Message);
+        }
+        pi.ActivePluginsChanged += OnPluginsChanged;
+    }
+
+    /// <summary>Dalamud loaded, unloaded or updated Automator. May come from any thread.</summary>
+    public event Action? PluginChanged;
+
+    /// <summary>The sequence of the active run; "" when none is, or Automator doesn't answer.</summary>
+    public string RunName
+    {
+        get
+        {
+            try
+            {
+                return getRunName.InvokeFunc();
+            }
+            catch (Exception ex)
+            {
+                log.Verbose("Automator.GetRunName failed: {Message}", ex.Message);
+                return "";
+            }
         }
     }
 
@@ -86,6 +114,34 @@ public sealed class AutomatorClient : IDisposable
         }
     }
 
+    /// <summary>Starts Automator's selected sequence. True when a run is going afterwards.</summary>
+    public bool TryStart()
+    {
+        try
+        {
+            return start.InvokeFunc();
+        }
+        catch (Exception ex)
+        {
+            log.Verbose("Automator.Start failed: {Message}", ex.Message);
+            return false;
+        }
+    }
+
+    private void OnPluginsChanged(IActivePluginsChangedEventArgs args)
+    {
+        try
+        {
+            if (!args.AffectedInternalNames.Contains("Automator", StringComparer.OrdinalIgnoreCase)) return;
+            DebugLog.Write("Automator: plugin {Kind}", args.Kind);
+            PluginChanged?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            log.Warning(ex, "Handling a plugin list change failed");
+        }
+    }
+
     private void OnStateChanged(string state, string reason)
     {
         try
@@ -100,6 +156,7 @@ public sealed class AutomatorClient : IDisposable
 
     public void Dispose()
     {
+        pi.ActivePluginsChanged -= OnPluginsChanged;
         if (!subscribed) return;
         subscribed = false;
         try
