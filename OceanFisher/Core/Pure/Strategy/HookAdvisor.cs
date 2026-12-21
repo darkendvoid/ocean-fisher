@@ -9,6 +9,17 @@ internal sealed class HookAdvisor
 {
     public const float WindowSlack = 1.5f;
 
+    /// <summary>
+    /// A Triple Hook is also worth its GP when what it adds over a plain hook, in the fish's own points, is this share
+    /// of <see cref="StrategySettings.TripleHookMinValue"/> (0.6 x 700 = 420, 0.6 points per GP). It takes the fish
+    /// that come seven or six at a time (Ghost Shark 78: 610 added, Gugrusaurus 79: 520) and leaves the three at a
+    /// time ones of 70-79 points (210, or 320 under Prize Catch) unless the GP would otherwise go unused. Simulated
+    /// voyages (2026-12-21) score about the same for 0.45 to 0.6, less at 0.3 or 0.75.
+    /// </summary>
+    public const double TripleGainShare = 0.6;
+    /// <summary>A catch's points on average, large ones (31%) counting double; 2 under Prize Catch.</summary>
+    public const double AverageLargeFactor = 1.31;
+
     private readonly IFishData data;
     private readonly Availability av;
     private readonly BaitEvaluator ev;
@@ -155,10 +166,21 @@ internal sealed class HookAdvisor
     private double Per(FishingSnapshot s, FishInfo f) => f.Points + (s.Goal == Goal.Leveling ? st.LevelingValuePerFish : 0);
 
     /// <summary>
+    /// A fish whose Triple Hook is worth its GP by its own points: points x yield over the minimum, or (unless the GP is
+    /// guarded for a missing fish) the gain over a plain hook over <see cref="TripleGainShare"/> of it.
+    /// </summary>
+    public bool TripleWorthy(EvalContext c, FishInfo f, double per) =>
+        f.TripleHookYield > 1 && (per * f.TripleHookYield >= st.TripleHookMinValue ||
+                                  !c.GpGuard && GainWorthy(per * AverageLargeFactor * (f.TripleHookYield - 1)));
+
+    private bool GainWorthy(double gain) => gain >= TripleGainShare * st.TripleHookMinValue;
+
+    /// <summary>
     /// Triple Hook (700 GP, high enough expected value; see <see cref="GpPlanner.CanTripleHook"/> for when), else Double
     /// Hook; null for a plain hook. The expected value counts the bonuses a catch advances (missions above all: a
     /// mission fish worth 10 points may be worth hundreds to the mission), and GP that would otherwise go unused is
-    /// spent whatever the minimum values say.
+    /// spent whatever the minimum values say. A Triple Hook is justified by points and missions only, not by the
+    /// count bonuses (<see cref="BonusPlanner"/>): they are reached with plain hooks or not at all, most voyages.
     /// </summary>
     private HookDecision? MultiHook(FishingSnapshot s, EvalContext c, IReadOnlyList<FishProb> cand, uint castBait, string name, uint? likely)
     {
@@ -178,22 +200,31 @@ internal sealed class HookAdvisor
         {
             int Y(FishInfo f) => Capable(f) && f.TripleHookYield > 1 ? f.TripleHookYield : 1;
             var exp = cand.Sum(x => x.P * Worth(x.Fish, Y(x.Fish)));
-            var bonus = exp - cand.Sum(x => x.P * Now(x.Fish) * Y(x.Fish));
+            // What justifies it: the fish's own points and the missions.
+            var e = BonusPlanner.ExpectedScore(c.Progress);
+            var missions = c.UseBonuses && s.Goal != Goal.Leveling
+                ? cand.Where(x => Capable(x.Fish)).Sum(x => x.P * BonusPlanner.MissionBonus(data, c, x.Fish, Y(x.Fish), e))
+                : 0;
+            var value = cand.Sum(x => x.P * Now(x.Fish) * Y(x.Fish)) + missions;
+            var gain = cand.Sum(x => x.P * Per(x.Fish) * (s.PrizeCatchActive ? 2 : AverageLargeFactor) * (Y(x.Fish) - 1));
+            var byGain = !c.GpGuard && GainWorthy(gain);
             var share = cand.Where(x => Capable(x.Fish) && x.Fish.TripleHookYield >= 3).Sum(x => x.P);
             var unknownShare = cand.Where(x => Capable(x.Fish) && !x.Fish.PointsKnown && x.Fish.TripleHookYield >= 3).Sum(x => x.P);
             var spend = spare >= FishingIds.TripleHookGp && top.TripleHookYield > top.DoubleHookYield;
             // Not the 700 GP a far better bite later in the current would need (Identical Cast is there for this one).
             var keep = !spend && !s.IdenticalCastActive && s.Goal != Goal.Leveling &&
-                       KeepForTripleHook(s, c, castBait, exp - cand.Sum(x => x.P * Worth(x.Fish, 1)), FishingIds.TripleHookGp, Per, Capable);
-            if (!keep && (s.Goal == Goal.Leveling ? share >= 0.5 : exp >= st.TripleHookMinValue || unknownShare >= 0.5 || spend))
+                       Keep(s, c, castBait, exp - cand.Sum(x => x.P * Worth(x.Fish, 1)), FishingIds.TripleHookGp, top, Per, Capable);
+            if (!keep && (s.Goal == Goal.Leveling ? share >= 0.5 : value >= st.TripleHookMinValue || byGain || unknownShare >= 0.5 || spend))
                 return new HookDecision(HookKind.TripleHook,
                     s.Goal == Goal.Leveling
                         ? $"Triple Hook: {name} (x{top.TripleHookYield} catches for leveling)"
-                        : exp >= st.TripleHookMinValue
-                            ? $"Triple Hook: {name} ({top.Points * large}x{top.TripleHookYield} = {top.Points * large * top.TripleHookYield}{(large > 1 ? " large" : "")}, expected {exp:0}{BonusNote(bonus)} >= {st.TripleHookMinValue})"
-                            : unknownShare >= 0.5
-                                ? $"Triple Hook: {name} (x{top.TripleHookYield}; points not known yet for {unknownShare:P0} of this bite, so it may be worth more than the estimate of {exp:0})"
-                                : $"Triple Hook: {name} ({top.Points * large}x{top.TripleHookYield}, expected {exp:0}{BonusNote(bonus)}; {SpareNote(s, spare)})",
+                        : value >= st.TripleHookMinValue
+                            ? $"Triple Hook: {name} ({top.Points * large}x{top.TripleHookYield} = {top.Points * large * top.TripleHookYield}{(large > 1 ? " large" : "")}, expected {value:0}{MissionNote(missions)} >= {st.TripleHookMinValue})"
+                            : byGain
+                                ? $"Triple Hook: {name} ({top.Points * large}x{top.TripleHookYield} = {top.Points * large * top.TripleHookYield}{(large > 1 ? " large" : "")}, adds about {gain:0} points over a plain hook >= {TripleGainShare * st.TripleHookMinValue:0})"
+                                : unknownShare >= 0.5
+                                    ? $"Triple Hook: {name} (x{top.TripleHookYield}; points not known yet for {unknownShare:P0} of this bite, so it may be worth more than the estimate of {value:0})"
+                                    : $"Triple Hook: {name} ({top.Points * large}x{top.TripleHookYield}, expected {value:0}{MissionNote(missions)}; {SpareNote(s, spare)})",
                     likely);
         }
 
@@ -207,7 +238,7 @@ internal sealed class HookAdvisor
             if (s.Goal == Goal.Leveling ? share >= 0.5 : exp >= st.DoubleHookMinValue || spend)
             {
                 // Spare GP already leaves the GP for the Triple Hooks to come.
-                if (spend || !KeepForTripleHook(s, c, castBait, exp - cand.Sum(x => x.P * Worth(x.Fish, 1)), FishingIds.DoubleHookGp, Per, Capable))
+                if (spend || !Keep(s, c, castBait, exp - cand.Sum(x => x.P * Worth(x.Fish, 1)), FishingIds.DoubleHookGp, top, Per, Capable))
                     return new HookDecision(HookKind.DoubleHook,
                         exp >= st.DoubleHookMinValue || s.Goal == Goal.Leveling
                             ? $"Double Hook: {name} ({top.Points * large}x{top.DoubleHookYield}, expected {exp:0}{BonusNote(bonus)})"
@@ -217,6 +248,8 @@ internal sealed class HookAdvisor
         }
         return null;
     }
+
+    private static string MissionNote(double missions) => missions >= 1 ? $", {missions:0} of it from missions" : "";
 
     private static string BonusNote(double bonus) => bonus >= 1 ? $", {bonus:0} of it from missions and bonuses" : "";
 
@@ -263,7 +296,7 @@ internal sealed class HookAdvisor
         {
             var f = x.Fish;
             if (!capable(f)) continue;
-            if (tripleOk && f.TripleHookYield > 1 && per(f) * f.TripleHookYield >= st.TripleHookMinValue) perCast += x.P * FishingIds.TripleHookGp;
+            if (tripleOk && TripleWorthy(c, f, per(f))) perCast += x.P * FishingIds.TripleHookGp;
             else if (doubleOk && f.DoubleHookYield > 1 && per(f) * f.DoubleHookYield >= st.DoubleHookMinValue) perCast += x.P * FishingIds.DoubleHookGp;
         }
         // The casts after this one.
@@ -273,8 +306,21 @@ internal sealed class HookAdvisor
     }
 
     /// <summary>
+    /// Whether to keep the GP from this multi hook (<see cref="KeepForTripleHook"/>): for the big fish (points x yield
+    /// over the minimum), and, when the fish bitten is not itself worth a Triple Hook, also for those worth one by their
+    /// gain (Ghost Shark against a Double Hook on a Heavenskey). The big ones are weighed on their own first, so that the
+    /// more common lesser ones don't water down what a Funnel Shark is worth waiting for.
+    /// </summary>
+    private bool Keep(FishingSnapshot s, EvalContext c, uint castBait, double gain, int cost, FishInfo bitten,
+        Func<FishInfo, double> per, Func<FishInfo, bool> capable) =>
+        KeepForTripleHook(s, c, castBait, gain, cost, per, capable,
+            f => per(f) * f.TripleHookYield >= st.TripleHookMinValue) ||
+        !TripleWorthy(c, bitten, per(bitten)) &&
+        KeepForTripleHook(s, c, castBait, gain, cost, per, capable, f => TripleWorthy(c, f, per(f)));
+
+    /// <summary>
     /// In a spectral current a Double Hook (or a Triple Hook on a lesser fish) spends GP a far better multi hook may need later: a fish worth a Triple Hook
-    /// (points x yield over the minimum, such as Mopbeard 198 x 7) bites now and then. Keep the GP when what it is worth
+    /// (<paramref name="waitFor"/>, such as Mopbeard 198 x 7) bites now and then. Keep the GP when what it is worth
     /// to that bite over the rest of the current is more than this Double Hook's gain. The GP counts what regenerates
     /// and what Thaliak's Favor (and a cordial) can put back: under 700 now can still be a Triple Hook later, and the 400
     /// spent now can still leave a Double Hook for it.
@@ -287,7 +333,7 @@ internal sealed class HookAdvisor
     /// <param name="gain">What the multi hook about to be used adds over a plain hook.</param>
     /// <param name="cost">Its GP: a Double Hook's 400, or a Triple Hook's 700 on a lesser fish.</param>
     private bool KeepForTripleHook(FishingSnapshot s, EvalContext c, uint castBait, double gain, int cost,
-        Func<FishInfo, double> per, Func<FishInfo, bool> capable)
+        Func<FishInfo, double> per, Func<FishInfo, bool> capable, Func<FishInfo, bool> waitFor)
     {
         if (!st.UseTripleHook || !(s.Spectral || s.IdenticalCastActive) || !s.UsableActions.Contains(FishingIds.TripleHook)) return false;
         var left = s.SecondsLeftInSpectral - 5;
@@ -302,7 +348,7 @@ internal sealed class HookAdvisor
         {
             var f = x.Fish;
             if (!capable(f) || f.TripleHookYield <= 1) continue;
-            var worthy = s.Goal == Goal.Leveling ? f.TripleHookYield >= 3 : per(f) * f.TripleHookYield >= st.TripleHookMinValue;
+            var worthy = s.Goal == Goal.Leveling ? f.TripleHookYield >= 3 : waitFor(f);
             if (!worthy) continue;
             share += x.P;
             thGain += x.P * per(f) * (f.TripleHookYield - 1);

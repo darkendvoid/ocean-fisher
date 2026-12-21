@@ -91,9 +91,10 @@ public class ReviewFixTests
         var snap = new Snap { Time = TimeOfDay.Sunset, Gp = 1000, MaxGp = 1000, CurrentBait = Kit.Plump }.Spectralize(110);
         // Ghost Shark (strong, 3-4 s) would be a Double Hook, but a Funnel Shark Triple Hook is worth more.
         Assert.Equal(HookKind.Hook, engine.OnBite(snap.Build(), Tug.Strong, 3.5f, Kit.Plump).Kind);
-        // With room for both, or nearly no current left, the Double Hook is fine.
+        // With GP for this and still a Double Hook on a Funnel Shark, or nearly no current left, Ghost Shark (seven at
+        // a time) is Triple Hooked.
         snap.Gp = 1100;
-        Assert.Equal(HookKind.DoubleHook, engine.OnBite(snap.Build(), Tug.Strong, 3.5f, Kit.Plump).Kind);
+        Assert.Equal(HookKind.TripleHook, engine.OnBite(snap.Build(), Tug.Strong, 3.5f, Kit.Plump).Kind);
         // Nearly no current left: the GP has nothing better to wait for, and a Triple Hook beats a Double one.
         snap.Gp = 1000;
         snap.SpectralLeft = 12;
@@ -243,8 +244,9 @@ public class ReviewFixTests
         var f = FishInCategory(cat);
         var target = BonusPlanner.Individual.First(x => x.Category == cat).Target;
         double Bonus(int have) => BonusPlanner.CatchBonus(Kit.Db, Ctx(new VoyageProgress(3000, Counts((cat, have)), 0, false, false)), f, 1);
-        Assert.True(Bonus(target - 10) > 0);
-        Assert.True(Bonus(target - 1) >= Bonus(target - 10));
+        // About 18 such catches can be expected: 19 still needed is on the edge, 1 is all but sure.
+        Assert.True(Bonus(target - 19) > 0);
+        Assert.True(Bonus(target - 19) > Bonus(target - 1));
         Assert.Equal(0, Bonus(target));   // already reached
         Assert.Equal(0, BonusPlanner.CatchBonus(Kit.Db, Ctx(null), f, 1));   // unknown progress: nothing assumed
         // Not reachable in the time left: no value.

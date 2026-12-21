@@ -46,9 +46,10 @@ public class SpectralGpTests
         // Ghost Shark (strong, 3-4 s): a Double Hook, but 1000 - 400 leaves too little for a Funnel Shark Triple Hook ...
         var snap = new Snap { Time = TimeOfDay.Sunset, Gp = 1000, MaxGp = 1000, CurrentBait = Kit.Plump }.Spectralize(110);
         Assert.Equal(HookKind.Hook, engine.OnBite(snap.Build(), Tug.Strong, 3.5f, Kit.Plump).Kind);
-        // ... unless Thaliak's Favor puts 150 back.
+        // ... unless Thaliak's Favor puts 150 back. Then the seven-at-a-time Ghost Shark takes the Triple Hook itself:
+        // the 450 left still make a Double Hook for a Funnel Shark.
         snap.Stacks = 3;
-        Assert.Equal(HookKind.DoubleHook, engine.OnBite(snap.Build(), Tug.Strong, 3.5f, Kit.Plump).Kind);
+        Assert.Equal(HookKind.TripleHook, engine.OnBite(snap.Build(), Tug.Strong, 3.5f, Kit.Plump).Kind);
     }
 
     [Theory]

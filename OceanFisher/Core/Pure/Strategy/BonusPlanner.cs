@@ -15,8 +15,9 @@ internal sealed class RouteBonusStats
 
 /// <summary>
 /// The end-of-voyage bonus multipliers a solo player can reach (pf-n "bonuses", IKDContentBonus) and what a single
-/// catch is worth towards them: (multiplier - 1) x expected voyage score / catches still needed. The count bonuses are
-/// capped so they never dwarf the fish's own points; missions are not (see <see cref="MissionBonus"/>).
+/// catch is worth towards them: (multiplier - 1) x expected voyage score x how much it raises the chance of reaching
+/// the bonus (<see cref="ReachChance"/>). The count bonuses are capped so they never dwarf the fish's own points;
+/// missions are not (see <see cref="MissionBonus"/>).
 /// </summary>
 internal static class BonusPlanner
 {
@@ -26,6 +27,10 @@ internal static class BonusPlanner
     public const double SecondsPerSpectralCatch = 8;
     public const double SecondsPerStop = 300;
     public const double SpectralSecondsPerStop = 110;
+    /// <summary>A whole current's fish, multi hooks included (08:00 voyage of 2026-12-21: 16, 16 and about 16).</summary>
+    public const double SpectralCatchesPerCurrent = 15;
+    /// <summary>Share of the catches to come that an individual category's fish may be, when fished for.</summary>
+    public const double CategoryShare = 0.5;
 
     /// <summary>IKDContentBonus individual categories: id, fish needed, multiplier.</summary>
     public static readonly (uint Category, int Target, double Mult)[] Individual =
@@ -73,15 +78,22 @@ internal static class BonusPlanner
             {
                 if (!cats.Contains(cat)) continue;
                 var need = target - (p.IndividualCounts.TryGetValue(cat, out var n) ? n : 0);
-                if (need <= 0 || need > CatchCapacity(c) * 0.5) continue;
-                sum += (mult - 1) * e / need * Math.Min(yield, need);
+                if (need <= 0) continue;
+                var straight = need > CatchCapacity(c) * 0.5 ? 0 : (double)Math.Min(yield, need) / need;
+                var catches = CatchCapacity(c) * CategoryShare;
+                sum += (mult - 1) * e * Share(c, straight,
+                    () => ReachChance(need - yield, catches - 1) - ReachChance(need, catches - 1));
             }
             if (c.Spectral)
                 foreach (var (target, mult) in SpectralCatchBonuses)
                 {
                     var need = target - p.SpectralCatches;
-                    if (need <= 0 || need > SpectralCapacity(c) * 0.7) continue;
-                    sum += (mult - 1) * e / need * Math.Min(yield, need);
+                    if (need <= 0) continue;
+                    var straight = need > SpectralCapacity(c) * 0.7 ? 0 : (double)Math.Min(yield, need) / need;
+                    var now = c.SecondsLeft / SecondsPerSpectralCatch - 1;
+                    var later = p.StopsAfterThis;
+                    sum += (mult - 1) * e * Share(c, straight,
+                        () => SpectralReachChance(need - yield, now, later) - SpectralReachChance(need, now, later));
                 }
         }
 
@@ -96,6 +108,38 @@ internal static class BonusPlanner
         if (f.Stars == 4 && c.Progress is not { Caught4Star: true }) oneOff = (RareCatchMult - 1) * e;
         else if (f.Stars == 5 && c.Progress is not { Caught5Star: true }) oneOff = (LifetimeMult - 1) * e;
         return capped + Math.Min(oneOff, 4 * f.Points + 20);
+    }
+
+    /// <summary>
+    /// What share of a count bonus a catch is worth: how much it raises the chance of reaching it, so about nothing
+    /// once the bonus is all but sure or out of reach. It was the even share 1/need, which paid 370 for three fish
+    /// towards the 35 spectral catches on a voyage that ended with 49 (08:00 of 2026-12-21, three Triple Hooks).
+    /// Leveling keeps the even share, and so does <see cref="EvalContext.GpGuard"/>: a missing-fish chase is played
+    /// exactly as before.
+    /// </summary>
+    private static double Share(EvalContext c, double straight, Func<double> gain)
+    {
+        return c.Goal == Goal.Leveling || c.GpGuard ? straight : Math.Max(0, gain());
+    }
+
+    /// <summary>Chance of at least <paramref name="need"/> more catches when <paramref name="expected"/> are (1 when none are needed).</summary>
+    public static double ReachChance(int need, double expected) => need <= 0 ? 1 : MissionPlanner.Chance(expected, need);
+
+    /// <summary>
+    /// <see cref="ReachChance"/> for the spectral catches: the big unknown is how many of the later stops get a current
+    /// at all, so it is weighed over that number (each at <see cref="MissionPlanner.SpectralChance"/>).
+    /// </summary>
+    /// <param name="now">Catches expected from the rest of the current running now.</param>
+    public static double SpectralReachChance(int need, double now, int laterStops)
+    {
+        double sum = 0, ways = 1;
+        for (var k = 0; k <= laterStops; k++)
+        {
+            var p = ways * Math.Pow(MissionPlanner.SpectralChance, k) * Math.Pow(1 - MissionPlanner.SpectralChance, laterStops - k);
+            sum += p * ReachChance(need, Math.Max(0, now) + k * SpectralCatchesPerCurrent);
+            ways *= (double)(laterStops - k) / (k + 1);
+        }
+        return sum;
     }
 
     /// <summary>
