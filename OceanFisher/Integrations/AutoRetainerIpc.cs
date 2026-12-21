@@ -7,8 +7,8 @@ namespace OceanFisher.Integrations;
 
 /// <summary>
 /// AutoRetainer's IPC, only to see that it is at work (a Grand Company delivery Automator asked for, say) or has multi
-/// mode on, and to stop it. Pausing Automator doesn't stop AutoRetainer: on 2026-12-14 a delivery still under way sent our trip to Limsa
-/// short of the aetheryte.
+/// mode on, and to stop it. Pausing Automator doesn't stop AutoRetainer: on 2026-12-14 a delivery still under way
+/// sent our trip to Limsa short of the aetheryte.
 /// </summary>
 public sealed class AutoRetainerIpc
 {

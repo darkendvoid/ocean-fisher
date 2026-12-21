@@ -127,6 +127,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private readonly AutomatorHold automatorHold = new();
     private bool watchAutomator;
     private bool repause;
+    private bool handOffPauseFailed;
     private DateTime nextAutomatorPoll;
     private int errorStreak;
     private bool abortByUser;
@@ -451,7 +452,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     {
         Stats = new VoyageStats { Route = route, StartedAt = DateTime.Now };
         automatorHold.Reset();
-        handOffStarted = watchAutomator = turnedOffAutoHook = switchedGearset = repause = false;
+        handOffStarted = watchAutomator = turnedOffAutoHook = switchedGearset = repause = handOffPauseFailed = false;
         autoRetainerWait.Reset();
         errorStreak = 0;
         abortByUser = abortSkipAshore = positionedWarned = false;
@@ -900,8 +901,8 @@ public sealed unsafe class VoyageRunner : IDisposable
         // Automator 1.5.6+ reports "Pausing" while it finishes the gathering node in hand and closes its windows:
         // closing anything under it then is what left the game stuck in its gathering state. Once it says Paused, close
         // whatever is still open (an older Automator leaves that to us).
-        var blocker = AutomatorPausing() ?? windows.CloseCraftingAndGathering(now) ?? AutoRetainerBlocker(now) ??
-                      readiness.Blocker(now);
+        var blocker = PauseResumedAutomator() ?? AutomatorPausing() ?? windows.CloseCraftingAndGathering(now) ??
+                      AutoRetainerBlocker(now) ?? readiness.Blocker(now);
         if (blocker == null)
         {
             Enter(VoyagePhase.Gearset, now);
@@ -913,6 +914,22 @@ public sealed unsafe class VoyageRunner : IDisposable
             ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= Voyage.BoardingEndUnix - TripSeconds
             : now - phaseSince > HandOffLimit;
         if (late) Abort($"The character never became free ({blocker}).");
+    }
+
+    /// <summary>
+    /// Automator running again during the hand-off (its AutoRetainer hold has ended, say) is paused at once: its
+    /// StateChanged comes a framework tick later and the poll up to a second later, and the hand-off could move on
+    /// meanwhile. Blocks for this tick, so <see cref="AutomatorPausing"/> covers the wind-down from the next. A refused
+    /// pause doesn't block.
+    /// </summary>
+    private string? PauseResumedAutomator()
+    {
+        if (!watchAutomator || automatorHold.Holding || automator.State != "Running") return null;
+        repause = false;
+        if (PauseAgain()) return "Automator is pausing";
+        if (!handOffPauseFailed) Warn("Couldn't pause Automator; going on anyway.");
+        handOffPauseFailed = true;
+        return null;
     }
 
     /// <summary>Automator is still coming to rest after our pause (finishing a node, closing windows), or null.</summary>
@@ -988,12 +1005,19 @@ public sealed unsafe class VoyageRunner : IDisposable
         }
         if (!repause) return;
         repause = false;
+        // The event can arrive after we've already paused it for this.
+        if (automatorHold.Holding && automator.State != "Running") return;
+        PauseAgain();
+    }
+
+    /// <summary>Pauses a running Automator during the voyage and takes hold of it. False when it refused.</summary>
+    private bool PauseAgain()
+    {
         var name = automator.RunName;
-        if (automator.TryPause())
-        {
-            automatorHold.Paused(name);
-            Warn("Automator was running during a voyage; paused it again.");
-        }
+        if (!automator.TryPause()) return false;
+        automatorHold.Paused(name);
+        Warn("Automator was running during a voyage; paused it again.");
+        return true;
     }
 
     // ------------------------------------------------------------------------------------------------------- bait

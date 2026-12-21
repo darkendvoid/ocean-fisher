@@ -8,8 +8,8 @@ using OceanFisher.Core;
 namespace OceanFisher.Integrations;
 
 /// <summary>
-/// Client for Automator's IPC: pause it before a voyage and resume it (or, after a reload, start it) afterwards. Every call is guarded; with
-/// Automator absent the answers are "not available" (false / null) and nothing throws.
+/// Client for Automator's IPC: pause it before a voyage and resume it (or, after a reload, start it) afterwards. Every
+/// call is guarded; with Automator absent the answers are "not available" (false / null) and nothing throws.
 /// </summary>
 public sealed class AutomatorClient : IDisposable
 {
