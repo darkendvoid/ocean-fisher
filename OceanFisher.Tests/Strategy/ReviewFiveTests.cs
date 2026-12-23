@@ -143,7 +143,7 @@ public class ReviewFiveTests
         {
             var snap = new Snap
             {
-                Goal = Goal.MissingFish, Main = 290, Spectral = 291, Time = TimeOfDay.Sunset, Gp = 990, MaxGp = 1100, ZoneLeft = 300,
+                Goal = Goal.MissingFish, Main = 290, Spectral = 291, Time = TimeOfDay.Sunset, Gp = 1100, MaxGp = 1200, ZoneLeft = 300,   // 700 and the 400 a missing fish's try keeps
                 CurrentBait = Kit.Plump,
             }.Spectralize(150).With(27590, 20);
             foreach (var f in Kit.Db.FishAt(291).Concat(Kit.Db.FishAt(290))) if (f.ItemId != claw.ItemId) snap.Logged.Add(f.ItemId);

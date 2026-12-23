@@ -413,7 +413,9 @@ For the current fishing spot (main, or spectral spot when `Spectral`) and a cand
    Points always considers green fish when ≥ 90 s left in the zone and not spectral). While intuition is not
    active: fish for the next missing requirement (its best bait / mooch), counting `CaughtThisStop`. When
    active: use the target's bait. Skip the chase if its bait isn't in the inventory, or there's clearly not enough
-   time (sum of requirement cycles > time left).
+   time (sum of requirement cycles > time left). With intuition up, Chum keeps Surface Slap's 200 GP only while a
+   slap is planned (`GpPlanner.SlapReserve`, the one rule for Chum, the chase's timing and the let-go). A bite that
+   can't be the target is let go only if the next cast, needing its own Chum, can still bring it.
 5. **Spectral rest**: `ShouldReelIn` returns true when the line went in before a spectral current started
    (`castInSpectral == false && s.Spectral`).
 6. **Early reel-in**: when chasing a specific target (intuition active, or MissingFish targets) and
@@ -429,6 +431,10 @@ For the current fishing spot (main, or spectral spot when `Spectral`) and a cand
   added over a plain hook (× 1.31 for large ones, × 2 under Prize Catch) ≥ `0.6 × TripleHookMinValue`; or GP that
   would go unused. Count bonuses never justify it (Leveling: TH yield ≥ 3 on half the bite). **Double Hook** with
   400 GP when points × yield plus all bonuses ≥ `DoubleHookMinValue`. Never DH/TH a legendary or an intuition fish.
+- **Requirement fish of a missing target** (while building its intuition): **Double Hook** when two or more are still
+  needed and the yield covers them (off the bait: ≥ 45% of the bite, and 100 GP for a Chum left after it, counting
+  Thaliak's Favor and a cordial; mooched: 400 GP is enough). A multi hook on the last one needed leaves 400 GP
+  (Thaliak's Favor counted); for a logged target, 200.
 - **Count bonuses** (spectral catches, individual categories) are worth `(mult − 1) × expected score × the chance a
   catch adds` to reaching them: Poisson over the catches to come, for spectral catches mixed over how many later stops
   get a current (15 catches each). Capped at `1.5 × points × yield + 20 × yield`.
@@ -501,7 +507,8 @@ Automator if we paused it) → Idle`.
 - `Scheduler` (when *Auto-join* is on): each second, find the next voyage on the allowed line(s); `Auto` line picks
   the higher `RouteScorer` score; MissingFish skips voyages with nothing uncaught. Starts the runner at
   `boarding start − LeadMinutes` (default 3). Doesn't start while in a duty, in combat, or another
-  (non-Automator) duty queue; if Automator is running, it is paused at that point.
+  (non-Automator) duty queue; if Automator is running, it is paused at that point. `AutoJoinJournal` (pure) logs each
+  change of state (debug log) and each boarding missed, once, with the reason (Activity log when auto-join was on).
 - `/oceanfisher go` starts for the next voyage now (waits at the dock if early). `/oceanfisher stop` aborts.
   `/oceanfisher fish` runs only the on-deck part (for a manual boarding).
 

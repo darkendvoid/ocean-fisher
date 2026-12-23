@@ -148,6 +148,12 @@ public sealed record FishingSnapshot(
     /// </summary>
     public bool IntuitionSettled { get; init; } = true;
 
+    /// <summary>
+    /// What had been landed in the spectral current that has ended at this stop, when it ended (the requirement counts
+    /// start over there). Only for the intuition report; no decision reads it. Null when no current has ended.
+    /// </summary>
+    public IReadOnlyDictionary<uint, int>? CaughtInEndedCurrent { get; init; }
+
     /// <summary>Surface Slap can be used on the last catch (the game's flag; GP and level are checked separately).</summary>
     public bool CanSurfaceSlap { get; init; }
 

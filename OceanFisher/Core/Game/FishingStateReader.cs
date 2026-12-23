@@ -64,6 +64,7 @@ public sealed unsafe class FishingStateReader : IDisposable
     /// </summary>
     public void ActionRefused(uint actionId) => refusedActions.Add(actionId);
     private Dictionary<uint, int>? earnedBy;
+    private Dictionary<uint, int>? endedCurrent;   // for the intuition report only
     private bool makeshiftSinceCatch;
     private bool lastCatchUnderMakeshift;
 
@@ -96,6 +97,7 @@ public sealed unsafe class FishingStateReader : IDisposable
     {
         caught.Clear();
         earnedBy = null;
+        endedCurrent = null;
         LastCatch = null;
         LastCatchLarge = null;
         lastCatchUnderMakeshift = false;
@@ -121,12 +123,16 @@ public sealed unsafe class FishingStateReader : IDisposable
             lastRoute = ocean.RouteId;
             ResetCaught();
         }
-        else if (lastSpectral is { } was && was != ocean.Spectral && caught.Count > 0)
+        else if (lastSpectral is { } was && was != ocean.Spectral)
         {
+            endedCurrent = was ? new Dictionary<uint, int>(caught) : null;
             // A spectral current starting or ending moves us to another fishing hole, and the game starts every
             // intuition requirement over (1/3 Crimson Kelp before the current counts for nothing in it).
-            DebugLog.Write("Spectral current {State}: intuition requirement counts start over", ocean.Spectral ? "started" : "ended");
-            caught.Clear();
+            if (caught.Count > 0)
+            {
+                DebugLog.Write("Spectral current {State}: intuition requirement counts start over", ocean.Spectral ? "started" : "ended");
+                caught.Clear();
+            }
         }
         lastSpectral = ocean.Spectral;
 
@@ -181,6 +187,7 @@ public sealed unsafe class FishingStateReader : IDisposable
             IsInFishLog)
         {
             IntuitionEarnedBy = earnedBy == null ? null : new Dictionary<uint, int>(earnedBy),
+            CaughtInEndedCurrent = endedCurrent,
             IntuitionSettled = !intuitive || now - intuitionGainedAt >= GainRace + TimeSpan.FromMilliseconds(150),
             CanSurfaceSlap = handler != null && handler->CanSurfaceSlapPreviousCatch,
             SurfaceSlapActive = slapped,

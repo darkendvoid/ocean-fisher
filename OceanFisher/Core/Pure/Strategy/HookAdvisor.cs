@@ -82,8 +82,7 @@ internal sealed class HookAdvisor
         // judged like any other (04:00 voyage of 2026-12-17: a Ticinepomis let go for Seafaring Toad, a !!! at 9 s or
         // later, with 3 s of its intuition left).
         if (s.IntuitionActive && plan is { Chase: true, Building: false } && !CouldBe(plan.Target, tug, t, castBait, slack) &&
-            TargetPlanner.IntuitionLasts(s with { IntuitionSecondsLeft = s.IntuitionSecondsLeft - LetGoSeconds }, plan.Path, null,
-                s.ChumActive || GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp)))
+            RecastFits(s, c, plan))
         {
             var stone = plan.Path.Steps.FirstOrDefault(x => x.BaitOrFishId == castBait &&
                                                              x.Catch.ItemId != plan.Target.ItemId && CouldBe(x.Catch, tug, t, castBait, slack));
@@ -110,11 +109,11 @@ internal sealed class HookAdvisor
                                                         cand.Any(y => y.Fish.ItemId == x.Catch.ItemId && y.P >= 0.3));
         if (plan != null && step != null)
         {
+            if (plan is { Chase: true, Building: true } && DoubleForTwo(s, c, cand, plan.Target, step) is { } both) return both;
             // The last fish an intuition needs, in a spectral current: a Triple (or Double) Hook lands it just the same,
             // with the rest as points. Only the last one, so the requirement is met however the game counts the extras.
             if (plan is { Chase: true, Building: true } && LastOneNeeded(s, plan.Target, step.Catch) &&
-                s.Gp >= FishingIds.TripleHookGp + KeepForChaseGp &&
-                MultiHook(s, c, cand, castBait, Name(), likely) is { } multi)
+                LastOneHook(s, c, plan.Target, cand, castBait, Name(), likely) is { } multi)
                 return multi with { Why = $"{multi.Why}; that is the last {step.Catch.Name} {plan.Target.Name} needs" };
             return new HookDecision(HookKind.Hook, $"Hook: {step.Catch.Name} is the next step of the plan ({plan.Text}){IntuitionNote(s, step.Catch)}",
                 step.Catch.ItemId);
@@ -150,8 +149,78 @@ internal sealed class HookAdvisor
     /// <summary>From a bite let go to the next line in the water (logs: about 2 s).</summary>
     public const float LetGoSeconds = 2;
 
-    /// <summary>GP left after a Triple Hook on a requirement fish, for the chase that follows (Mooch II, Surface Slap).</summary>
+    /// <summary>
+    /// A cast after letting this bite go can still bring the target in the intuition left. Judged on that cast: a Chum
+    /// that is up now belongs to the cast that has just bitten and is used up by it, so the next one needs its own GP
+    /// and takes Chum's second first.
+    /// </summary>
+    private bool RecastFits(FishingSnapshot s, EvalContext c, TargetPlan plan)
+    {
+        var next = s with { IntuitionSecondsLeft = s.IntuitionSecondsLeft - LetGoSeconds, ChumActive = false };
+        var chum = GpPlanner.ChumUsable(next, st, GpPlanner.SlapReserve(data, ev, st, next, c, plan.Target, plan.Path));
+        return TargetPlanner.IntuitionLasts(next, plan.Path, null, chum);
+    }
+
+    /// <summary>GP left after a multi hook on a requirement fish, for the chase that follows (Mooch II, Surface Slap).</summary>
     private const int KeepForChaseGp = FishingIds.SurfaceSlapGp;
+
+    /// <summary>
+    /// The same for a missing target: its intuition wants a Surface Slap, a Chum, and a second Chum for the cast after a
+    /// wrong fish is let go.
+    /// </summary>
+    private const int KeepForMissingChaseGp = FishingIds.SurfaceSlapGp + 2 * FishingIds.ChumGp;
+
+    /// <summary>Share of the bite a requirement fish cast for straight off the bait needs before two are hooked: about half.</summary>
+    private const double DoubleForTwoMinShare = 0.45;
+
+    private static bool IsMissing(FishingSnapshot s, FishInfo f) => s.Goal == Goal.MissingFish && !s.IsInFishLog(f.ItemId);
+
+    /// <summary>
+    /// Building a missing fish's intuition with two or more of this requirement fish still needed, all of which a Double
+    /// Hook lands: one bite does the work of two, where a plain hook and an Identical Cast cost 350 GP and about 8 s more,
+    /// and a mooched fish can't be repeated that way at all. Coral Manta (00:11:31 of 2026-12-22, Great Grandmarlin 0/2
+    /// mooched) and Akupara (16:03:08, Cieldalaes Roosterfish 0/2) were hooked single with about 1000 GP and their chases
+    /// ended at 1/2; the Double Hook at 22:14:39 started Coral Manta's intuition at once.
+    /// <para>
+    /// The try must not be starved: after a fish straight off the bait, what is left (with what Thaliak's Favor and a
+    /// cordial can put back) must still pay a Chum, or the plain hook and Identical Cast are the better use. A mooched
+    /// one has no such other way, so the Double Hook's own GP is enough, and the plan's 0.3 of a bite is (the mooch
+    /// is cast for nothing else).
+    /// </para>
+    /// </summary>
+    private HookDecision? DoubleForTwo(FishingSnapshot s, EvalContext c, IReadOnlyList<FishProb> cand, FishInfo target, PathStep step)
+    {
+        if (!c.CanDoubleHook || !IsMissing(s, target) || !Capable(step.Catch)) return null;
+        if (target.Intuition.FirstOrDefault(r => r.ItemId == step.Catch.ItemId) is not { } r) return null;
+        var have = s.CaughtThisStop.GetValueOrDefault(r.ItemId);
+        var need = r.Count - have;
+        if (need < 2 || step.Catch.DoubleHookYield < need) return null;
+        var share = cand.Where(x => x.Fish.ItemId == r.ItemId).Sum(x => x.P);
+        if (!step.IsMooch)
+        {
+            var chum = st.UseChum && s.UsableActions.Contains(FishingIds.Chum) ? FishingIds.ChumGp : 0;
+            if (share < DoubleForTwoMinShare || s.Gp - FishingIds.DoubleHookGp + GpPlanner.RestorableGp(s, st) < chum) return null;
+        }
+        return new HookDecision(HookKind.DoubleHook,
+            $"Double Hook: {step.Catch.Name} ({share:P0} of this bite); {target.Name}'s intuition needs {need} more ({have}/{r.Count})",
+            step.Catch.ItemId);
+    }
+
+    /// <summary>
+    /// The multi hook on the last fish an intuition needs, leaving the GP for what follows. For a missing target that is
+    /// <see cref="KeepForMissingChaseGp"/>, counting what Thaliak's Favor gives back (06:19:11 of 2026-12-23: after a Triple
+    /// Hook on the last Deep-sea Eel, Stonescale's try had 182 GP left once it had slapped and chummed): a Double Hook when
+    /// a Triple Hook would leave too little, else a plain hook.
+    /// </summary>
+    private HookDecision? LastOneHook(FishingSnapshot s, EvalContext c, FishInfo target, IReadOnlyList<FishProb> cand,
+        uint castBait, string name, uint? likely)
+    {
+        if (!IsMissing(s, target))
+            return s.Gp >= FishingIds.TripleHookGp + KeepForChaseGp ? MultiHook(s, c, cand, castBait, name, likely) : null;
+        var spendable = s.Gp + GpPlanner.ThaliakGp(s, st) - KeepForMissingChaseGp;
+        if (spendable < FishingIds.DoubleHookGp) return null;
+        return MultiHook(s, spendable >= FishingIds.TripleHookGp ? c : c with { CanTripleHook = false }, cand, castBait, name, likely);
+    }
 
     /// <summary>The fish just bitten would be the last <paramref name="need"/> that <paramref name="target"/>'s intuition still needs.</summary>
     private static bool LastOneNeeded(FishingSnapshot s, FishInfo target, FishInfo need) =>

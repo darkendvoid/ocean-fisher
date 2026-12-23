@@ -25,7 +25,8 @@ public sealed record VoyageOption(
 /// before boarding opens. The Auto line takes the better-scoring line of each slot (RouteScorer); a line whose
 /// quest isn't done is skipped. For the Missing-fish goal a voyage with fish available comes first; when no voyage of
 /// the slot has any, the slot is still taken: for points, the route with the lowest recorded best (or none recorded),
-/// below the level cap the best for experience (<see cref="VoyagePicker"/>).
+/// below the level cap the best for experience (<see cref="VoyagePicker"/>). Changes of state and boardings missed are
+/// logged (<see cref="AutoJoinJournal"/>).
 /// </summary>
 public sealed class VoyageScheduler
 {
@@ -61,9 +62,15 @@ public sealed class VoyageScheduler
     private bool autoRunning;
     private DateTime retryAt;
     private bool lifestreamLoaded, vnavmeshLoaded;
+    private readonly AutoJoinJournal journal = new();
+    private string? failedWhy;
+    private long gaveUpSlot;
 
     /// <summary>Fisher's level (0 when unknown): below the cap, the Missing goal falls back on experience, not points.</summary>
     public Func<int> FisherLevel { get; set; } = () => 0;
+
+    /// <summary>On an ocean fishing ship (boarded by us or by hand): that boarding wasn't missed.</summary>
+    public Func<bool> Aboard { get; set; } = () => false;
 
     public VoyageScheduler(Configuration config, LuminaGameData gameData, FishDatabase fishData, FishingStateReader reader,
         VoyageRunner runner, FishingHooks hooks, ICondition condition, IObjectTable objects, Func<StrategySettings> settingsFactory,
@@ -278,26 +285,35 @@ public sealed class VoyageScheduler
             retryAt = now + RetryDelay;
             if (runner.LastEndedByUser) userSkippedSlot = autoSlot;
             else if (autoTries >= MaxAutoTries && runner.LastAttemptedBoarding < autoSlot)
+            {
+                gaveUpSlot = autoSlot;
                 activity.Add(LogLevel.Warning, $"Auto-join gave up on the {Local(autoSlot):HH:mm} voyage after {autoTries} tries.");
+            }
             Refresh(unix);
         }
 
+        Record(unix, Advance(now, unix));
+    }
+
+    /// <summary>One check of auto-join: starts the runner when it is time. Returns the state for the log, without countdowns.</summary>
+    private string Advance(DateTime now, long unix)
+    {
         AutoDetail = null;
         if (!config.AutoJoin)
         {
             AutoStatus = "Auto-join is off";
-            return;
+            return "off";
         }
         if (runner.IsBusy)
         {
             AutoStatus = "A voyage is under way";
-            return;
+            return "on, a voyage is under way";
         }
         var voyage = NextPick;
         if (voyage == null)
         {
             AutoStatus = "No suitable voyage soon";
-            return;
+            return "on, no suitable voyage soon";
         }
         var start = voyage.BoardingStartUnix - config.LeadMinutes * 60L;
         var local = DateTimeOffset.FromUnixTimeSeconds(voyage.BoardingStartUnix).ToLocalTime();
@@ -311,20 +327,20 @@ public sealed class VoyageScheduler
             };
             AutoStatus = $"Next: {voyage.Route.Label} at {local:HH:mm}{forWhat}, leaving in {FormatWait(start - unix)}";
             AutoDetail = $"Auto-join sets off in {FormatWait(start - unix)}.";
-            return;
+            return $"on, next is {voyage.Route.Label} at {local:HH:mm}{forWhat}";
         }
         var blocked = CurrentBlocker;
         if (blocked != null)
         {
             AutoStatus = $"Waiting to join {voyage.Route.Label}: {blocked}";
             AutoDetail = $"Auto-join is waiting: {blocked}.";
-            return;
+            return $"on, waiting to join {voyage.Route.Label}: {blocked}";
         }
         if (voyage.BoardingStartUnix == autoSlot && now < retryAt)
         {
             AutoStatus = $"Trying {voyage.Route.Label} again in {FormatWait((long)Math.Ceiling((retryAt - now).TotalSeconds))}";
             AutoDetail = AutoStatus + ".";
-            return;
+            return $"on, trying {voyage.Route.Label} again shortly";
         }
         AutoStatus = $"Joining {voyage.Route.Label}";
         if (runner.Start(voyage, out var error))
@@ -336,16 +352,43 @@ public sealed class VoyageScheduler
             }
             autoTries++;
             autoRunning = true;
+            return $"on, joining {voyage.Route.Label}";
         }
         else
         {
             // Don't retry this slot every second (and log every time): the next one is tried.
             failedSlot = voyage.BoardingStartUnix;
+            failedWhy = error;
             activity.Add(LogLevel.Warning, $"Auto-join couldn't start {voyage.Route.Label}: {error}");
             AutoStatus = error;
             AutoDetail = $"Auto-join couldn't start it: {error}";
             Refresh(unix);
+            return $"on, couldn't start {voyage.Route.Label}: {error}";
         }
+    }
+
+    /// <summary>Logs a change of auto-join's state, and a boarding that has gone by without being joined.</summary>
+    private void Record(long unix, string state)
+    {
+        if (journal.Changed(state) is { } changed) DebugLog.Write("Auto-join: {State}", changed);
+        var lead = config.LeadMinutes * 60L;
+        var watched = AutoJoinJournal.Watched(unix, lead);
+        var missed = journal.See(new AutoJoinSight(unix, config.AutoJoin, lead)
+        {
+            Busy = runner.IsBusy,
+            RunningBoarding = runner.IsBusy ? runner.Voyage?.BoardingStartUnix ?? 0 : 0,
+            Aboard = Aboard(),
+            Blocker = CurrentBlocker,
+            Usable = scored.Any(o => o.Voyage.BoardingStartUnix == watched && Usable(o)),
+            FailedBoarding = failedSlot,
+            FailedWhy = failedWhy,
+            GaveUpBoarding = gaveUpSlot,
+            StoppedByUser = runner.LastEndedByUser,
+        });
+        if (missed == null) return;
+        var at = $"{Local(missed.Boarding):HH:mm}";
+        if (missed.Warn) activity.Add(LogLevel.Warning, $"Auto-join missed the {at} boarding: {missed.Reason}.");
+        else DebugLog.Write("The {Time} boarding was not joined: {Reason}", at, missed.Reason);
     }
 
     /// <summary>Why a voyage can't start right now (null when it can): missing plugins, hooks, other duties and queues, combat.</summary>

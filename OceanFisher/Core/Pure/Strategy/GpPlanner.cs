@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace OceanFisher.Core.Pure;
 
@@ -76,6 +77,38 @@ internal static class GpPlanner
     /// <summary>Chum can be used now (enabled, unlocked) with the GP for it and <paramref name="keepGp"/> left over.</summary>
     public static bool ChumUsable(FishingSnapshot s, StrategySettings st, int keepGp) =>
         st.UseChum && s.UsableActions.Contains(FishingIds.Chum) && s.Gp >= FishingIds.ChumGp + keepGp;
+
+    /// <summary>Share of bites (with the planned bait) a caught fish needs before Surface Slap is worth its 200 GP.</summary>
+    private const double SurfaceSlapMinShare = 0.08;
+
+    /// <summary>
+    /// The fish Surface Slap is planned for while going for <paramref name="target"/> along <paramref name="path"/> with
+    /// intuition up, with its share of bites (null: none): the last catch, when the game can slap it, it isn't the target
+    /// or a step towards it, and it takes enough of the bait's bites. GP is not looked at here.
+    /// </summary>
+    public static (FishInfo Fish, double Share)? SlapTarget(IFishData data, BaitEvaluator ev, FishingSnapshot s, EvalContext c,
+        FishInfo target, CatchPath path)
+    {
+        if (!s.IntuitionActive || path.First.IsMooch) return null;
+        if (!s.CanSurfaceSlap || s.SurfaceSlapActive || !s.UsableActions.Contains(FishingIds.SurfaceSlap)) return null;
+        if (s.LastCatch is not { } l || data.Fish(FishingIds.Norm(l)) is not { } last || last.ItemId == target.ItemId) return null;
+        // Never the fish a mooch chain to the target needs (a Snapping Koban that couldn't be mooched, for Glass Dragon).
+        if (path.Steps.Any(x => x.Catch.ItemId == last.ItemId)) return null;
+        // Its share of the bait's bites leaving the intuition fish out (the intuition boost would hide how often it bites).
+        var p = ev.P(c with { IntuitionActive = false, IntuitionEarnedBy = null }, path.First.BaitOrFishId, last);
+        return p < SurfaceSlapMinShare ? null : (last, p);
+    }
+
+    /// <summary>
+    /// GP Chum must leave for a Surface Slap: 200 only while one is planned (<see cref="SlapTarget"/>) and its GP can
+    /// still be had before the intuition ends, else none. The one rule for Chum, the chase's timing and the let-go: they
+    /// asked 300 GP for Chum with nothing to slap, and switched to points bait (Sothis, 20:11 of 2026-12-22: about 140 GP).
+    /// </summary>
+    public static int SlapReserve(IFishData data, BaitEvaluator ev, StrategySettings st, FishingSnapshot s, EvalContext c,
+        FishInfo target, CatchPath path) =>
+        SlapTarget(data, ev, s, c, target, path) != null &&
+        s.Gp + RestorableGp(s, st) + FishingIds.GpRegenPerSecond * s.IntuitionSecondsLeft >= FishingIds.SurfaceSlapGp
+            ? FishingIds.SurfaceSlapGp : 0;
 
     /// <summary>
     /// Double Hook: 400 GP, leaving the <see cref="Reserve"/> for a current still to come, counting what Thaliak's Favor

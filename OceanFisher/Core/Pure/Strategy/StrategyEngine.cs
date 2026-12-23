@@ -102,7 +102,8 @@ public sealed class StrategyEngine : IFishingStrategy
     /// </summary>
     public string IntuitionReport(FishingSnapshot s)
     {
-        var c = WithTrigger(s, Context(s).ForCast(s, s.ChumActive || GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp)));
+        var context = Context(s);
+        var c = WithTrigger(s, context.ForCast(s, ChumAhead(s, context)));
         var plan = PlanFor(s, c);
         var who = new List<string>();
         foreach (var f in av.AtSpot(c.SpotId).Where(f => f.NeedsIntuition && c.IntuitionEarnedFor(f) && Availability.WeatherOk(f, c)))
@@ -117,9 +118,30 @@ public sealed class StrategyEngine : IFishingStrategy
             who.Add($"{f.Name}: {why}");
         }
         var lasts = s.IntuitionSecondsLeft;
+        if (who.Count == 0 && EarnedInEndedCurrent(s) is { } late)
+            return $"Fisher's Intuition started ({lasts:0} s): {late}";
         return who.Count == 0
             ? $"Fisher's Intuition started ({lasts:0} s): no intuition fish here matches what was caught"
             : $"Fisher's Intuition started ({lasts:0} s) for {string.Join("; or ", who)}";
+    }
+
+    /// <summary>
+    /// A fish hooked in the spectral current can land just after it ends, and its intuition then starts in normal water,
+    /// where the fish it is for can't bite (Coral Manta at 00:13:24 of 2026-12-22, Seafaring Toad at 00:23:01 of
+    /// 2026-12-23): said for the log, or null when that isn't what happened. A fish is named only when what was landed in
+    /// the current, before and after its end, meets its whole requirement.
+    /// </summary>
+    private string? EarnedInEndedCurrent(FishingSnapshot s)
+    {
+        if (s.Spectral || !s.SpectralDoneThisStop || s.IntuitionEarnedBy is not { } earned) return null;
+        var theirs = av.AtSpot(s.Stop.SpectralSpotId)
+            .Where(f => f.NeedsIntuition && f.Intuition.Any(r => earned.GetValueOrDefault(r.ItemId) > 0)).ToArray();
+        if (theirs.Length == 0) return null;
+        var names = theirs.Where(f => f.Intuition.All(r =>
+                earned.GetValueOrDefault(r.ItemId) + (s.CaughtInEndedCurrent?.GetValueOrDefault(r.ItemId) ?? 0) >= r.Count))
+            .Select(f => f.Name).ToArray();
+        return "earned by fish hooked in the current that has just ended; " +
+               (names.Length == 0 ? "its fish" : string.Join(" or ", names)) + " bites only in the current";
     }
 
     public FishingAction NextAction(FishingSnapshot s)
@@ -187,7 +209,8 @@ public sealed class StrategyEngine : IFishingStrategy
     private Decision DecideFishing(FishingSnapshot s, out int keepStacks, out int urgentGp)
     {
         // A fresh cast is chosen here: an intuition fish whose earliest bite no longer fits the intuition left is out.
-        var c = WithTrigger(s, Context(s).ForCast(s, s.ChumActive || GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp)));
+        var context = Context(s);
+        var c = WithTrigger(s, context.ForCast(s, ChumAhead(s, context)));
         keepStacks = 0;
         urgentGp = -1;
 
@@ -202,7 +225,7 @@ public sealed class StrategyEngine : IFishingStrategy
         var plan = PlanFor(s, c);
         if (plan != null) keepStacks = MoochPlanner.KeepStacks(s, st, plan);
         if (ChumForIntuition(s, plan))
-            urgentGp = (SlapTarget(s, c, plan) != null ? FishingIds.SurfaceSlapGp : 0) +
+            urgentGp = SlapReserve(s, c, plan) +
                        (st.UseChum && !s.ChumActive && s.UsableActions.Contains(FishingIds.Chum) ? FishingIds.ChumGp : 0);
 
         // 1b. Surface Slap a fish that keeps getting in the way of the intuition fish.
@@ -329,7 +352,7 @@ public sealed class StrategyEngine : IFishingStrategy
         if (s.CurrentBait != bait || s.ChumActive || !GpPlanner.ChumUsable(s, st, 0)) return null;
         // Surface Slap's GP is kept only while there is a fish to slap: the intuition's casts let every other fish go,
         // so none comes later (02:00 voyage of 2026-12-15: 300 GP asked of Chum held it back for 47 s of Ginkgo Fin's 60).
-        if (ChumForIntuition(s, plan) && GpPlanner.ChumUsable(s, st, SlapTarget(s, c, plan) != null ? FishingIds.SurfaceSlapGp : 0))
+        if (ChumForIntuition(s, plan) && GpPlanner.ChumUsable(s, st, SlapReserve(s, c, plan)))
             return new Decision(new UseFishingAction(FishingIds.Chum,
                     $"Chum: {plan!.Target.Name}'s intuition has {s.IntuitionSecondsLeft:0} s left, the next fish bites 40% sooner"),
                 $"Chum → {plan.Target.Name}");
@@ -339,6 +362,21 @@ public sealed class StrategyEngine : IFishingStrategy
                 "Chum (GP full)");
         return null;
     }
+
+    /// <summary>
+    /// The next cast chosen will be under Chum (it is up, or <see cref="Chum"/> will use it), asked before there is a
+    /// plan: between 100 and 300 GP that turns on whether the chase has a Surface Slap still to come.
+    /// </summary>
+    private bool ChumAhead(FishingSnapshot s, EvalContext c)
+    {
+        if (s.ChumActive || !GpPlanner.ChumUsable(s, st, 0)) return s.ChumActive;
+        if (!s.IntuitionActive || GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp)) return true;
+        return SlapReserve(s, c, PlanFor(s, c.ForCast(s, true))) == 0;
+    }
+
+    /// <summary>GP Chum must leave for the plan's Surface Slap (<see cref="GpPlanner.SlapReserve"/>).</summary>
+    private int SlapReserve(FishingSnapshot s, EvalContext c, TargetPlan? plan) =>
+        plan is { Chase: true, Building: false } ? GpPlanner.SlapReserve(data, ev, st, s, c, plan.Target, plan.Path) : 0;
 
     /// <summary>Intuition is up for the plan's target (a chase under way, or a missing fish that needs it).</summary>
     private static bool ChumForIntuition(FishingSnapshot s, TargetPlan? plan) =>
@@ -360,17 +398,8 @@ public sealed class StrategyEngine : IFishingStrategy
     }
 
     /// <summary>The fish Surface Slap would be used on now, GP allowing (null: none), with its share of bites.</summary>
-    private (FishInfo Fish, double Share)? SlapTarget(FishingSnapshot s, EvalContext c, TargetPlan? plan)
-    {
-        if (!s.IntuitionActive || plan is not { Chase: true, Building: false } || plan.First.IsMooch) return null;
-        if (!s.CanSurfaceSlap || s.SurfaceSlapActive || !s.UsableActions.Contains(FishingIds.SurfaceSlap)) return null;
-        if (LastFish(s) is not { } last || last.ItemId == plan.Target.ItemId) return null;
-        // Never the fish a mooch chain to the target needs (a Snapping Koban that couldn't be mooched, for Glass Dragon).
-        if (plan.Path.Steps.Any(x => x.Catch.ItemId == last.ItemId)) return null;
-        // Its share of the bait's bites leaving the intuition fish out (the intuition boost would hide how often it bites).
-        var p = ev.P(c with { IntuitionActive = false, IntuitionEarnedBy = null }, plan.First.BaitOrFishId, last);
-        return p < SurfaceSlapMinShare ? null : (last, p);
-    }
+    private (FishInfo Fish, double Share)? SlapTarget(FishingSnapshot s, EvalContext c, TargetPlan? plan) =>
+        plan is { Chase: true, Building: false } ? GpPlanner.SlapTarget(data, ev, s, c, plan.Target, plan.Path) : null;
 
     /// <summary>
     /// Building intuition and the fish just landed is the requirement still short (e.g. 1 of 3 Shoshitsuki): Identical
@@ -455,9 +484,6 @@ public sealed class StrategyEngine : IFishingStrategy
 
     /// <summary>Seconds an Identical Cast on an intuition requirement must save on average to be worth its GP.</summary>
     private const double IdenticalCastMinSaving = 8;
-
-    /// <summary>Share of bites (with the planned bait) a caught fish needs before Surface Slap is worth its 200 GP.</summary>
-    private const double SurfaceSlapMinShare = 0.08;
 
     private static bool CanMooch(FishingSnapshot s) => MoochPlanner.CanMoochLast(s);
 

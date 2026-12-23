@@ -56,6 +56,7 @@ internal sealed class Snap
     public int Stacks;
     /// <summary>The cordials in the bags are on their recast (the game won't use them yet).</summary>
     public bool CordialRecast;
+    public Dictionary<uint, int>? EndedCurrent;
     public HashSet<uint> Logged = new();
     public List<Mission> Missions = new();
 
@@ -93,6 +94,7 @@ internal sealed class Snap
             CanIdentical, IdenticalActive, Stacks, usable, Missions, id => logged.Contains(id))
         {
             IntuitionEarnedBy = EarnedBy,
+            CaughtInEndedCurrent = EndedCurrent,
             CanSurfaceSlap = CanSlap,
             SurfaceSlapActive = Slapped,
             MakeshiftBaitActive = MakeshiftActive,

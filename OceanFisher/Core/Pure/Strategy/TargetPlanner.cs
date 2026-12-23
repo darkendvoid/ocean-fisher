@@ -102,7 +102,8 @@ internal sealed class TargetPlanner
     }
 
     /// <summary>The next cast for an intuition fish will be under Chum: it is up, or the engine will use it (see StrategyEngine.Chum).</summary>
-    private bool ChumAhead(FishingSnapshot s) => s.ChumActive || GpPlanner.ChumUsable(s, st, FishingIds.SurfaceSlapGp);
+    /// <param name="slapGp">GP kept for a Surface Slap still to come (<see cref="GpPlanner.SlapReserve"/>).</param>
+    private bool ChumAhead(FishingSnapshot s, int slapGp) => s.ChumActive || GpPlanner.ChumUsable(s, st, slapGp);
 
     /// <summary>
     /// Seconds a cast under intuition takes when it isn't the fish: another fish bites and is let go, or the line is
@@ -265,7 +266,7 @@ internal sealed class TargetPlanner
 
             if (s.IntuitionActive)
             {
-                var chum = ChumAhead(s);
+                var chum = ChumAhead(s, GpPlanner.SlapReserve(data, ev, st, s, c, f, targetPath));
                 if (!IntuitionLasts(s, targetPath, lineOut, chum, out var left, out var need))
                 {
                     Verdict(f, $"too little time left: needs about {Math.Max(need, MinIntuitionSeconds):0} s{(chum ? " even under Chum" : "")}, has {left:0} s");
@@ -364,7 +365,7 @@ internal sealed class TargetPlanner
             var p = paths.Find(s, c, f);
             if (p == null) continue;
             // Its intuition is all but over: a cast now can't land it (Sabaton, 12:00 voyage of 2026-12-13).
-            if (f.NeedsIntuition && !IntuitionLasts(s, p, lineOut, ChumAhead(s))) continue;
+            if (f.NeedsIntuition && !IntuitionLasts(s, p, lineOut, ChumAhead(s, 0))) continue;
             if (best != null && p.Seconds >= best.TotalSeconds) continue;
             best = new TargetPlan(f, false, false, p, p.Seconds,
                 $"Missing {f.Name} ({Via(p)})",

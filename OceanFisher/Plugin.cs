@@ -126,6 +126,7 @@ public sealed class Plugin : IDalamudPlugin
             Runner.StateChanged += ipc.NotifyStateChanged;
             Runner.FisherLevel = FisherLevel;
             Scheduler.FisherLevel = FisherLevel;
+            Scheduler.Aboard = () => Ocean.Aboard;
 
             mainWindow = new MainWindow(this);
             overlay = new VoyageOverlay(this);

@@ -58,10 +58,13 @@ Set on the **Settings** tab (*Goal*):
 - **Leveling**: points plus a flat bonus for every fish landed, for the experience.
 
 With Fisher's Intuition up (any goal), only the fish whose requirement earned it is chased: bites that can't be it
-(wrong tug, or outside its bite window) are let go at once, and a common fish that does get landed is Surface Slapped
+(wrong tug, or outside its bite window) are let go at once while the next cast can still bring it (counting the GP and
+the second a new Chum takes), and a common fish that does get landed is Surface Slapped
 (200 GP) so it stops biting for the rest of the window. While it is still building intuition, a requirement fish that
 is still short (say 1 of 3 Metallic Boxfish) is repeated with Identical Cast (350 GP) when that saves real time over
-waiting for it to bite again. An intuition is no sure thing: in our logs about 1 cast in 10 under it got the fish (a
+waiting for it to bite again. For a fish missing from the log, a requirement fish that two or more are still needed of
+is Double Hooked when that covers them (a fish cast for off the bait only if a Chum is still affordable afterwards), and
+a multi hook on the last one needed leaves 400 GP for Surface Slap and two Chums. An intuition is no sure thing: in our logs about 1 cast in 10 under it got the fish (a
 60-second intuition lands it about a third of the time, a 15-second one in a spectral current about a tenth), and the
 plans count on those odds.
 
@@ -76,7 +79,7 @@ about half the time.
 
 Chum (100 GP) makes the next fish bite sooner: the wait once the line is in shrinks to roughly 0.5-0.6 of usual
 (the game says 40% sooner; the slow fish bite sooner still), while the cast itself, about 1.5 s, stays the same. It goes on before a cast for a fish whose intuition is running (more tries before it ends, with 200 GP kept
-for Surface Slap), and before any cast when GP is full and would otherwise go to waste. Bites on a cast under Chum are
+only while a Surface Slap is still to come), and before any cast when GP is full and would otherwise go to waste. Bites on a cast under Chum are
 matched against the whole of that range, so a bite that may be the fish wanted is never let go for coming too soon.
 Prize Catch is a points tool as well, since a large-sized fish is worth double: in a spectral current it goes on
 before a cast while 700 GP stay for a Triple Hook (an Identical Cast's cast included), and in normal water when GP is
@@ -146,6 +149,8 @@ way it was left when the plugin loads, without taking keyboard focus.
 - **Status**: the phase, **Start** / **Stop**, the **Auto-join** switch, the voyage under way (stop, time left, spectral
   current, points, fish landed, missions with progress, the strategy's current plan) or the next voyage, and the
   Activity log.
+  A boarding Auto-join was on for and missed gets one line in the Activity log with the reason (what was in the way);
+  with *Debug logging* on, changes of Auto-join's state and the other missed boardings go to the Dalamud log.
 - **Voyages**: the next twelve boardings on both lines: time, route, the three stops with their time of day, blue fish
   available, how many fish you still lack, and the score for the goal. The voyage Auto-join would take is highlighted
   (skipping a voyage already registered for, one whose auto-join run you stopped, or one auto-join already tried three
