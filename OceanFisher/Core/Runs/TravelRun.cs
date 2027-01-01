@@ -26,7 +26,7 @@ public sealed class TravelRun : IStepRun
     private const float WalkRatherThanTeleport = 100f;
 
     private readonly LifestreamIpc lifestream;
-    private readonly VnavmeshIpc vnavmesh;
+    private readonly NavigationIpc navigation;
     private readonly PlayerReadiness readiness;
     private readonly IClientState clientState;
     private readonly ICondition condition;
@@ -38,11 +38,11 @@ public sealed class TravelRun : IStepRun
     private bool failed;
     private bool done;
 
-    public TravelRun(LifestreamIpc lifestream, VnavmeshIpc vnavmesh, PlayerReadiness readiness, IClientState clientState,
+    public TravelRun(LifestreamIpc lifestream, NavigationIpc navigation, PlayerReadiness readiness, IClientState clientState,
         ICondition condition, IObjectTable objects, IDataManager data, TravelTarget target, Action<LogLevel, string> log)
     {
         this.lifestream = lifestream;
-        this.vnavmesh = vnavmesh;
+        this.navigation = navigation;
         this.readiness = readiness;
         this.clientState = clientState;
         this.condition = condition;
@@ -85,11 +85,11 @@ public sealed class TravelRun : IStepRun
 
         var legs = new List<IStepRun>();
         var main = points.Find(p => p.AetheryteId == best!.MainId) ?? best!;
-        legs.Add(new LifestreamLegRun(lifestream, vnavmesh, readiness, clientState, condition, objects,
+        legs.Add(new LifestreamLegRun(lifestream, navigation, readiness, clientState, condition, objects,
             $"the {main.Name} aetheryte", () => lifestream.Teleport(main.AetheryteId), () => At(main), log));
         if (!best!.IsMain)
         {
-            legs.Add(new LifestreamLegRun(lifestream, vnavmesh, readiness, clientState, condition, objects,
+            legs.Add(new LifestreamLegRun(lifestream, navigation, readiness, clientState, condition, objects,
                 $"{best.Name} (aethernet)", () => lifestream.AethernetTo(best.PlaceNameId), () => At(best), log));
         }
         current = legs.Count == 1 ? legs[0] : new ChainRun(legs, (_, m) => log(LogLevel.Info, m));
@@ -156,7 +156,7 @@ internal sealed class LifestreamLegRun : IStepRun
     private enum Phase { Preparing, Travelling, Arriving }
 
     private readonly LifestreamIpc lifestream;
-    private readonly VnavmeshIpc vnavmesh;
+    private readonly NavigationIpc navigation;
     private readonly PlayerReadiness readiness;
     private readonly IClientState clientState;
     private readonly ICondition condition;
@@ -177,11 +177,11 @@ internal sealed class LifestreamLegRun : IStepRun
     private DateTime? stuckSince;
     private uint lastTerritory;
 
-    public LifestreamLegRun(LifestreamIpc lifestream, VnavmeshIpc vnavmesh, PlayerReadiness readiness, IClientState clientState,
+    public LifestreamLegRun(LifestreamIpc lifestream, NavigationIpc navigation, PlayerReadiness readiness, IClientState clientState,
         ICondition condition, IObjectTable objects, string where, Func<bool> go, Func<bool> isThere, Action<LogLevel, string> log)
     {
         this.lifestream = lifestream;
-        this.vnavmesh = vnavmesh;
+        this.navigation = navigation;
         this.readiness = readiness;
         this.clientState = clientState;
         this.condition = condition;
@@ -253,15 +253,15 @@ internal sealed class LifestreamLegRun : IStepRun
                     return StepOutcome.Running;
                 }
                 var territory = clientState.TerritoryType;
-                var idle = !BetweenAreas() && !vnavmesh.Moving && territory == lastTerritory && readiness.Blocker(now) == null;
+                var idle = !BetweenAreas() && !navigation.Moving && territory == lastTerritory && readiness.Blocker(now) == null;
                 stuckSince = busy == true && idle ? stuckSince ?? now : null;
                 if (stuckSince is { } s && now - s > StuckToGiveUp)
                     return Retry(now, $"Lifestream was busy but the character stood still for {StuckToGiveUp.TotalSeconds:0} seconds");
-                var active = busy == true || BetweenAreas() || vnavmesh.Moving || territory != lastTerritory || readiness.Blocker(now) != null;
+                var active = busy == true || BetweenAreas() || navigation.Moving || territory != lastTerritory || readiness.Blocker(now) != null;
                 lastTerritory = territory;
                 if (active)
                 {
-                    seenBusy |= busy == true || BetweenAreas() || vnavmesh.Moving;
+                    seenBusy |= busy == true || BetweenAreas() || navigation.Moving;
                     quietSince = null;
                     Status = $"Going to {where} (try {tries} of {MaxTries})";
                 }
@@ -334,7 +334,7 @@ internal sealed class LifestreamLegRun : IStepRun
         notBefore = tries > 0 ? now + RetryPause : now;
         tries++;
         lifestream.Abort();
-        vnavmesh.StopMoving();
+        navigation.StopMoving();
         arrivedAt = null;
         Enter(Phase.Preparing, now);
     }

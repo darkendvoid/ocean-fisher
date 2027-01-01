@@ -42,7 +42,7 @@ public sealed unsafe class RepairRun : IStepRun
     private bool done, failed, warned;
 
     public RepairRun(int threshold, uint npcBaseId, string npcName, Vector3 npcPosition, GameUi ui, NpcScreens screens,
-        VnavmeshIpc vnavmesh, IObjectTable objects, IDataManager data, Action<LogLevel, string> log)
+        NavigationIpc navigation, IObjectTable objects, IDataManager data, Action<LogLevel, string> log)
     {
         this.threshold = threshold;
         this.ui = ui;
@@ -50,7 +50,7 @@ public sealed unsafe class RepairRun : IStepRun
         this.data = data;
         this.log = log;
         this.npcName = npcName;
-        contact = new NpcContact(npcBaseId, npcName, npcPosition, vnavmesh, objects, screens);
+        contact = new NpcContact(npcBaseId, npcName, npcPosition, navigation, objects, screens);
     }
 
     public string Status { get; private set; } = "";

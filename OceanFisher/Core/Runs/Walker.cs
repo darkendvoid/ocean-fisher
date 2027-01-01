@@ -8,22 +8,22 @@ namespace OceanFisher.Core.Runs;
 public enum WalkResult { Walking, Arrived, Failed }
 
 /// <summary>
-/// Walks the character to a point with vnavmesh (<c>SimpleMove.PathfindAndMoveCloseTo</c>): waits for the zone's
+/// Walks the character to a point (see <see cref="NavigationIpc"/>): waits for the zone's
 /// navmesh, sets off again when the path ends short, notices when the character stops getting anywhere, and gives
 /// up after a time limit. Tick-driven; shared by the runs that need to get somewhere.
 /// </summary>
 public sealed class Walker
 {
-    /// <summary>The most to wait for vnavmesh to map a zone (a big one can take a minute or two).</summary>
+    /// <summary>The most to wait for a zone's navmesh (a big one can take a minute or two).</summary>
     private static readonly TimeSpan MeshLimit = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan StuckAfter = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan NoPathAfter = TimeSpan.FromSeconds(15);
     private const float ProgressDistance = 0.5f;
     private const int MaxStucks = 3;
-    /// <summary>Walks vnavmesh took but that never turned into a path (no route to the spot).</summary>
+    /// <summary>Walks taken but that never turned into a path (no route to the spot).</summary>
     private const int MaxNoPaths = 3;
 
-    private readonly VnavmeshIpc vnavmesh;
+    private readonly NavigationIpc navigation;
     private readonly IObjectTable objects;
     private DateTime startedAt;
     private DateTime nextAction;
@@ -37,9 +37,9 @@ public sealed class Walker
     private bool sawPath;
     private Vector3 issuedFrom;
 
-    public Walker(VnavmeshIpc vnavmesh, IObjectTable objects)
+    public Walker(NavigationIpc navigation, IObjectTable objects)
     {
-        this.vnavmesh = vnavmesh;
+        this.navigation = navigation;
         this.objects = objects;
     }
 
@@ -59,7 +59,7 @@ public sealed class Walker
         progressFrom = objects.LocalPlayer?.Position ?? Vector3.Zero;
     }
 
-    public void Stop() => vnavmesh.StopMoving();
+    public void Stop() => navigation.StopMoving();
 
     /// <summary>One step of the walk to <paramref name="to"/>, arriving when within <paramref name="range"/>.</summary>
     public WalkResult Tick(DateTime now, Vector3 to, float range, TimeSpan timeout, string label)
@@ -69,17 +69,17 @@ public sealed class Walker
         var distance = Vector3.Distance(me.Position, to);
         if (distance <= range)
         {
-            vnavmesh.StopMoving();
+            navigation.StopMoving();
             return WalkResult.Arrived;
         }
         Status = $"Walking to {label} ({distance:0} y)";
         if (now - startedAt > timeout) return Fail($"Couldn't walk to {label} in time.");
         if (now < nextAction) return WalkResult.Walking;
 
-        if (vnavmesh.Moving)
+        if (navigation.Moving)
         {
             lastProgress = now;
-            if (!vnavmesh.PathIsRunning)
+            if (!navigation.PathIsRunning)
             {
                 // Still working out the route: that time isn't "stuck".
                 progressFrom = me.Position;
@@ -94,7 +94,7 @@ public sealed class Walker
                 if (Vector3.Distance(me.Position, progressFrom) < ProgressDistance)
                 {
                     stucks++;
-                    vnavmesh.StopMoving();
+                    navigation.StopMoving();
                     if (stucks >= MaxStucks) return Fail($"The character got stuck on the way to {label}.");
                     Status = $"Stuck on the way to {label}, trying again";
                     nextAction = now + TimeSpan.FromSeconds(1);
@@ -108,20 +108,20 @@ public sealed class Walker
             return WalkResult.Walking;
         }
 
-        if (vnavmesh.MeshProgress is { } progress)
+        if (navigation.MeshProgress is { } progress)
         {
             meshSince ??= now;
-            if (now - meshSince > MeshLimit) return Fail("vnavmesh didn't finish mapping this zone.");
-            Status = progress >= 0 ? $"vnavmesh is mapping this zone ({progress:P0})" : "Waiting for vnavmesh to map this zone";
+            if (now - meshSince > MeshLimit) return Fail($"{navigation.Name} didn't finish mapping this zone.");
+            Status = progress >= 0 ? $"{navigation.Name} is mapping this zone ({progress:P0})" : $"Waiting for {navigation.Name} to map this zone";
             lastProgress = now;
             nextAction = now + TimeSpan.FromMilliseconds(400);
             return WalkResult.Walking;
         }
         meshSince = null;
-        // The last walk we started never became a path and got us nowhere: vnavmesh found no route.
+        // The last walk we started never became a path and got us nowhere: no route was found.
         if (issued && !sawPath && Vector3.Distance(me.Position, issuedFrom) < ProgressDistance && ++noPaths >= MaxNoPaths)
-            return Fail($"vnavmesh couldn't find a path to {label}.");
-        if (vnavmesh.MoveCloseTo(to, Math.Max(0.5f, range - 0.5f)))
+            return Fail($"{navigation.Name} couldn't find a path to {label}.");
+        if (navigation.MoveCloseTo(to, Math.Max(0.5f, range - 0.5f)))
         {
             issued = true;
             sawPath = false;
@@ -132,7 +132,7 @@ public sealed class Walker
         }
         else if (now - lastProgress > NoPathAfter)
         {
-            return Fail($"vnavmesh couldn't find a path to {label}.");
+            return Fail($"{navigation.Name} couldn't find a path to {label}.");
         }
         nextAction = now + TimeSpan.FromMilliseconds(1500);
         return WalkResult.Walking;
@@ -141,7 +141,7 @@ public sealed class Walker
     private WalkResult Fail(string message)
     {
         Message = message;
-        vnavmesh.StopMoving();
+        navigation.StopMoving();
         return WalkResult.Failed;
     }
 }

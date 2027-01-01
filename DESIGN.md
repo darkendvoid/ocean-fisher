@@ -4,7 +4,7 @@ Dalamud plugin (API 15, `Dalamud.NET.Sdk/15.0.0`, `net10.0-windows7.0`, same set
 ocean fishing end to end with no user-made profiles:
 
 1. Picks a voyage (schedule from game data), pauses Automator if it's running, switches to the Fisher gearset.
-2. Travels to Limsa Lominsa Lower Decks (Lifestream + vnavmesh), tops up bait, talks to Dryskthota, registers,
+2. Travels to Limsa Lominsa Lower Decks (Lifestream + MappingTheRealm), tops up bait, talks to Dryskthota, registers,
    accepts the duty pop.
 3. On deck: walks to the railing, fishes each of the 3 stops with a data-driven strategy for the chosen **Goal**:
    **Points**, **Missing from fish log**, or **Leveling**.
@@ -78,7 +78,7 @@ ocean-fisher/
       Voyage/                      VoyageRunner state machine, Scheduler, hand-off
       Runs/                        IStepRun, ChainRun, travel / NPC / shop / desynth runs
       ActivityLog.cs  DebugLog.cs
-    Integrations/                  LifestreamIpc, VnavmeshIpc, AutomatorIpc (client), AutoHookIpc (client),
+    Integrations/                  LifestreamIpc, NavigationIpc, AutomatorIpc (client), AutoHookIpc (client),
                                    OceanFisherIpc (provider)
     UI/                            Theme, Widgets, Layout (adapted from Automator)
     Windows/                       MainWindow (tabs), VoyageOverlay
@@ -165,8 +165,9 @@ ocean-fisher/
   (index 0 = Indigo line, 1 = second line; prefer matching entry text to the route line name when possible) →
   `SelectYesno` Yes → queued (`ConditionFlag.InDutyQueue`) until the pop (when full or at :15) →
   `ContentsFinderConfirm`: fire callback int 8 (Commence). Registration must happen before boarding closes (:15).
-- On deck (zone 0 start): walk to the railing with `vnavmesh.Path.MoveTo(List<Vector3>, bool fly=false)`
-  (direct waypoints, no mesh needed) to a random point in one of these regions (y = 6.711):
+- On deck (zone 0 start): walk to the railing with `NavigationIpc.MoveTo(waypoints)`
+  (direct waypoints: `MappingTheRealm.MoveAlongPath`, which needs the ship's mesh, so the walk waits up to 5 minutes for
+  it without counting against its time limit; or `vnavmesh.Path.MoveTo`, which needs none) to a random point in one of these regions (y = 6.711):
   Left A x 7.0–7.25 z −12…−4; Left B x 7.0–7.25 z −2…3; Right x −7.25…−7.0 z −11…3.5. Then face the water:
   `GameObject.SetRotation(x > 0 ? 1.5f : -1.5f)`. Avoid standing within 0.6 of another player (nudge along z).
 - After `Status == Finished` the `IKDResult` addon opens; close it (`AtkUnitBase.Close(true)`); the duty ends and
@@ -184,8 +185,12 @@ ocean-fisher/
   Artisan/GBR cleanly mid-step. A reload (seen by the reason `Plugin unloaded`, an unanswered `GetState` or Dalamud's
   `ActivePluginsChanged`) loses the paused run: at hand-back `Automator.Start` runs it again (`AutomatorHold`).
 - **AutoHook**: `AutoHook.GetPluginState` → bool, `AutoHook.SetPluginState(bool)`.
-- **Lifestream** / **vnavmesh**: as in Automator's `Integrations/` (copy & adapt), plus vnavmesh
-  `vnavmesh.Path.MoveTo` (`List<Vector3>, bool`) and `vnavmesh.Path.IsRunning`. Both required for travel.
+- **Lifestream** / **MappingTheRealm**: as in Automator's `Integrations/` (copy & adapt). Both required for travel.
+- **Navigation** (`NavigationIpc`): MappingTheRealm's IPC when loaded, else the obsolete vnavmesh's, which is still
+  accepted in its place. On top of Automator's: waypoint walks (`MappingTheRealm.MoveAlongPath` /
+  `vnavmesh.Path.MoveTo`) and `PathIsRunning`. A MappingTheRealm route is a task of ours (`Core/Pure/OwnRoute.cs`): one
+  at a time, a new one waiting for the last to stop (`Starting`), and counted as running from when the character first
+  moves, so a route that fails while being worked out looks like one that never became a path.
 
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -476,13 +481,13 @@ intuition chase steps (Drunkfish needs 3 Galadion Chovy then Krill), spectral re
   `castInSpectral`. Never acts while `ICondition[Occupied*]`/cutscene/BetweenAreas.
 - `DeckPositioner`: section 2 railing walk + rotation.
 - `Runs/` (tick state machines, adapted from Automator): `TravelRun` (Lifestream teleport + aethernet),
-  `WalkToRun` (vnavmesh `SimpleMove.PathfindAndMoveCloseTo`), `TalkToNpcRun` (find ENpc by base id in the object
+  `WalkToRun` (`NavigationIpc.MoveCloseTo`), `TalkToNpcRun` (find ENpc by base id in the object
   table, `TargetSystem.InteractWithObject`, click through `Talk`), `GilShopBuyRun` (open the NPC's gil shop and buy
   items to a target count: `Shop` addon / `AgentShop` — see Automator `ShopScreens` and AutoHook
   `AgentShop.BuyItemFromShop`), `RegisterRun` (Dryskthota flow), `AcceptDutyRun` (ContentsFinderConfirm),
   `DesynthRun` (section 2), `GearsetRun` (switch to Fisher / restore). Each with timeouts and clear `Message` on
   failure.
-- Integrations: `LifestreamIpc`, `VnavmeshIpc` (+ `MoveTo(waypoints)`, `PathIsRunning`), `AutomatorClient`
+- Integrations: `LifestreamIpc`, `NavigationIpc` (+ `MoveTo(waypoints)`, `PathIsRunning`), `AutomatorClient`
   (`TryPause()`, `TryResume()`, `State`, `StateChanged` subscription, all safe when Automator is absent),
   `AutoHookClient` (`TryGetEnabled()`, `TrySetEnabled(bool)`), `OceanFisherIpc` provider: `OceanFisher.IsBusy`
   (bool), `OceanFisher.GetState` (string), `OceanFisher.NextVoyageUnix` (long), `OceanFisher.Start` / `Stop` (bool).
@@ -549,7 +554,7 @@ Adapt Automator's `UI/Theme.cs`, `Widgets.cs`, `Layout.cs` so it looks like a si
 ## 10. Build stages (orchestrated)
 
 1. Scaffold: projects, manifest, Plugin.cs skeleton, Configuration, contracts (§3) verbatim, adapted helpers
-   (Lifestream/vnavmesh IPC, GameUi, ActivityLog, DebugLog, UI theme/widgets/layout, IStepRun/ChainRun), empty
+   (Lifestream/navigation IPC, GameUi, ActivityLog, DebugLog, UI theme/widgets/layout, IStepRun/ChainRun), empty
    windows, test project. Builds and `dotnet test` runs (0 tests OK).
 2. In parallel: (a) data pipeline + FishDatabase + OceanGameSnapshot + VoyageSchedule + tests; (b) strategy engine
    + tests (fixtures built in code via contracts); (c) game layer + runs + integrations.

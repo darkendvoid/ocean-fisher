@@ -6,8 +6,8 @@ using OceanFisher.Integrations;
 namespace OceanFisher.Core.Runs;
 
 /// <summary>
-/// Walks to a point with vnavmesh (<c>SimpleMove.PathfindAndMoveCloseTo</c>) and finishes once within range.
-/// Fails after a time limit, when vnavmesh finds no path, or when the character keeps getting stuck.
+/// Walks to a point (see <see cref="Walker"/>) and finishes once within range.
+/// Fails after a time limit, when no path is found, or when the character keeps getting stuck.
 /// </summary>
 public sealed class WalkToRun : IStepRun
 {
@@ -23,10 +23,10 @@ public sealed class WalkToRun : IStepRun
     private bool failed;
 
     /// <param name="territory">The zone the point is in (0 = don't check); in another zone the run fails.</param>
-    public WalkToRun(VnavmeshIpc vnavmesh, IObjectTable objects, IClientState clientState, Vector3 target, float range = 3f,
+    public WalkToRun(NavigationIpc navigation, IObjectTable objects, IClientState clientState, Vector3 target, float range = 3f,
         string label = "the destination", uint territory = 0, TimeSpan? timeout = null)
     {
-        walker = new Walker(vnavmesh, objects);
+        walker = new Walker(navigation, objects);
         this.objects = objects;
         this.clientState = clientState;
         this.target = target;

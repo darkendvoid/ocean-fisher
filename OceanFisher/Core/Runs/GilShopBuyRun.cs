@@ -54,7 +54,7 @@ public sealed unsafe class GilShopBuyRun : IStepRun
     private bool failed;
     private bool done;
 
-    public GilShopBuyRun(uint npcBaseId, string npcName, Vector3 position, IReadOnlyList<ShopWant> wants, VnavmeshIpc vnavmesh,
+    public GilShopBuyRun(uint npcBaseId, string npcName, Vector3 position, IReadOnlyList<ShopWant> wants, NavigationIpc navigation,
         IObjectTable objects, NpcScreens screens, IDataManager data, Action<LogLevel, string> log)
     {
         this.npcName = npcName;
@@ -63,7 +63,7 @@ public sealed unsafe class GilShopBuyRun : IStepRun
         this.wants = wants;
         this.data = data;
         this.log = log;
-        contact = new NpcContact(npcBaseId, npcName, position, vnavmesh, objects, screens);
+        contact = new NpcContact(npcBaseId, npcName, position, navigation, objects, screens);
     }
 
     public string Status { get; private set; } = "";

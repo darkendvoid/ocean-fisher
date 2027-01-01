@@ -18,7 +18,8 @@ public readonly record struct DeckRegion(string Name, float MinX, float MaxX, fl
 
 /// <summary>
 /// Walks the character to the railing of the ship at the start of a voyage: a random spot in one of the fishing
-/// regions (vnavmesh walks the waypoints directly, no mesh needed), a push into the rail, then turned to face the
+/// regions (the waypoints are walked directly; MappingTheRealm needs the ship's mesh for that, vnavmesh none), a
+/// push into the rail, then turned to face the
 /// water; if another player stands on the spot, slides along the rail. Tick-driven; done when in place.
 /// </summary>
 public sealed unsafe class DeckPositioner : IStepRun
@@ -31,18 +32,22 @@ public sealed unsafe class DeckPositioner : IStepRun
         new("Right", -7.25f, -7f, 6.711f, -11f, 3.5f),
     ];
 
-    /// <summary>vnavmesh stops within 0.25 horizontally; a little slack for the height and for it stopping early.</summary>
+    /// <summary>A path stops within 0.25 horizontally; a little slack for the height and for it stopping early.</summary>
     private const float Arrived = 0.4f;
     private const float MinSpacing = 0.6f;
     private const float NudgeStep = 1.2f;
     private const int MaxNudges = 3;
     private static readonly TimeSpan WalkTimeout = TimeSpan.FromSeconds(30);
+    /// <summary>The most to wait for the ship to be mapped before a walk (MappingTheRealm only).</summary>
+    private static readonly TimeSpan MeshLimit = TimeSpan.FromMinutes(5);
+    /// <summary>The most the push waits for its route to set off before it counts as going nowhere.</summary>
+    private static readonly TimeSpan PushStartLimit = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan PushTimeout = TimeSpan.FromSeconds(1.5);
     private static readonly TimeSpan StuckWindow = TimeSpan.FromMilliseconds(250);
 
     private enum Phase { Walk, Push, Face, Check }
 
-    private readonly VnavmeshIpc vnavmesh;
+    private readonly NavigationIpc navigation;
     private readonly IObjectTable objects;
     private readonly Func<bool> cancel;
     private readonly Random rng = new();
@@ -51,6 +56,8 @@ public sealed unsafe class DeckPositioner : IStepRun
     private DateTime phaseSince;
     private DateTime nextAction;
     private DateTime lastMoved;
+    private DateTime? meshSince;
+    private DateTime pushIssuedAt;
     private Vector3 lastPosition;
     private Vector3 target;
     private float rotation;
@@ -60,9 +67,9 @@ public sealed unsafe class DeckPositioner : IStepRun
     private bool issued;
 
     /// <param name="cancel">True once fishing has begun (or the zone is about to end): stop walking and report done.</param>
-    public DeckPositioner(VnavmeshIpc vnavmesh, IObjectTable objects, Func<bool>? cancel = null)
+    public DeckPositioner(NavigationIpc navigation, IObjectTable objects, Func<bool>? cancel = null)
     {
-        this.vnavmesh = vnavmesh;
+        this.navigation = navigation;
         this.objects = objects;
         this.cancel = cancel ?? (() => false);
     }
@@ -94,7 +101,7 @@ public sealed unsafe class DeckPositioner : IStepRun
         if (me == null) return StepOutcome.Running;
         if (cancel())
         {
-            vnavmesh.StopMoving();
+            navigation.StopMoving();
             Message = "Fishing started before reaching the railing.";
             done = true;
             return StepOutcome.DoneWithWarning;
@@ -109,22 +116,37 @@ public sealed unsafe class DeckPositioner : IStepRun
                 var distance = Vector2.Distance(new Vector2(me.Position.X, me.Position.Z), new Vector2(target.X, target.Z));
                 if (distance < Arrived)
                 {
-                    vnavmesh.StopMoving();
+                    navigation.StopMoving();
                     Enter(Phase.Push, now);
                     issued = false;
                     return StepOutcome.Running;
+                }
+                // Waiting for the mesh doesn't count against the walk.
+                if (!issued && navigation.PathMeshProgress is { } progress)
+                {
+                    meshSince ??= now;
+                    if (now - meshSince > MeshLimit) return Fail($"{navigation.Name} didn't finish mapping the ship.");
+                    Status = progress >= 0 ? $"{navigation.Name} is mapping the ship ({progress:P0})"
+                        : $"Waiting for {navigation.Name} to map the ship";
+                    Wait(now, 400);
+                    return StepOutcome.Running;
+                }
+                if (meshSince is { } waited)
+                {
+                    phaseSince += now - waited;
+                    meshSince = null;
                 }
                 if (now - phaseSince > WalkTimeout)
                     return Fail("Couldn't walk to the railing in time.");
                 if (!issued)
                 {
-                    if (!vnavmesh.MoveTo([target]))
-                        return Fail("vnavmesh didn't take the walk to the railing.");
+                    if (!navigation.MoveTo([target]))
+                        return Fail($"{navigation.Name} didn't take the walk to the railing.");
                     issued = true;
                     Wait(now, 400);
                     return StepOutcome.Running;
                 }
-                if (!vnavmesh.PathIsRunning)
+                if (!navigation.PathIsRunning && !navigation.Starting)
                 {
                     // The path ended short of the spot: go again (a nudge from another player, a lag spike).
                     issued = false;
@@ -140,11 +162,17 @@ public sealed unsafe class DeckPositioner : IStepRun
                 {
                     var start = me.Position;
                     var push = start with { X = start.X + MathF.Sign(start.X) * 3f };
-                    vnavmesh.MoveTo([push]);
+                    navigation.MoveTo([push]);
                     issued = true;
                     lastPosition = start;
-                    lastMoved = now;
+                    lastMoved = pushIssuedAt = now;
                     Wait(now, 150);
+                    return StepOutcome.Running;
+                }
+                // A push that hasn't set off yet (waiting for the walk before it to end) isn't stuck or over.
+                if (navigation.Starting && now - pushIssuedAt < PushStartLimit)
+                {
+                    phaseSince = lastMoved = now;
                     return StepOutcome.Running;
                 }
                 if (Vector3.Distance(me.Position, lastPosition) > 0.02f)
@@ -154,7 +182,7 @@ public sealed unsafe class DeckPositioner : IStepRun
                 }
                 if (now - phaseSince > PushTimeout || now - lastMoved > StuckWindow)
                 {
-                    vnavmesh.StopMoving();
+                    navigation.StopMoving();
                     Enter(Phase.Face, now);
                 }
                 return StepOutcome.Running;
@@ -206,11 +234,11 @@ public sealed unsafe class DeckPositioner : IStepRun
     public static bool IsAtRail(Vector3 p)
         => MathF.Abs(p.X) >= 6.4f && p.Y > 6f && Regions.Any(r => p.Z >= r.MinZ - 1f && p.Z <= r.MaxZ + 1f && MathF.Sign(p.X) == MathF.Sign(r.MinX));
 
-    public void Pause() => vnavmesh.StopMoving();
+    public void Pause() => navigation.StopMoving();
 
     public void Resume(DateTime now) => Start(now);
 
-    public void Stop() => vnavmesh.StopMoving();
+    public void Stop() => navigation.StopMoving();
 
     /// <summary>Keeps a spot inside the fishing regions of its side (x stays where it is, only z is clamped).</summary>
     private static Vector3 Clamp(Vector3 p, bool port)
@@ -226,7 +254,7 @@ public sealed unsafe class DeckPositioner : IStepRun
     {
         Message = message;
         failed = true;
-        vnavmesh.StopMoving();
+        navigation.StopMoving();
         return StepOutcome.Failed;
     }
 
@@ -234,6 +262,7 @@ public sealed unsafe class DeckPositioner : IStepRun
     {
         phase = next;
         phaseSince = now;
+        meshSince = null;
         nextAction = DateTime.MinValue;
     }
 

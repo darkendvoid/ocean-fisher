@@ -55,7 +55,7 @@ internal sealed class StatusTab
 
     private void DrawDependencies()
     {
-        foreach (var (name, why) in new[] { ("Lifestream", "travel to Limsa Lominsa"), ("vnavmesh", "walking to Dryskthota and the railing") })
+        foreach (var (name, why) in new[] { ("Lifestream", "travel to Limsa Lominsa"), ("MappingTheRealm", "walking to Dryskthota and the railing") })
         {
             if (plugin.Scheduler.IsLoaded(name)) continue;
             ImGui.PushTextWrapPos(0);

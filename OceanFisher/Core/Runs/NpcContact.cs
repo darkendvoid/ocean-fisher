@@ -30,7 +30,7 @@ public sealed unsafe class NpcContact
     private readonly uint npcId;
     private readonly string name;
     private readonly Vector3 hint;
-    private readonly VnavmeshIpc vnavmesh;
+    private readonly NavigationIpc navigation;
     private readonly IObjectTable objects;
     private readonly NpcScreens screens;
     private readonly Walker walker;
@@ -41,15 +41,15 @@ public sealed unsafe class NpcContact
     private bool interacted;
     private IGameObject? npc;
 
-    public NpcContact(uint npcId, string name, Vector3 hint, VnavmeshIpc vnavmesh, IObjectTable objects, NpcScreens screens)
+    public NpcContact(uint npcId, string name, Vector3 hint, NavigationIpc navigation, IObjectTable objects, NpcScreens screens)
     {
         this.npcId = npcId;
         this.name = name;
         this.hint = hint;
-        this.vnavmesh = vnavmesh;
+        this.navigation = navigation;
         this.objects = objects;
         this.screens = screens;
-        walker = new Walker(vnavmesh, objects);
+        walker = new Walker(navigation, objects);
     }
 
     public string Status { get; private set; } = "";
@@ -67,7 +67,7 @@ public sealed unsafe class NpcContact
         Enter(Phase.Locate, now);
     }
 
-    public void Stop() => vnavmesh.StopMoving();
+    public void Stop() => navigation.StopMoving();
 
     /// <summary>Restarts the talking (the NPC's windows closed without what was wanted).</summary>
     public void TalkAgain(DateTime now)
@@ -116,7 +116,7 @@ public sealed unsafe class NpcContact
                 var distance = Vector3.Distance(me.Position, npc.Position);
                 if (distance <= InteractRange)
                 {
-                    vnavmesh.StopMoving();
+                    navigation.StopMoving();
                     tries = 0;
                     Enter(Phase.Interact, now);
                     nextAction = now + TimeSpan.FromMilliseconds(500);
@@ -171,7 +171,7 @@ public sealed unsafe class NpcContact
     private ContactResult Fail(string message)
     {
         Message = message;
-        vnavmesh.StopMoving();
+        navigation.StopMoving();
         return ContactResult.Failed;
     }
 

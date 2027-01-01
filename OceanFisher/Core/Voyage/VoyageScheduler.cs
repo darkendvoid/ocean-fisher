@@ -61,7 +61,7 @@ public sealed class VoyageScheduler
     private int autoTries;
     private bool autoRunning;
     private DateTime retryAt;
-    private bool lifestreamLoaded, vnavmeshLoaded;
+    private bool lifestreamLoaded, navigationLoaded;
     private readonly AutoJoinJournal journal = new();
     private string? failedWhy;
     private long gaveUpSlot;
@@ -110,11 +110,11 @@ public sealed class VoyageScheduler
     /// <summary>The best total recorded on <see cref="NextPick"/>'s route (null when none is).</summary>
     public int? NextPickBest { get; private set; }
 
-    /// <summary>Lifestream / vnavmesh loaded, as of the last check (the plugin list is not enumerated per frame).</summary>
+    /// <summary>Lifestream / MappingTheRealm (or vnavmesh) loaded, as of the last check (the plugin list is not enumerated per frame).</summary>
     public bool IsLoaded(string internalName) => internalName switch
     {
         "Lifestream" => lifestreamLoaded,
-        "vnavmesh" => vnavmeshLoaded,
+        "MappingTheRealm" or "vnavmesh" => navigationLoaded,
         _ => pluginLoaded(internalName),
     };
 
@@ -273,7 +273,7 @@ public sealed class VoyageScheduler
         nextCheck = now + TimeSpan.FromSeconds(1);
 
         lifestreamLoaded = pluginLoaded("Lifestream");
-        vnavmeshLoaded = pluginLoaded("vnavmesh");
+        navigationLoaded = NavigationRules.Loaded(pluginLoaded);
         CurrentBlocker = Blocker();
         var unix = UnixNow;
         if (scored.Count == 0 || now - builtAt > RebuildAfter || CacheKey(unix) != builtKey) Rebuild(unix, now);
@@ -395,7 +395,7 @@ public sealed class VoyageScheduler
     public string? Blocker()
     {
         if (!lifestreamLoaded) return "Lifestream isn't loaded";
-        if (!vnavmeshLoaded) return "vnavmesh isn't loaded";
+        if (!navigationLoaded) return "MappingTheRealm isn't loaded";
         if (!hooks.Enabled) return "the fishing hooks couldn't be set up (see the Dalamud log)";
         if (objects.LocalPlayer == null) return "the character isn't loaded";
         if (condition[ConditionFlag.InCombat]) return "in combat";

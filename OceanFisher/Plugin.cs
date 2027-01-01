@@ -54,7 +54,7 @@ public sealed class Plugin : IDalamudPlugin
     public Configuration Configuration { get; }
     public ActivityLog Activity { get; } = new();
     public LifestreamIpc Lifestream { get; }
-    public VnavmeshIpc Vnavmesh { get; }
+    public NavigationIpc Navigation { get; }
     public AutomatorClient Automator { get; }
     public AutoHookClient AutoHook { get; }
     public GameUi GameUi { get; }
@@ -98,7 +98,7 @@ public sealed class Plugin : IDalamudPlugin
             };
 
             Lifestream = new LifestreamIpc(PluginInterface, Log);
-            Vnavmesh = new VnavmeshIpc(PluginInterface, Log);
+            Navigation = new NavigationIpc(PluginInterface, ClientState, CommandManager, Framework, Log);
             Automator = new AutomatorClient(PluginInterface, Log);
             AutoHook = new AutoHookClient(PluginInterface, Log);
             GameUi = new GameUi(GameGui);
@@ -115,7 +115,7 @@ public sealed class Plugin : IDalamudPlugin
             Reader = new FishingStateReader(ObjectTable, Ocean, Hooks, GameData, FishData);
             Executor = new FishingExecutor(Condition, Ocean, Hooks, Log);
             Learner = new FishLearner(Configuration, FishData, Ocean, Hooks, Activity.Add);
-            Runner = new VoyageRunner(Configuration, Activity, Log, Condition, ClientState, ObjectTable, DataManager, Lifestream, Vnavmesh,
+            Runner = new VoyageRunner(Configuration, Activity, Log, Condition, ClientState, ObjectTable, DataManager, Lifestream, Navigation,
                 Automator, AutoHook, GameUi, screens, readiness, GameData, FishData, Ocean, Hooks, Reader, Executor, Learner,
                 BuildStrategySettings, IsPluginLoaded, message => ChatGui.Print(message, ChatTag), windows, new AutomatorStatus(PluginInterface, Log),
                 new AutoRetainerIpc(PluginInterface, Log), ChatGui);

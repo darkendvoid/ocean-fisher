@@ -56,7 +56,7 @@ public sealed unsafe class RegisterRun : IStepRun
     /// <param name="indigoLine">The Indigo line (first entry) or the second line.</param>
     /// <param name="routeHints">Texts to look for in the route menu's entries, best first (the route's name).</param>
     /// <param name="boardingEndUnix">When boarding closes (Voyage.BoardingEndUnix); 0 to not check.</param>
-    public RegisterRun(bool indigoLine, IReadOnlyList<string> routeHints, long boardingEndUnix, VnavmeshIpc vnavmesh, IObjectTable objects,
+    public RegisterRun(bool indigoLine, IReadOnlyList<string> routeHints, long boardingEndUnix, NavigationIpc navigation, IObjectTable objects,
         NpcScreens screens, ICondition condition, Func<long>? unixNow = null, IDataManager? data = null)
     {
         this.indigoLine = indigoLine;
@@ -67,7 +67,7 @@ public sealed unsafe class RegisterRun : IStepRun
         this.data = data ?? Plugin.DataManager;
         this.unixNow = unixNow ?? (() => DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         position = DryskthotaPosition;
-        contact = new NpcContact(DryskthotaId, "Dryskthota", position, vnavmesh, objects, screens);
+        contact = new NpcContact(DryskthotaId, "Dryskthota", position, navigation, objects, screens);
     }
 
     public string Status { get; private set; } = "";

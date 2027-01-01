@@ -18,10 +18,10 @@ public sealed class TalkToNpcRun : IStepRun
     private bool done;
     private bool failed;
 
-    public TalkToNpcRun(uint npcBaseId, string npcName, Vector3 position, Func<bool> windowUp, VnavmeshIpc vnavmesh, IObjectTable objects,
+    public TalkToNpcRun(uint npcBaseId, string npcName, Vector3 position, Func<bool> windowUp, NavigationIpc navigation, IObjectTable objects,
         NpcScreens screens)
     {
-        contact = new NpcContact(npcBaseId, npcName, position, vnavmesh, objects, screens);
+        contact = new NpcContact(npcBaseId, npcName, position, navigation, objects, screens);
         this.windowUp = windowUp;
     }
 

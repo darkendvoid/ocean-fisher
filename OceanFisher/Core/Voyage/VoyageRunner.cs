@@ -93,7 +93,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private readonly IObjectTable objects;
     private readonly IDataManager data;
     private readonly LifestreamIpc lifestream;
-    private readonly VnavmeshIpc vnavmesh;
+    private readonly NavigationIpc navigation;
     private readonly AutomatorClient automator;
     private readonly AutoHookClient autoHook;
     private readonly GameUi ui;
@@ -259,7 +259,7 @@ public sealed unsafe class VoyageRunner : IDisposable
     private readonly AutoRetainerWait autoRetainerWait = new();
 
     public VoyageRunner(Configuration config, ActivityLog activity, IPluginLog log, ICondition condition, IClientState clientState,
-        IObjectTable objects, IDataManager data, LifestreamIpc lifestream, VnavmeshIpc vnavmesh, AutomatorClient automator,
+        IObjectTable objects, IDataManager data, LifestreamIpc lifestream, NavigationIpc navigation, AutomatorClient automator,
         AutoHookClient autoHook, GameUi ui, NpcScreens screens, PlayerReadiness readiness, LuminaGameData gameData,
         FishDatabase fishData, OceanState ocean, FishingHooks hooks, FishingStateReader reader, FishingExecutor executor,
         FishLearner learner, Func<StrategySettings> settingsFactory, Func<string, bool> pluginLoaded, Action<string> chat,
@@ -277,7 +277,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         this.objects = objects;
         this.data = data;
         this.lifestream = lifestream;
-        this.vnavmesh = vnavmesh;
+        this.navigation = navigation;
         this.automator = automator;
         this.autoHook = autoHook;
         this.ui = ui;
@@ -437,7 +437,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         else if (objects.LocalPlayer == null) error = "The character isn't loaded.";
         else if (!hooks.Enabled) error = "The fishing hooks couldn't be set up, so fishing can't be automated (see the Dalamud log).";
         else if (full && !pluginLoaded("Lifestream")) error = "Lifestream is required (travel) and isn't loaded.";
-        else if (full && !pluginLoaded("vnavmesh")) error = "vnavmesh is required (walking) and isn't loaded.";
+        else if (full && !NavigationRules.Loaded(pluginLoaded)) error = "MappingTheRealm is required (walking) and isn't loaded.";
         else if (full && !ocean.Aboard && IsInDuty()) error = "In a duty already.";
         else if (full && !ocean.Aboard && condition[ConditionFlag.InDutyQueue]) error = "Already in a duty queue.";
         else if (!config.PauseAutomator && automator.State == "Running")
@@ -511,7 +511,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         try { run?.Stop(); } catch (Exception ex) { log.Warning(ex, "Stopping a step failed"); }
         run = null;
         buyQueue.Clear();
-        try { vnavmesh.StopMoving(); } catch { /* best effort */ }
+        try { navigation.StopMoving(); } catch { /* best effort */ }
         try { if (phase == VoyagePhase.TravelToDock) lifestream.Abort(); } catch (Exception ex) { log.Warning(ex, "Stopping the travel failed"); }
         try { executor.Reset(); } catch (Exception ex) { log.Warning(ex, "Resetting the executor failed"); }
         try
@@ -537,7 +537,7 @@ public sealed unsafe class VoyageRunner : IDisposable
         try { chatGui.LogMessage -= OnLogMessage; } catch { /* unloading */ }
         if (phase == VoyagePhase.Idle) return;
         try { run?.Stop(); } catch { /* unloading */ }
-        try { vnavmesh.StopMoving(); } catch { /* unloading */ }
+        try { navigation.StopMoving(); } catch { /* unloading */ }
         try { HandBackNow(mayStart: false); } catch (Exception ex) { log.Warning(ex, "Handing back failed while unloading"); }
         phase = VoyagePhase.Idle;
         Status = "Idle";
@@ -712,7 +712,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             case VoyagePhase.TravelToDock:
-                Begin(new TravelRun(lifestream, vnavmesh, readiness, clientState, condition, objects, data, TravelTarget.LimsaDock, Add), now);
+                Begin(new TravelRun(lifestream, navigation, readiness, clientState, condition, objects, data, TravelTarget.LimsaDock, Add), now);
                 break;
 
             case VoyagePhase.Repair:
@@ -720,7 +720,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                     Warn($"Only {free} bag slots are free: a voyage's fish take about 30 to 40, and desynthesis needs room for what it gives. Make room before the voyage ends.");
                 if (!config.RepairGear) { Enter(VoyagePhase.BuyBait, now); return; }
                 Begin(new RepairRun(RepairPlanner.DefaultThreshold, MerchantId, "the bait merchant", RegisterRun.DryskthotaPosition,
-                    ui, screens, vnavmesh, objects, data, Add), now);
+                    ui, screens, navigation, objects, data, Add), now);
                 break;
 
             case VoyagePhase.BuyBait:
@@ -730,14 +730,14 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             case VoyagePhase.WalkToDryskthota:
-                Begin(new WalkToRun(vnavmesh, objects, clientState, RegisterRun.DryskthotaPosition, 5f, "Dryskthota", LimsaTerritory), now);
+                Begin(new WalkToRun(navigation, objects, clientState, RegisterRun.DryskthotaPosition, 5f, "Dryskthota", LimsaTerritory), now);
                 break;
 
             case VoyagePhase.Register:
                 if (Voyage != null) LastAttemptedBoarding = Voyage.BoardingStartUnix;
                 var hints = new List<string>();
                 if (Voyage != null) hints.Add(Voyage.Route.Name);
-                Begin(new RegisterRun(Voyage?.Route.IndigoLine ?? true, hints, Voyage?.BoardingEndUnix ?? 0, vnavmesh, objects, screens, condition), now);
+                Begin(new RegisterRun(Voyage?.Route.IndigoLine ?? true, hints, Voyage?.BoardingEndUnix ?? 0, navigation, objects, screens, condition), now);
                 break;
 
             case VoyagePhase.WaitForPop:
@@ -747,9 +747,9 @@ public sealed unsafe class VoyageRunner : IDisposable
             case VoyagePhase.PositionOnDeck:
                 // Whenever we're not at the railing (any stop, and a voyage joined mid-way too): casting needs it.
                 if (AtRail()) { Enter(VoyagePhase.WaitForZone, now); return; }
-                if (!pluginLoaded("vnavmesh"))
+                if (!NavigationRules.Loaded(pluginLoaded))
                 {
-                    Warn("vnavmesh isn't loaded, so I can't walk to the railing; fishing from where I stand (casting may not work).");
+                    Warn("MappingTheRealm isn't loaded, so I can't walk to the railing; fishing from where I stand (casting may not work).");
                     Enter(VoyagePhase.WaitForZone, now);
                     return;
                 }
@@ -764,7 +764,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             case VoyagePhase.SellFish:
-                Begin(new FishSaleRun(pendingSale, FishSaleRun.Ship, condition, vnavmesh, objects, screens, data, gameData.ItemName, Add), now);
+                Begin(new FishSaleRun(pendingSale, FishSaleRun.Ship, condition, navigation, objects, screens, data, gameData.ItemName, Add), now);
                 pendingSale = Array.Empty<BagStack>();
                 break;
 
@@ -802,7 +802,7 @@ public sealed unsafe class VoyageRunner : IDisposable
                 break;
 
             case VoyagePhase.SellAshore:
-                Begin(new FishSaleRun(pendingSale, DockMerchant, condition, vnavmesh, objects, screens, data, gameData.ItemName, Add), now);
+                Begin(new FishSaleRun(pendingSale, DockMerchant, condition, navigation, objects, screens, data, gameData.ItemName, Add), now);
                 pendingSale = Array.Empty<BagStack>();
                 break;
 
@@ -1035,13 +1035,13 @@ public sealed unsafe class VoyageRunner : IDisposable
         Want(29716, "Plump Worm", config.PlumpWormTarget);
         var dock = RegisterRun.DryskthotaPosition;
         if (merchant.Count > 0)
-            buyQueue.Enqueue((new GilShopBuyRun(MerchantId, "the bait merchant", dock, merchant, vnavmesh, objects, screens, data, Add), "bait"));
+            buyQueue.Enqueue((new GilShopBuyRun(MerchantId, "the bait merchant", dock, merchant, navigation, objects, screens, data, Add), "bait"));
 
         if (config.BuySpecialBaits && Voyage != null && config.SpecialBaitTarget > 0)
         {
             var special = SpecialBaitsFor(Voyage.Route).Select(id => new ShopWant(id, PureIds.BaitName(id), config.SpecialBaitTarget)).ToList();
             if (special.Count > 0)
-                buyQueue.Enqueue((new GilShopBuyRun(SyneyhilId, "Syneyhil", SyneyhilPosition, special, vnavmesh, objects, screens, data, Add), "special bait"));
+                buyQueue.Enqueue((new GilShopBuyRun(SyneyhilId, "Syneyhil", SyneyhilPosition, special, navigation, objects, screens, data, Add), "special bait"));
         }
     }
 
@@ -1164,7 +1164,7 @@ public sealed unsafe class VoyageRunner : IDisposable
             }
             if (now < nextPositionAt) return;
             positionTries++;
-            Begin(new DeckPositioner(vnavmesh, objects, () => !ocean.Aboard || condition[ConditionFlag.Fishing]), now);
+            Begin(new DeckPositioner(navigation, objects, () => !ocean.Aboard || condition[ConditionFlag.Fishing]), now);
             return;
         }
 

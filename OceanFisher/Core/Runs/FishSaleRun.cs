@@ -23,7 +23,7 @@ public sealed record MerchantSpot(uint NpcId, string Label, Vector3 Position, bo
 /// <summary>
 /// Makes room in the bags by selling fish to a merchant: aboard, puts the rod away and walks across the deck to the
 /// ship's Merchant &amp; Mender (straight there: the ship has no navmesh); ashore, walks to the dock's merchant with
-/// vnavmesh. Opens their gil shop and sells the given stacks one by one through each item's right-click "Sell", then
+/// <see cref="Walker"/>. Opens their gil shop and sells the given stacks one by one through each item's right-click "Sell", then
 /// leaves the shop. Going back to the railing is the caller's (the voyage's positioning).
 /// A stack that has moved or won't sell is skipped; the run fails only when the merchant can't be reached or opened.
 /// </summary>
@@ -53,7 +53,7 @@ public sealed unsafe class FishSaleRun : IStepRun
 
     private readonly IReadOnlyList<BagStack> stacks;
     private readonly ICondition condition;
-    private readonly VnavmeshIpc vnavmesh;
+    private readonly NavigationIpc navigation;
     private readonly IObjectTable objects;
     private readonly NpcScreens screens;
     private readonly Func<uint, string> itemName;
@@ -84,15 +84,15 @@ public sealed unsafe class FishSaleRun : IStepRun
     private bool done;
     private readonly List<string> skipped = new();
 
-    public FishSaleRun(IReadOnlyList<BagStack> stacks, MerchantSpot spot, ICondition condition, VnavmeshIpc vnavmesh, IObjectTable objects, NpcScreens screens,
+    public FishSaleRun(IReadOnlyList<BagStack> stacks, MerchantSpot spot, ICondition condition, NavigationIpc navigation, IObjectTable objects, NpcScreens screens,
         IDataManager data, Func<uint, string> itemName, Action<LogLevel, string> log)
     {
         this.stacks = stacks;
         this.spot = spot;
         label = spot.Label.Length > 0 ? char.ToUpperInvariant(spot.Label[0]) + spot.Label[1..] : "The merchant";
-        walker = new Walker(vnavmesh, objects);
+        walker = new Walker(navigation, objects);
         this.condition = condition;
-        this.vnavmesh = vnavmesh;
+        this.navigation = navigation;
         this.objects = objects;
         this.screens = screens;
         this.itemName = itemName;
@@ -159,7 +159,7 @@ public sealed unsafe class FishSaleRun : IStepRun
                 var npc = Merchant(me.Position);
                 if (npc != null && Vector3.Distance(me.Position, npc.Position) <= InteractRange)
                 {
-                    vnavmesh.StopMoving();
+                    navigation.StopMoving();
                     Enter(Phase.Talk, now);
                     Wait(now, 300);
                     return StepOutcome.Running;
@@ -182,7 +182,7 @@ public sealed unsafe class FishSaleRun : IStepRun
                     lastPosition = me.Position;
                     lastMoved = now;
                 }
-                if (!walkIssued || (now - lastMoved > StuckAfter && !vnavmesh.PathIsRunning))
+                if (!walkIssued || (now - lastMoved > StuckAfter && !navigation.PathIsRunning && !navigation.Starting))
                 {
                     if (walkIssues >= 3) return Fail(now, $"The walk to {spot.Label} got nowhere.");
                     // Straight across the deck, stopping a little short of them, on our side.
@@ -190,7 +190,7 @@ public sealed unsafe class FishSaleRun : IStepRun
                     away.Y = 0;
                     var target = away.LengthSquared() < 0.01f ? npc.Position : npc.Position + Vector3.Normalize(away) * StandOff;
                     target.Y = npc.Position.Y;
-                    if (!vnavmesh.MoveTo([target])) return Fail(now, $"vnavmesh didn't take the walk to {spot.Label}.");
+                    if (!navigation.MoveTo([target])) return Fail(now, $"{navigation.Name} didn't take the walk to {spot.Label}.");
                     walkIssued = true;
                     walkIssues++;
                     lastMoved = now;
@@ -383,11 +383,11 @@ public sealed unsafe class FishSaleRun : IStepRun
         return ids;
     }
 
-    public void Pause() => vnavmesh.StopMoving();
+    public void Pause() => navigation.StopMoving();
 
     public void Resume(DateTime now) => Start(now);
 
-    public void Stop() => vnavmesh.StopMoving();
+    public void Stop() => navigation.StopMoving();
 
 
     /// <summary>The names of the NPC's gil shops (and the topics above them): the menu entries that open a shop.</summary>
@@ -445,7 +445,7 @@ public sealed unsafe class FishSaleRun : IStepRun
     /// <summary>Ends the run as failed, out of the merchant's windows first (an open shop would hold the walk back).</summary>
     private StepOutcome Fail(DateTime now, string message)
     {
-        vnavmesh.StopMoving();
+        navigation.StopMoving();
         if (screens.Ui.Visible("ContextMenu") is var menu && menu != null) menu->Close(true);
         if (phase != Phase.Leave && (screens.InEvent || screens.Shop() != null || screens.Menu() != null))
         {
