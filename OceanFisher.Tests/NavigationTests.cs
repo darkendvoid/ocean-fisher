@@ -139,12 +139,14 @@ public class NavigationTests
         Assert.False(r.Own.Waiting);
     }
 
-    [Theory]
-    [InlineData("MappingTheRealm", true)]
-    [InlineData("vnavmesh", true)]
-    [InlineData("Lifestream", false)]
-    public void EitherNavigationPluginMeetsTheRequirement(string loaded, bool expected)
-        => Assert.Equal(expected, NavigationRules.Loaded(name => name == loaded));
+    [Fact]
+    public void AMissingPluginIsNamedWithItsFeedWhileWaitingForTheMesh()
+    {
+        Assert.Contains("MappingTheRealm", NavigationRules.MeshWaitText(false, "this zone", -1));
+        Assert.Contains(NavigationRules.Feed, NavigationRules.MeshWaitText(false, "this zone", -1));
+        Assert.Contains(NavigationRules.Feed, NavigationRules.MeshFailText(false, "this zone"));
+        Assert.Equal("Waiting for MappingTheRealm to map this zone", NavigationRules.MeshWaitText(true, "this zone", -1));
+    }
 
     private static bool SpinFor(Func<bool> done) => System.Threading.SpinWait.SpinUntil(done, 2000);
 }

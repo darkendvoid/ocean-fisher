@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Dalamud.Plugin.Services;
+using OceanFisher.Core.Pure;
 using OceanFisher.Integrations;
 
 namespace OceanFisher.Core.Runs;
@@ -73,7 +74,9 @@ public sealed class Walker
             return WalkResult.Arrived;
         }
         Status = $"Walking to {label} ({distance:0} y)";
-        if (now - startedAt > timeout) return Fail($"Couldn't walk to {label} in time.");
+        if (now - startedAt > timeout)
+            return Fail(navigation.Available ? $"Couldn't walk to {label} in time."
+                : $"Couldn't walk to {label}: {NavigationRules.NotThere}.");
         if (now < nextAction) return WalkResult.Walking;
 
         if (navigation.Moving)
@@ -111,8 +114,8 @@ public sealed class Walker
         if (navigation.MeshProgress is { } progress)
         {
             meshSince ??= now;
-            if (now - meshSince > MeshLimit) return Fail($"{navigation.Name} didn't finish mapping this zone.");
-            Status = progress >= 0 ? $"{navigation.Name} is mapping this zone ({progress:P0})" : $"Waiting for {navigation.Name} to map this zone";
+            if (now - meshSince > MeshLimit) return Fail(navigation.MeshFailText("this zone"));
+            Status = navigation.MeshWaitText("this zone", progress);
             lastProgress = now;
             nextAction = now + TimeSpan.FromMilliseconds(400);
             return WalkResult.Walking;
@@ -120,7 +123,7 @@ public sealed class Walker
         meshSince = null;
         // The last walk we started never became a path and got us nowhere: no route was found.
         if (issued && !sawPath && Vector3.Distance(me.Position, issuedFrom) < ProgressDistance && ++noPaths >= MaxNoPaths)
-            return Fail($"{navigation.Name} couldn't find a path to {label}.");
+            return Fail($"MappingTheRealm couldn't find a path to {label}.");
         if (navigation.MoveCloseTo(to, Math.Max(0.5f, range - 0.5f)))
         {
             issued = true;
@@ -132,7 +135,7 @@ public sealed class Walker
         }
         else if (now - lastProgress > NoPathAfter)
         {
-            return Fail($"{navigation.Name} couldn't find a path to {label}.");
+            return Fail($"MappingTheRealm couldn't find a path to {label}.");
         }
         nextAction = now + TimeSpan.FromMilliseconds(1500);
         return WalkResult.Walking;

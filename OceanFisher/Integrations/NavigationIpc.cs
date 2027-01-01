@@ -12,8 +12,8 @@ using Dalamud.Plugin.Services;
 namespace OceanFisher.Integrations;
 
 /// <summary>
-/// The navigation plugin's IPC: MappingTheRealm when it's loaded, else the obsolete vnavmesh. Which one is asked at
-/// every call, as plugins load and unload while the game runs.
+/// MappingTheRealm's IPC. Whether it's there is asked at every call, as plugins load and unload while the game runs:
+/// without it nothing moves and the mesh is never ready.
 /// </summary>
 public sealed class NavigationIpc
 {
@@ -29,17 +29,6 @@ public sealed class NavigationIpc
     private readonly ICallGateSubscriber<Vector3[], bool, Task> moveAlongPath;
     private readonly ICallGateSubscriber<Task> stopAsync;
     private readonly ICallGateSubscriber<object> stop;
-
-    private readonly ICallGateSubscriber<List<Vector3>, bool, object> vnavMoveTo;
-    private readonly ICallGateSubscriber<object> vnavPathStop;
-    private readonly ICallGateSubscriber<object> vnavCancelPathfinds;
-    private readonly ICallGateSubscriber<bool> vnavPathRunning;
-    private readonly ICallGateSubscriber<bool> vnavPathfinding;
-    private readonly ICallGateSubscriber<bool> vnavSimplePathfinding;
-    private readonly ICallGateSubscriber<Vector3, bool, float, bool> vnavMoveCloseTo;
-    private readonly ICallGateSubscriber<bool> vnavReady;
-    private readonly ICallGateSubscriber<float> vnavBuildProgress;
-    private readonly ICallGateSubscriber<Vector3, bool, float, Vector3?> vnavPointOnFloor;
 
     private readonly IClientState clientState;
     private readonly ICommandManager commands;
@@ -66,26 +55,13 @@ public sealed class NavigationIpc
         stopAsync = pi.GetIpcSubscriber<Task>("MappingTheRealm.StopAsync");
         stop = pi.GetIpcSubscriber<object>("MappingTheRealm.Stop");
 
-        vnavMoveTo = pi.GetIpcSubscriber<List<Vector3>, bool, object>("vnavmesh.Path.MoveTo");
-        vnavPathStop = pi.GetIpcSubscriber<object>("vnavmesh.Path.Stop");
-        vnavCancelPathfinds = pi.GetIpcSubscriber<object>("vnavmesh.Nav.PathfindCancelAll");
-        vnavPathRunning = pi.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning");
-        vnavPathfinding = pi.GetIpcSubscriber<bool>("vnavmesh.Nav.PathfindInProgress");
-        vnavSimplePathfinding = pi.GetIpcSubscriber<bool>("vnavmesh.SimpleMove.PathfindInProgress");
-        vnavMoveCloseTo = pi.GetIpcSubscriber<Vector3, bool, float, bool>("vnavmesh.SimpleMove.PathfindAndMoveCloseTo");
-        vnavReady = pi.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady");
-        vnavBuildProgress = pi.GetIpcSubscriber<float>("vnavmesh.Nav.BuildProgress");
-        vnavPointOnFloor = pi.GetIpcSubscriber<Vector3, bool, float, Vector3?>("vnavmesh.Query.Mesh.PointOnFloor");
-
         route = new OwnRoute(() => stopAsync.InvokeFunc(),
             begin => framework.IsInFrameworkUpdateThread ? begin() : framework.RunOnTick(begin),
             message => log.Warning("A MappingTheRealm route failed: {Message}", message));
     }
 
-    /// <summary>The navigation plugin in use, for messages. MappingTheRealm when neither is loaded.</summary>
-    public string Name => !HasMtr && vnavReady.HasFunction ? "vnavmesh" : "MappingTheRealm";
-
-    private bool HasMtr
+    /// <summary>MappingTheRealm is loaded and its IPC is up.</summary>
+    public bool Available
     {
         get
         {
@@ -101,84 +77,59 @@ public sealed class NavigationIpc
         }
     }
 
+    /// <summary>What to show while <see cref="MeshProgress"/> isn't null.</summary>
+    public string MeshWaitText(string what, float progress) => NavigationRules.MeshWaitText(Available, what, progress);
+
+    /// <summary>Why the wait for <paramref name="what"/> to be mapped was given up.</summary>
+    public string MeshFailText(string what) => NavigationRules.MeshFailText(Available, what);
+
     /// <summary>
-    /// Walks the given waypoints directly. False when the navigation plugin didn't take it. vnavmesh needs no mesh
-    /// for this; MappingTheRealm does (<see cref="PathMeshProgress"/>).
+    /// Walks the given waypoints directly, which needs the zone's mesh (<see cref="MeshProgress"/>). False when
+    /// MappingTheRealm isn't available.
     /// </summary>
     public bool MoveTo(IReadOnlyList<Vector3> waypoints, bool fly = false)
     {
-        var mtr = HasMtr;
-        try
-        {
-            if (!mtr)
-            {
-                vnavMoveTo.InvokeAction(new List<Vector3>(waypoints), fly);
-                return true;
-            }
-
-            var points = waypoints.ToArray();
-            route.Start(() => moveAlongPath.InvokeFunc(points, fly));
-            return true;
-        }
-        catch (Exception ex)
-        {
-            log.Warning("{Call} failed: {Message}", mtr ? "MappingTheRealm.MoveAlongPath" : "vnavmesh.Path.MoveTo", ex.Message);
-            return false;
-        }
+        if (!Available) return false;
+        var points = waypoints.ToArray();
+        route.Start(() => moveAlongPath.InvokeFunc(points, fly));
+        return true;
     }
 
     /// <summary>
     /// A path is being followed right now (for any plugin). A route of ours counts from when it first moves until it
-    /// ends, not while it waits its turn or is being worked out. False when no navigation plugin is loaded.
+    /// ends, not while it waits its turn or is being worked out. False when MappingTheRealm isn't available.
     /// </summary>
     public bool PathIsRunning
     {
         get
         {
-            var mtrMoving = HasMtr && Ask(moving, "MappingTheRealm.IsMoving");
-            return route.Following(mtrMoving) || mtrMoving || Ask(vnavPathRunning, "vnavmesh.Path.IsRunning");
+            if (!Available) return false;
+            var movingNow = Ask(moving, "MappingTheRealm.IsMoving");
+            return route.Following(movingNow) || movingNow;
         }
     }
 
-    /// <summary>
-    /// A MappingTheRealm route of ours is waiting to start, or being started: don't issue it again. Never with
-    /// vnavmesh, which takes a path at once.
-    /// </summary>
+    /// <summary>A route of ours is waiting to start, or being started: don't issue it again.</summary>
     public bool Starting
     {
         get
         {
-            route.Following(HasMtr && Ask(moving, "MappingTheRealm.IsMoving"));
+            if (!Available) return false;
+            route.Following(Ask(moving, "MappingTheRealm.IsMoving"));
             return route.Waiting;
         }
     }
 
     /// <summary>
-    /// What <see cref="MoveTo"/> has to wait for: <see cref="MeshProgress"/> with MappingTheRealm, null with
-    /// vnavmesh, which walks waypoints without a mesh.
-    /// </summary>
-    public float? PathMeshProgress => HasMtr ? MeshProgress : null;
-
-    /// <summary>
-    /// Walks (or, with <paramref name="fly"/>, flies) to within <paramref name="range"/> of a point. False when the
-    /// navigation plugin didn't take it (not loaded, no mesh).
+    /// Walks (or, with <paramref name="fly"/>, flies) to within <paramref name="range"/> of a point. False when
+    /// MappingTheRealm isn't available; a path it can't find fails later (logged).
     /// </summary>
     public bool MoveCloseTo(Vector3 destination, float range, bool fly = false)
     {
-        var mtr = HasMtr;
-        try
-        {
-            if (!mtr) return vnavMoveCloseTo.InvokeFunc(destination, fly, range);
-
-            // MappingTheRealm's move takes no range, and fails later (not here) when it can't find a path.
-            route.Start(() => moveTo.InvokeFunc(fly ? destination : WalkTarget(destination, range), fly));
-            return true;
-        }
-        catch (Exception ex)
-        {
-            log.Warning("{Call} failed: {Message}", mtr ? "MappingTheRealm.MoveTo" : "vnavmesh.SimpleMove.PathfindAndMoveCloseTo", ex.Message);
-            return false;
-        }
+        if (!Available) return false;
+        // Its move takes no range, so a walk is aimed at a reachable point within it.
+        route.Start(() => moveTo.InvokeFunc(fly ? destination : WalkTarget(destination, range), fly));
+        return true;
     }
 
     private Vector3 WalkTarget(Vector3 destination, float range)
@@ -198,68 +149,56 @@ public sealed class NavigationIpc
 
     /// <summary>
     /// The nearest ground a mount can land on, within <paramref name="halfExtentXZ"/> sideways of a point; null
-    /// when there's none, or no navigation plugin is loaded or it has no mesh.
+    /// when there's none, or MappingTheRealm isn't available or has no mesh.
     /// </summary>
     public Vector3? LandableGround(Vector3 near, float halfExtentXZ)
     {
-        var mtr = HasMtr;
+        if (!Available) return null;
         try
         {
-            return mtr ? floor.InvokeFunc(near, false, halfExtentXZ) : vnavPointOnFloor.InvokeFunc(near, false, halfExtentXZ);
+            return floor.InvokeFunc(near, false, halfExtentXZ);
         }
         catch (Exception ex)
         {
-            Quiet(mtr ? "MappingTheRealm.GetFloor" : "vnavmesh.Query.Mesh.PointOnFloor", ex);
+            Quiet("MappingTheRealm.GetFloor", ex);
             return null;
         }
     }
 
     /// <summary>
-    /// Null when the zone's navmesh is ready to path on; otherwise how far along building it is (0-1, or
-    /// below 0 when it hasn't started). A zone's navmesh is built the first time it's needed.
+    /// Null when the zone's navmesh is ready to path on; otherwise how far along building it is (0-1, or below 0
+    /// when it hasn't started, or MappingTheRealm isn't available). A zone's navmesh is built when first needed.
     /// </summary>
     public float? MeshProgress
     {
         get
         {
-            var mtr = HasMtr;
+            if (!Available) return -1;
             try
             {
-                if (mtr) return NavigationRules.MeshProgress(clientState.TerritoryType, meshStatus.InvokeFunc());
-                return vnavReady.InvokeFunc() ? null : vnavBuildProgress.InvokeFunc();
+                return NavigationRules.MeshProgress(clientState.TerritoryType, meshStatus.InvokeFunc());
             }
             catch (Exception ex)
             {
-                Quiet(mtr ? "MappingTheRealm.GetMeshStatus" : "vnavmesh.Nav.IsReady", ex);
-                return null;
+                Quiet("MappingTheRealm.GetMeshStatus", ex);
+                return -1;
             }
         }
     }
 
-    /// <summary>Walking a path or working one out (for any plugin). False when no navigation plugin is loaded.</summary>
+    /// <summary>Walking a path or working one out (for any plugin). False when MappingTheRealm isn't available.</summary>
     public bool Moving
-        => route.Unfinished
-           || (HasMtr && (Ask(moving, "MappingTheRealm.IsMoving") || Ask(searching, "MappingTheRealm.IsPathfinding")
-                          || Ask(pathing, "MappingTheRealm.IsPathing")))
-           || Ask(vnavPathRunning, "vnavmesh.Path.IsRunning") || Ask(vnavPathfinding, "vnavmesh.Nav.PathfindInProgress")
-           || Ask(vnavSimplePathfinding, "vnavmesh.SimpleMove.PathfindInProgress");
+        => Available && (route.Unfinished || Ask(moving, "MappingTheRealm.IsMoving")
+                         || Ask(searching, "MappingTheRealm.IsPathfinding") || Ask(pathing, "MappingTheRealm.IsPathing"));
 
     /// <summary>
-    /// Stops whatever movement any plugin left running: the current path and any pathfinding in progress. Does
-    /// nothing when no navigation plugin is loaded.
+    /// Stops whatever movement is going on, ours or another plugin's. Does nothing when MappingTheRealm isn't
+    /// available.
     /// </summary>
     public void StopMoving()
     {
         route.Drop();
-
-        // Each on its own: MappingTheRealm's stand-in for vnavmesh's IPC has Path.Stop but no PathfindCancelAll.
-        // Only with a search under way: vnavmesh's cancel also reloads the zone's mesh.
-        if (Ask(vnavPathfinding, "vnavmesh.Nav.PathfindInProgress")
-            || Ask(vnavSimplePathfinding, "vnavmesh.SimpleMove.PathfindInProgress"))
-            Tell(vnavCancelPathfinds, "vnavmesh.Nav.PathfindCancelAll");
-        Tell(vnavPathStop, "vnavmesh.Path.Stop");
-
-        if (!HasMtr) return;
+        if (!Available) return;
         try
         {
             if (pathingForUs.InvokeFunc())
@@ -284,18 +223,6 @@ public sealed class NavigationIpc
         {
             Quiet(name, ex);
             return false;
-        }
-    }
-
-    private void Tell(ICallGateSubscriber<object> gate, string name)
-    {
-        try
-        {
-            if (gate.HasAction) gate.InvokeAction();
-        }
-        catch (Exception ex)
-        {
-            Quiet(name, ex);
         }
     }
 

@@ -17,12 +17,12 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace OceanFisher.Core.Runs;
 
-/// <summary>A merchant to sell to: who, what to call them, where they stand, and whether it's aboard (no navmesh there).</summary>
+/// <summary>A merchant to sell to: who, what to call them, where they stand, and whether it's aboard (a straight walk across the deck).</summary>
 public sealed record MerchantSpot(uint NpcId, string Label, Vector3 Position, bool OnShip);
 
 /// <summary>
 /// Makes room in the bags by selling fish to a merchant: aboard, puts the rod away and walks across the deck to the
-/// ship's Merchant &amp; Mender (straight there: the ship has no navmesh); ashore, walks to the dock's merchant with
+/// ship's Merchant &amp; Mender (straight there, once the ship's mesh is ready); ashore, walks to the dock's merchant with
 /// <see cref="Walker"/>. Opens their gil shop and sells the given stacks one by one through each item's right-click "Sell", then
 /// leaves the shop. Going back to the railing is the caller's (the voyage's positioning).
 /// A stack that has moved or won't sell is skipped; the run fails only when the merchant can't be reached or opened.
@@ -36,6 +36,14 @@ public sealed unsafe class FishSaleRun : IStepRun
     public static readonly MerchantSpot Ship = new(1032822, "the ship's merchant", new Vector3(-0.01f, 6.71f, 0.55f), true);
 
     private static readonly TimeSpan LandWalkTimeout = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// The most a sale waits for the ship to be mapped. The mesh was there for the walk to the rail, so one that is
+    /// gone is being rebuilt for a layout change, which this covers. A sale at a stop's end has only its last 30 s and
+    /// the sail before the next stop's fishing, so waiting much longer costs casts; giving up is cheap (the voyage goes
+    /// back to the rail, and the next stop's end sells again).
+    /// </summary>
+    private static readonly TimeSpan ShipMeshLimit = TimeSpan.FromSeconds(60);
 
     private const float InteractRange = 3.5f;
     private const float StandOff = 2.2f;
@@ -54,6 +62,7 @@ public sealed unsafe class FishSaleRun : IStepRun
     private readonly IReadOnlyList<BagStack> stacks;
     private readonly ICondition condition;
     private readonly NavigationIpc navigation;
+    private readonly MeshWait mesh = new(ShipMeshLimit);
     private readonly IObjectTable objects;
     private readonly NpcScreens screens;
     private readonly Func<uint, string> itemName;
@@ -123,6 +132,7 @@ public sealed unsafe class FishSaleRun : IStepRun
         gilBefore = NpcScreens.Gil();
         walkIssued = false;
         walkIssues = 0;
+        mesh.Reset();
         interactTries = 0;
         reopens = 0;
         failMessage = null;
@@ -173,6 +183,20 @@ public sealed unsafe class FishSaleRun : IStepRun
                     Status = walker.Status.Length > 0 ? walker.Status : $"Walking to {spot.Label}";
                     return StepOutcome.Running;
                 }
+                if (!navigation.Available) return Fail(now, $"Couldn't walk to {spot.Label}: {NavigationRules.NotThere}.");
+                // A walk is due at first, and again when the last one stopped without getting there.
+                var due = !walkIssued || (now - lastMoved > StuckAfter && !navigation.PathIsRunning && !navigation.Starting);
+                var progress = navigation.MeshProgress;
+                var uncounted = mesh.Tick(now, progress == null, due);
+                phaseSince += uncounted;
+                lastMoved += uncounted;
+                if (mesh.Holding)
+                {
+                    walkIssued = false;
+                    if (mesh.Expired) return Fail(now, navigation.MeshFailText("the ship"));
+                    Status = navigation.MeshWaitText("the ship", progress!.Value);
+                    return StepOutcome.Running;
+                }
                 if (npc == null) return now - phaseSince > TimeSpan.FromSeconds(3) ? Fail(now, $"{label} isn't on deck.") : StepOutcome.Running;
                 var distance = Vector3.Distance(me.Position, npc.Position);
                 Status = $"Walking to {spot.Label} ({distance:0} y)";
@@ -182,15 +206,17 @@ public sealed unsafe class FishSaleRun : IStepRun
                     lastPosition = me.Position;
                     lastMoved = now;
                 }
-                if (!walkIssued || (now - lastMoved > StuckAfter && !navigation.PathIsRunning && !navigation.Starting))
+                if (due)
                 {
+                    // A walk lost to the mesh going away isn't one of the three.
+                    if (mesh.TakeLost() && walkIssues > 0) walkIssues--;
                     if (walkIssues >= 3) return Fail(now, $"The walk to {spot.Label} got nowhere.");
                     // Straight across the deck, stopping a little short of them, on our side.
                     var away = me.Position - npc.Position;
                     away.Y = 0;
                     var target = away.LengthSquared() < 0.01f ? npc.Position : npc.Position + Vector3.Normalize(away) * StandOff;
                     target.Y = npc.Position.Y;
-                    if (!navigation.MoveTo([target])) return Fail(now, $"{navigation.Name} didn't take the walk to {spot.Label}.");
+                    if (!navigation.MoveTo([target])) return Fail(now, $"MappingTheRealm didn't take the walk to {spot.Label}.");
                     walkIssued = true;
                     walkIssues++;
                     lastMoved = now;
@@ -471,6 +497,7 @@ public sealed unsafe class FishSaleRun : IStepRun
         nextAction = DateTime.MinValue;
         if (next == Phase.Walk)
         {
+            mesh.NewWalk();
             walker.Begin(now);
             lastMoved = now;
             lastPosition = objects.LocalPlayer?.Position ?? Vector3.Zero;

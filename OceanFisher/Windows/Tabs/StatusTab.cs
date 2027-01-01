@@ -4,6 +4,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
+using OceanFisher.Core.Pure;
 using OceanFisher.Core;
 using OceanFisher.Core.Voyages;
 using OceanFisher.UI;
@@ -59,7 +60,8 @@ internal sealed class StatusTab
         {
             if (plugin.Scheduler.IsLoaded(name)) continue;
             ImGui.PushTextWrapPos(0);
-            ImGui.TextColored(Theme.Danger, $"{name} isn't installed or loaded. It is required for {why}.");
+            var from = name == NavigationRules.PluginName ? $" Install it from {NavigationRules.Feed}." : "";
+            ImGui.TextColored(Theme.Danger, $"{name} isn't installed or loaded. It is required for {why}.{from}");
             ImGui.PopTextWrapPos();
         }
         if (!plugin.Hooks.Enabled)

@@ -20,7 +20,7 @@ internal sealed class AboutTab
 
         ImGui.Spacing();
         Widgets.SectionHeader("Requirements");
-        Wrapped("Lifestream and MappingTheRealm (or the obsolete vnavmesh) are required. Automator (paused and resumed around a voyage) and AutoHook (switched off while fishing) are optional.");
+        Wrapped("Lifestream and MappingTheRealm are required. Automator (paused and resumed around a voyage) and AutoHook (switched off while fishing) are optional.");
 
         ImGui.Spacing();
         Widgets.SectionHeader("Commands");

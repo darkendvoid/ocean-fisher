@@ -167,7 +167,8 @@ ocean-fisher/
   `ContentsFinderConfirm`: fire callback int 8 (Commence). Registration must happen before boarding closes (:15).
 - On deck (zone 0 start): walk to the railing with `NavigationIpc.MoveTo(waypoints)`
   (direct waypoints: `MappingTheRealm.MoveAlongPath`, which needs the ship's mesh, so the walk waits up to 5 minutes for
-  it without counting against its time limit; or `vnavmesh.Path.MoveTo`, which needs none) to a random point in one of these regions (y = 6.711):
+  it without counting against its time limit, `Core/Pure/MeshWait.cs`; the walk to the ship's merchant waits the same way,
+  up to 60 s) to a random point in one of these regions (y = 6.711):
   Left A x 7.0–7.25 z −12…−4; Left B x 7.0–7.25 z −2…3; Right x −7.25…−7.0 z −11…3.5. Then face the water:
   `GameObject.SetRotation(x > 0 ? 1.5f : -1.5f)`. Avoid standing within 0.6 of another player (nudge along z).
 - After `Status == Finished` the `IKDResult` addon opens; close it (`AtkUnitBase.Close(true)`); the duty ends and
@@ -186,11 +187,11 @@ ocean-fisher/
   `ActivePluginsChanged`) loses the paused run: at hand-back `Automator.Start` runs it again (`AutomatorHold`).
 - **AutoHook**: `AutoHook.GetPluginState` → bool, `AutoHook.SetPluginState(bool)`.
 - **Lifestream** / **MappingTheRealm**: as in Automator's `Integrations/` (copy & adapt). Both required for travel.
-- **Navigation** (`NavigationIpc`): MappingTheRealm's IPC when loaded, else the obsolete vnavmesh's, which is still
-  accepted in its place. On top of Automator's: waypoint walks (`MappingTheRealm.MoveAlongPath` /
-  `vnavmesh.Path.MoveTo`) and `PathIsRunning`. A MappingTheRealm route is a task of ours (`Core/Pure/OwnRoute.cs`): one
-  at a time, a new one waiting for the last to stop (`Starting`), and counted as running from when the character first
-  moves, so a route that fails while being worked out looks like one that never became a path.
+- **Navigation** (`NavigationIpc`): MappingTheRealm's IPC (feed `https://love.puni.sh/ment.json`). On top of
+  Automator's: waypoint walks (`MappingTheRealm.MoveAlongPath`) and `PathIsRunning`. A route is a task of ours
+  (`Core/Pure/OwnRoute.cs`): one at a time, a new one waiting for the last to stop (`Starting`), and counted as running
+  from when the character first moves, so a route that fails while being worked out looks like one that never became a
+  path.
 
 ---------------------------------------------------------------------------------------------------------------------
 

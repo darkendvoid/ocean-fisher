@@ -437,7 +437,8 @@ public sealed unsafe class VoyageRunner : IDisposable
         else if (objects.LocalPlayer == null) error = "The character isn't loaded.";
         else if (!hooks.Enabled) error = "The fishing hooks couldn't be set up, so fishing can't be automated (see the Dalamud log).";
         else if (full && !pluginLoaded("Lifestream")) error = "Lifestream is required (travel) and isn't loaded.";
-        else if (full && !NavigationRules.Loaded(pluginLoaded)) error = "MappingTheRealm is required (walking) and isn't loaded.";
+        else if (full && !pluginLoaded(NavigationRules.PluginName))
+            error = $"MappingTheRealm is required (walking) and isn't loaded. Install it from {NavigationRules.Feed}.";
         else if (full && !ocean.Aboard && IsInDuty()) error = "In a duty already.";
         else if (full && !ocean.Aboard && condition[ConditionFlag.InDutyQueue]) error = "Already in a duty queue.";
         else if (!config.PauseAutomator && automator.State == "Running")
@@ -747,9 +748,9 @@ public sealed unsafe class VoyageRunner : IDisposable
             case VoyagePhase.PositionOnDeck:
                 // Whenever we're not at the railing (any stop, and a voyage joined mid-way too): casting needs it.
                 if (AtRail()) { Enter(VoyagePhase.WaitForZone, now); return; }
-                if (!NavigationRules.Loaded(pluginLoaded))
+                if (!pluginLoaded(NavigationRules.PluginName))
                 {
-                    Warn("MappingTheRealm isn't loaded, so I can't walk to the railing; fishing from where I stand (casting may not work).");
+                    Warn($"MappingTheRealm isn't loaded (install it from {NavigationRules.Feed}), so I can't walk to the railing; fishing from where I stand (casting may not work).");
                     Enter(VoyagePhase.WaitForZone, now);
                     return;
                 }

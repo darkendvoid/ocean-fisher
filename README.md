@@ -4,8 +4,7 @@ Dalamud plugin (API 15) that does Ocean Fishing end to end, with no profiles to 
 game's schedule, pauses Automator, switches to your Fisher gearset, travels to Limsa Lominsa, tops up bait,
 registers with Dryskthota and boards. On deck it walks to the railing and fishes all three stops with a strategy
 built from fish data, for the goal you choose. Afterwards it desynthesizes the catch (never the legendary fish),
-puts your gearset back and resumes Automator. It needs Lifestream and MappingTheRealm (or the obsolete
-vnavmesh, still accepted in its place); Automator and AutoHook are optional.
+puts your gearset back and resumes Automator. It needs Lifestream and MappingTheRealm; Automator and AutoHook are optional.
 
 ## Install
 
@@ -17,8 +16,9 @@ vnavmesh, still accepted in its place); Automator and AutoHook are optional.
    ```
 
 3. Make sure its **Enabled** box is ticked, then click **Save and Close**.
-4. Open `/xlplugins`, search for **Ocean Fisher** and click **Install**. Install **Lifestream** and **MappingTheRealm** the
-   same way if you don't have them.
+4. Open `/xlplugins`, search for **Ocean Fisher** and click **Install**. Ocean Fisher also needs **Lifestream** and
+   **MappingTheRealm**; install them if you don't have them (MappingTheRealm's repository is
+   `https://love.puni.sh/ment.json`, added the same way).
 5. Open it with `/oceanfisher` (or `/ofish`).
 
 Updates arrive through `/xlplugins` like any other plugin. Releases and changelogs:
@@ -29,7 +29,7 @@ Updates arrive through `/xlplugins` like any other plugin. Releases and changelo
 | Plugin | Needed for |
 | --- | --- |
 | Lifestream | **required**: teleporting to Limsa Lominsa and the aethernet |
-| MappingTheRealm | **required**: walking to the NPCs and to the railing on deck. The obsolete vnavmesh is still accepted in its place; with both loaded, MappingTheRealm is used |
+| MappingTheRealm | **required**: walking to the NPCs and to the railing on deck (custom repository `https://love.puni.sh/ment.json`) |
 | Automator | optional: paused before a voyage and resumed afterwards, so the two can share one character |
 | AutoHook | optional: switched off while Ocean Fisher fishes and back on afterwards |
 | AutoRetainer | optional: a task it is still running (a Grand Company delivery, say) or its multi mode is waited for before setting off |
